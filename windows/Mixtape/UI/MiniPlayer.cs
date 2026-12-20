@@ -1,0 +1,251 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Mixtape.Core;
+
+namespace Mixtape.UI
+{
+    /// <summary>Mini-lecteur qui s'ouvre en cliquant l'icône Mixtape près de l'horloge Windows.</summary>
+    public sealed class MiniPlayer : Window
+    {
+        private readonly AppHost _host;
+        private readonly NowPlaying _np;
+        private readonly Border _art = Ui.ImageBox(null, 76, 12);
+        private readonly TextBlock _title = Ui.Text(L.T("Rien en lecture"), 15, FontWeights.Bold);
+        private readonly TextBlock _artist = Ui.Text("Spotify", 12, FontWeights.Normal, Ui.White(0.6));
+        private readonly TextBlock _elapsed = Ui.Text("0:00", 10, FontWeights.Medium, Ui.White(0.6));
+        private readonly TextBlock _total = Ui.Text("0:00", 10, FontWeights.Medium, Ui.White(0.6));
+        private readonly Border _barFill = new Border { CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Height = 4 };
+        private readonly Grid _bar = new Grid { Height = 16, Cursor = Cursors.Hand, Background = Brushes.Transparent };
+        private readonly TextBlock _playIcon = Ui.Icon("\uE768", 18, Ui.Black());
+        private readonly StackPanel _updateBox = new StackPanel { Visibility = Visibility.Collapsed };
+        private readonly StackPanel _controlsRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+
+        public MiniPlayer(AppHost host)
+        {
+            _host = host;
+            _np = host.Player;
+            Title = "Mixtape";
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ResizeMode = ResizeMode.NoResize;
+            Topmost = true;
+            ShowInTaskbar = false;
+            Width = 350;
+            SizeToContent = SizeToContent.Height;
+
+            var root = new StackPanel { Margin = new Thickness(18) };
+
+            // Pochette + titre
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.Children.Add(_art);
+            var names = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            _title.TextWrapping = TextWrapping.Wrap;
+            _title.MaxHeight = 42;
+            names.Children.Add(_title);
+            names.Children.Add(_artist);
+            Grid.SetColumn(names, 1);
+            head.Children.Add(names);
+            root.Children.Add(head);
+
+            // Barre de progression
+            var barBack = new Border { CornerRadius = new CornerRadius(2), Height = 4, Background = Ui.White(0.18) };
+            _bar.Children.Add(barBack);
+            _bar.Children.Add(_barFill);
+            _bar.MouseLeftButtonUp += (s, e) =>
+            {
+                var t = _np.Media.Track;
+                if (t == null || t.Duration <= 0) return;
+                double f = Math.Clamp(e.GetPosition(_bar).X / _bar.ActualWidth, 0, 1);
+                _np.Media.Seek(f * t.Duration);
+            };
+            var progress = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+            progress.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            progress.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            progress.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            _elapsed.VerticalAlignment = VerticalAlignment.Center;
+            _total.VerticalAlignment = VerticalAlignment.Center;
+            _total.TextAlignment = TextAlignment.Right;
+            progress.Children.Add(_elapsed);
+            Grid.SetColumn(_bar, 1);
+            _bar.Margin = new Thickness(6, 0, 6, 0);
+            progress.Children.Add(_bar);
+            Grid.SetColumn(_total, 2);
+            progress.Children.Add(_total);
+            root.Children.Add(progress);
+
+            // Boutons de lecture
+            _controlsRow.Margin = new Thickness(0, 8, 0, 0);
+            root.Children.Add(_controlsRow);
+            BuildControls();
+
+            // Recherche
+            var searchRow = new Grid();
+            searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var sIcon = Ui.Icon("\uE721", 14);
+            searchRow.Children.Add(sIcon);
+            var sText = Ui.Text(L.T("Rechercher un son"), 13, FontWeights.SemiBold);
+            sText.Margin = new Thickness(10, 0, 0, 0);
+            Grid.SetColumn(sText, 1);
+            searchRow.Children.Add(sText);
+            var sKey = Ui.Text(host.HotKeyLabel, 11, FontWeights.SemiBold, Ui.White(0.45));
+            Grid.SetColumn(sKey, 2);
+            searchRow.Children.Add(sKey);
+            var searchButton = Ui.Clickable(searchRow, () => { Hide(); _host.ShowSearch(); }, 10, Ui.White(0.09), Ui.White(0.15), new Thickness(12, 9, 12, 9));
+            searchButton.Margin = new Thickness(0, 14, 0, 0);
+            root.Children.Add(searchButton);
+
+            // Mise à jour disponible
+            _updateBox.Margin = new Thickness(0, 12, 0, 0);
+            root.Children.Add(_updateBox);
+
+            root.Children.Add(Divider());
+
+            // Réglages rapides
+            var s = Settings.Current;
+            root.Children.Add(Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }));
+            root.Children.Add(Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); }));
+            root.Children.Add(Ui.Switch(L.T("Ouvrir au démarrage de Windows"), () => Native.LaunchAtLogin, v => Native.LaunchAtLogin = v));
+
+            var screens = System.Windows.Forms.Screen.AllScreens.Length;
+            if (screens > 1)
+                root.Children.Add(CycleRow(L.T("Écran"), () => $"{Math.Min(s.ScreenIndex, screens - 1) + 1} / {screens}",
+                    () => { s.ScreenIndex = (s.ScreenIndex + 1) % screens; s.Save(); _host.ApplyWallpaper(true); }));
+
+            root.Children.Add(CycleRow(L.T("Langue"), () => L.LanguageName(s.Language), () =>
+            {
+                s.Language = L.NextLanguage(s.Language);
+                s.Save();
+                _host.Restart();
+            }));
+
+            root.Children.Add(Divider());
+
+            // Pied
+            var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            footer.Children.Add(FooterLink(L.T("Réglages"), () => { Hide(); _host.ShowOnboarding(true); }));
+            footer.Children.Add(FooterLink(L.T("Économiseur"), () => { Native.InstallScreensaver(); }));
+            footer.Children.Add(FooterLink(L.T("Désinstaller"), () => { Hide(); _host.AskUninstall(); }));
+            footer.Children.Add(FooterLink(L.T("Quitter"), () => _host.Quit()));
+            root.Children.Add(footer);
+
+            var version = Ui.Text("Mixtape " + Updater.CurrentText, 10, FontWeights.Normal, Ui.White(0.3));
+            version.Margin = new Thickness(4, 6, 0, 0);
+            root.Children.Add(version);
+
+            Content = new Border
+            {
+                Background = Ui.PanelBrush,
+                CornerRadius = new CornerRadius(18),
+                BorderBrush = Ui.White(0.1),
+                BorderThickness = new Thickness(1),
+                Child = root,
+            };
+
+            Deactivated += (s2, e) => Hide();
+            KeyDown += (s2, e) => { if (e.Key == Key.Escape) Hide(); };
+            _timer.Tick += (s2, e) => Refresh();
+            IsVisibleChanged += (s2, e) => { if (IsVisible) { Refresh(); _timer.Start(); } else _timer.Stop(); };
+            _np.ArtworkChanged += () => { if (IsVisible) Refresh(); };
+        }
+
+        private void BuildControls()
+        {
+            _controlsRow.Children.Clear();
+            var m = _np.Media;
+            _controlsRow.Children.Add(Ui.IconButton("\uE8B1", () => { m.ToggleShuffle(); BuildControls(); }, 13, m.Shuffle));
+            _controlsRow.Children.Add(Spacer());
+            _controlsRow.Children.Add(Ui.IconButton("\uE892", () => m.Previous(), 16));
+            var play = Ui.Clickable(_playIcon, () => { m.PlayPause(); Refresh(); }, 23, Ui.White(), Ui.White(0.85));
+            play.Width = 46;
+            play.Height = 46;
+            play.Margin = new Thickness(10, 0, 10, 0);
+            _controlsRow.Children.Add(play);
+            _controlsRow.Children.Add(Ui.IconButton("\uE893", () => m.Next(), 16));
+            _controlsRow.Children.Add(Spacer());
+            _controlsRow.Children.Add(Ui.IconButton("\uE8EE", () => { m.ToggleRepeat(); BuildControls(); }, 13, m.Repeat));
+        }
+
+        private static FrameworkElement Spacer() => new Border { Width = 18 };
+
+        private static Border Divider() => new Border { Height = 1, Background = Ui.White(0.1), Margin = new Thickness(0, 14, 0, 10) };
+
+        private static Border FooterLink(string text, Action action)
+        {
+            var b = Ui.Clickable(Ui.Text(text, 12, FontWeights.Medium, Ui.White(0.65)), action, 6, null, Ui.White(0.08), new Thickness(6, 4, 6, 4));
+            b.Margin = new Thickness(0, 0, 4, 0);
+            return b;
+        }
+
+        private static Border CycleRow(string label, Func<string> value, Action next)
+        {
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(Ui.Text(label, 13, FontWeights.Medium));
+            var v = Ui.Text(value() + "  ›", 13, FontWeights.SemiBold, Ui.White(0.6));
+            Grid.SetColumn(v, 1);
+            grid.Children.Add(v);
+            return Ui.Clickable(grid, () => { next(); v.Text = value() + "  ›"; }, 8, null, Ui.White(0.06), new Thickness(4, 6, 4, 6));
+        }
+
+        public void ShowUpdate(string version)
+        {
+            _updateBox.Children.Clear();
+            if (version == null) { _updateBox.Visibility = Visibility.Collapsed; return; }
+            var text = Ui.Text(L.T("Nouvelle version disponible : ") + version, 12, FontWeights.SemiBold, Ui.Solid(Color.FromRgb(48, 209, 88)));
+            var btn = Ui.Pill(L.T("Télécharger"), () => SpotifyApi.OpenUrl(Updater.ReleasesPage), true, "\uE896");
+            btn.Margin = new Thickness(0, 6, 0, 0);
+            btn.HorizontalAlignment = HorizontalAlignment.Left;
+            _updateBox.Children.Add(text);
+            _updateBox.Children.Add(btn);
+            _updateBox.Visibility = Visibility.Visible;
+        }
+
+        public void ShowNear()
+        {
+            Refresh();
+            var area = SystemParameters.WorkArea;
+            Show();
+            UpdateLayout();
+            Left = area.Right - ActualWidth - 12;
+            Top = area.Bottom - ActualHeight - 12;
+            Activate();
+        }
+
+        private void Refresh()
+        {
+            var m = _np.Media;
+            var t = m.Track;
+            _title.Text = t?.Title ?? L.T("Rien en lecture");
+            _artist.Text = t?.Artist ?? (m.SpotifyFound ? "Spotify" : L.T("Spotify n'est pas ouvert"));
+            _art.Background = _np.Art?.Sharp != null
+                ? new ImageBrush(_np.Art.Sharp) { Stretch = Stretch.UniformToFill }
+                : (Brush)Ui.White(0.08);
+            _playIcon.Text = m.IsPlaying ? "\uE769" : "\uE768";
+
+            double pos = _np.Position, dur = t?.Duration ?? 0;
+            _elapsed.Text = Format(pos);
+            _total.Text = Format(dur);
+            double width = Math.Max(0, _bar.ActualWidth - 12);
+            _barFill.Width = dur > 0 ? Math.Max(4, width * Math.Clamp(pos / dur, 0, 1)) : 4;
+            var c = _np.Art?.Colors?.Length > 0 ? _np.Art.Colors[0] : ArtworkService.DefaultColors[0];
+            _barFill.Background = Ui.Solid(c);
+        }
+
+        private static string Format(double s)
+        {
+            if (double.IsNaN(s) || s < 0) s = 0;
+            return $"{(int)s / 60}:{(int)s % 60:00}";
+        }
+    }
+}

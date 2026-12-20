@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+
+namespace Mixtape.Core
+{
+    /// <summary>Réglages enregistrés dans %APPDATA%\Mixtape\settings.json</summary>
+    public sealed class Settings
+    {
+        public bool OnboardingDone { get; set; }
+        public bool WallpaperEnabled { get; set; } = true;
+        public bool CoverEnabled { get; set; } = true;
+        public int ScreenIndex { get; set; }
+        public string Language { get; set; } = "auto";   // auto, fr, en, nl
+        public string SpotifyClientId { get; set; } = "";
+        public string SpotifyRefreshToken { get; set; } = "";
+        public string SpotifyScopes { get; set; } = "";
+        public List<string> RecentSearches { get; set; } = new List<string>();
+        public string SkippedUpdate { get; set; } = "";
+
+        public static string Folder =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mixtape");
+
+        private static string FilePath => Path.Combine(Folder, "settings.json");
+
+        public static Settings Current { get; private set; } = Load();
+
+        private static Settings Load()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath));
+                    if (s != null) return s;
+                }
+            }
+            catch { }
+            return new Settings();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch { }
+        }
+
+        public void RememberSearch(string text)
+        {
+            text = (text ?? "").Trim();
+            if (text.Length < 2) return;
+            RecentSearches.RemoveAll(s => string.Equals(s, text, StringComparison.OrdinalIgnoreCase));
+            RecentSearches.Insert(0, text);
+            if (RecentSearches.Count > 8) RecentSearches.RemoveRange(8, RecentSearches.Count - 8);
+            Save();
+        }
+    }
+}

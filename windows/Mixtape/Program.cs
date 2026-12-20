@@ -1,0 +1,58 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using Mixtape.Core;
+using Mixtape.UI;
+using Forms = System.Windows.Forms;
+
+namespace Mixtape
+{
+    public static class Program
+    {
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            // Windows lance l'économiseur avec /s (plein écran), /p (aperçu) ou /c (réglages)
+            var mode = args.Length > 0 ? args[0].Trim().ToLowerInvariant() : "";
+
+            if (mode.StartsWith("/p")) return 0;   // petit aperçu : rien à dessiner
+
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+
+            if (mode.StartsWith("/s"))
+            {
+                app.Startup += async (s, e) =>
+                {
+                    var np = new NowPlaying();
+                    await np.StartAsync();
+                    foreach (var screen in Forms.Screen.AllScreens)
+                        new SaverWindow(np, screen, screen.Primary).Show();
+                };
+                app.Run();
+                return 0;
+            }
+
+            if (mode.StartsWith("/c"))
+            {
+                MessageBox.Show(L.T("Les réglages se trouvent dans l'app Mixtape : clique sur son icône près de l'horloge de Windows."),
+                    "Mixtape", MessageBoxButton.OK, MessageBoxImage.Information);
+                return 0;
+            }
+
+            // Une seule copie de l'app à la fois (on attend un peu en cas de redémarrage)
+            var mutex = new Mutex(true, "Mixtape.SingleInstance", out bool created);
+            if (!created && args.Contains("--restart"))
+            {
+                try { created = mutex.WaitOne(TimeSpan.FromSeconds(5)); } catch (AbandonedMutexException) { created = true; }
+            }
+            if (!created) return 0;
+
+            var host = new AppHost();
+            app.Startup += (s, e) => host.Start();
+            app.Run();
+            GC.KeepAlive(mutex);
+            return 0;
+        }
+    }
+}
