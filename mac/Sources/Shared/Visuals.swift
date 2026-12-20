@@ -185,6 +185,16 @@ final class AmbientBackgroundView: NSView {
         fade.duration = 1.0
         imageLayer.add(fade, forKey: "fade")
         imageLayer.contents = image
+
+        // Transition entre morceaux : le nouveau fond arrive avec un léger zoom
+        if image != nil {
+            let punch = CABasicAnimation(keyPath: "transform.scale")
+            punch.fromValue = 1.12
+            punch.toValue = 1.0
+            punch.duration = 1.6
+            punch.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            imageLayer.add(punch, forKey: "punch")
+        }
     }
 
     func set(colors: [NSColor]) {
@@ -646,5 +656,168 @@ struct NowPlayingTitle: View {
         .multilineTextAlignment(.center)
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
+    }
+}
+
+// MARK: - Styles de paroles
+
+enum LyricsStyle: String, CaseIterable, Codable {
+    case giant, karaoke, minimal
+
+    var title: String {
+        switch self {
+        case .giant: return T("Mots géants")
+        case .karaoke: return T("Karaoké")
+        case .minimal: return T("Discret")
+        }
+    }
+
+    var next: LyricsStyle {
+        let all = LyricsStyle.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+
+    static var saved: LyricsStyle {
+        LyricsStyle(rawValue: UserDefaults.standard.string(forKey: "lyricsStyle") ?? "") ?? .giant
+    }
+}
+
+/// Paroles dans le style choisi. Se redessine seulement quand la ligne ou un mot change.
+struct StyledLyrics: View {
+    let lines: [LyricLine]
+    let position: (Date) -> Double
+    let style: LyricsStyle
+    var scale: CGFloat = 1
+    var accent: Color = .white
+
+    var body: some View {
+        switch style {
+        case .giant:
+            LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent)
+        case .karaoke, .minimal:
+            TimelineView(.periodic(from: .now, by: 0.08)) { context in
+                let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
+                if style == .karaoke {
+                    KaraokeLyricsView(lines: lines, index: frame.index, litWords: frame.litWords,
+                                      scale: scale, accent: accent)
+                        .equatable()
+                } else {
+                    MinimalLyricsView(text: frame.current, index: frame.index, litWords: frame.litWords,
+                                      scale: scale, accent: accent)
+                        .equatable()
+                }
+            }
+        }
+    }
+}
+
+/// Karaoké : 5 lignes qui défilent, la ligne en cours se remplit mot par mot.
+struct KaraokeLyricsView: View, Equatable {
+    let lines: [LyricLine]
+    let index: Int
+    let litWords: Int
+    let scale: CGFloat
+    let accent: Color
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.index == b.index && a.litWords == b.litWords && a.scale == b.scale && a.accent == b.accent && a.lines.count == b.lines.count
+    }
+
+    var body: some View {
+        let lo = max(0, index - 2)
+        let hi = min(lines.count - 1, max(index, 0) + 2)
+        VStack(spacing: 22 * scale) {
+            if lines.isEmpty || hi < lo {
+                EmptyView()
+            } else {
+                ForEach(lo...hi, id: \.self) { i in
+                    line(i)
+                        .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                                removal: .move(edge: .top).combined(with: .opacity)))
+                }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.45), radius: 12, y: 3)
+        .animation(.spring(response: 0.5, dampingFraction: 0.86), value: index)
+    }
+
+    @ViewBuilder
+    private func line(_ i: Int) -> some View {
+        let text = lines[i].text.isEmpty ? "♪" : lines[i].text
+        if i == index {
+            let words = text.split(separator: " ").map(String.init)
+            words.enumerated().reduce(Text(verbatim: "")) { result, item in
+                result + Text(verbatim: item.element + (item.offset < words.count - 1 ? " " : ""))
+                    .foregroundColor(item.offset < litWords ? accent : .white)
+            }
+            .font(.system(size: 58 * scale, weight: .black).width(.condensed))
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+        } else {
+            Text(verbatim: text)
+                .font(.system(size: 36 * scale, weight: .bold).width(.condensed))
+                .foregroundStyle(.white.opacity(i < index ? 0.28 : 0.45))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+    }
+}
+
+/// Discret : une seule ligne, en bas de l'écran.
+struct MinimalLyricsView: View, Equatable {
+    let text: String
+    let index: Int
+    let litWords: Int
+    let scale: CGFloat
+    let accent: Color
+
+    var body: some View {
+        let words = text.split(separator: " ").map(String.init)
+        words.enumerated().reduce(Text(verbatim: "")) { result, item in
+            result + Text(verbatim: item.element + (item.offset < words.count - 1 ? " " : ""))
+                .foregroundColor(item.offset < litWords || index < 0 ? .white : .white.opacity(0.4))
+        }
+        .font(.system(size: 34 * scale, weight: .bold).width(.condensed))
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .padding(.horizontal, 26 * scale)
+        .padding(.vertical, 12 * scale)
+        .background(Capsule().fill(Color.black.opacity(0.35)))
+        .overlay(Capsule().strokeBorder(accent.opacity(0.5), lineWidth: 1))
+        .id(index)
+        .transition(.opacity.combined(with: .offset(y: 10 * scale)))
+        .animation(.easeOut(duration: 0.3), value: index)
+        .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
+    }
+}
+
+// MARK: - Transition entre morceaux
+
+/// Le nouveau titre s'affiche en grand quelques secondes quand le morceau change.
+struct TrackIntro: View {
+    let title: String
+    let artist: String
+    var scale: CGFloat = 1
+    var accent: Color = .white
+
+    var body: some View {
+        VStack(spacing: 10 * scale) {
+            Text(T("EN COURS"))
+                .font(.system(size: 13 * scale, weight: .bold))
+                .tracking(4 * scale)
+                .foregroundStyle(accent)
+            Text(verbatim: title)
+                .font(.system(size: 96 * scale, weight: .black).width(.condensed))
+                .lineLimit(2)
+                .minimumScaleFactor(0.5)
+            Text(verbatim: artist)
+                .font(.system(size: 30 * scale, weight: .semibold))
+                .opacity(0.8)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.5), radius: 16, y: 4)
     }
 }

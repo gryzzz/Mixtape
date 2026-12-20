@@ -51,6 +51,7 @@ struct SharedState: Codable, Equatable {
     var lang: String?
     var bpm: Double?
     var beatOffset: Double?
+    var lyricsStyle: String?
 }
 
 enum Palette {

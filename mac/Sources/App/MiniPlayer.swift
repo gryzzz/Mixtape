@@ -107,6 +107,9 @@ struct MiniPlayerView: View {
                         model.setScreen((model.screenIndex + 1) % NSScreen.screens.count)
                     }
                 }
+                cycleRow(T("Style des paroles"), "text.quote", value: model.lyricsStyle.title) {
+                    model.cycleLyricsStyle()
+                }
                 cycleRow(T("Langue"), "globe", value: L10n.name(model.language)) {
                     model.cycleLanguage()
                 }

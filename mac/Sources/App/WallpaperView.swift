@@ -27,8 +27,31 @@ struct WallpaperView: View {
             // L'artiste passe DEVANT l'horloge
             AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
 
-            if model.showLyrics {
+            if let intro = model.intro {
+                TrackIntro(title: intro.name, artist: intro.artist, accent: model.palette[0])
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, 120)
+                    .padding(.top, insets.top + 220)
+                    .padding(.bottom, insets.bottom + 140)
+                    .allowsHitTesting(false)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.85).combined(with: .opacity),
+                                            removal: .scale(scale: 1.08).combined(with: .opacity)))
+                    .zIndex(5)
+            }
+
+            if model.showLyrics && model.lyricsStyle == .minimal, case .synced(let lines) = model.lyrics.state {
+                StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
+                             style: .minimal, accent: model.palette[0])
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.horizontal, 160)
+                    .padding(.bottom, insets.bottom + (model.controlsVisible ? 110 : 50))
+                    .allowsHitTesting(false)
+                    .opacity(model.intro == nil ? 1 : 0)
+            }
+
+            if model.showLyrics && !(model.lyricsStyle == .minimal && model.lyrics.isSynced) {
                 centerContent
+                    .opacity(model.intro == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.leading, insets.leading + (queueShown ? 380 : 100))
                     .padding(.trailing, insets.trailing + (cover ? 470 : 100))
@@ -75,6 +98,7 @@ struct WallpaperView: View {
         .animation(.easeInOut(duration: 0.4), value: model.showLyrics)
         .animation(.easeInOut(duration: 0.5), value: model.controlsVisible)
         .animation(.easeInOut(duration: 0.6), value: depth)
+        .animation(.easeInOut(duration: 0.5), value: model.intro?.id)
         .environment(\.colorScheme, .dark)
     }
 
@@ -84,10 +108,10 @@ struct WallpaperView: View {
         let artist = model.player.track?.artist ?? T("Lance un morceau dans Spotify")
         switch model.lyrics.state {
         case .synced(let lines):
-            LyricsDisplay(lines: lines,
-                          position: { model.player.currentPosition(at: $0) },
-                          fontSize: 104,
-                          accent: model.palette[0])
+            StyledLyrics(lines: lines,
+                         position: { model.player.currentPosition(at: $0) },
+                         style: model.lyricsStyle,
+                         accent: model.palette[0])
         case .loading:
             NowPlayingTitle(title: title, artist: artist, subtitle: T("Recherche des paroles…"))
         case .instrumental:

@@ -3,6 +3,11 @@ import Observation
 
 enum LyricsState: Equatable {
     case idle, loading, synced([LyricLine]), plainOnly, instrumental, notFound
+
+    var isSynced: Bool {
+        if case .synced(let l) = self { return !l.isEmpty }
+        return false
+    }
 }
 
 @MainActor

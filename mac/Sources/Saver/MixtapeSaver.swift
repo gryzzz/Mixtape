@@ -61,6 +61,10 @@ final class SaverModel {
     var colors: [NSColor] = Palette.defaultColors
     var depthEnabled = true
     var coverEnabled = true
+    var lyricsStyle: LyricsStyle = .giant
+    var introTitle: String?
+    var introArtist = ""
+    @ObservationIgnored private var introTask: Task<Void, Never>?
 
     var depthActive: Bool { depthEnabled && art.cutout != nil }
     var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
@@ -151,10 +155,14 @@ final class SaverModel {
 
         // On ne met à jour l'affichage que si quelque chose de visible change
         let old = state
+        if let old, old.trackID != s.trackID, s.running, !s.title.isEmpty {
+            showIntro(s.title, s.artist)
+        }
         if old?.trackID != s.trackID || old?.playing != s.playing || old?.running != s.running
             || old?.lyrics?.count != s.lyrics?.count || old?.title != s.title {
             state = s
         }
+        if let st = s.lyricsStyle.flatMap(LyricsStyle.init(rawValue:)), st != lyricsStyle { lyricsStyle = st }
 
         if let d = s.depth, d != depthEnabled { depthEnabled = d }
         if let c = s.cover, c != coverEnabled { coverEnabled = c }
@@ -162,6 +170,17 @@ final class SaverModel {
         let newColors = s.colors.map(\.nsColor)
         if !newColors.isEmpty, newColors != colors { colors = newColors }
         loadArtwork(s.artworkHiResURL ?? s.artworkURL)
+    }
+
+    private func showIntro(_ title: String, _ artist: String) {
+        introTask?.cancel()
+        introArtist = artist
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { introTitle = title }
+        introTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled { return }
+            withAnimation(.easeInOut(duration: 0.6)) { introTitle = nil }
+        }
     }
 
     private func loadArtwork(_ urlString: String?) {
@@ -269,7 +288,19 @@ struct SaverRootView: View {
                     .padding(.trailing, 90 * s)
                     .padding(.top, 120 * s)
 
+                if let intro = model.introTitle {
+                    TrackIntro(title: intro, artist: model.introArtist, scale: s,
+                               accent: Color(nsColor: model.colors[0]))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.horizontal, 140 * s)
+                        .padding(.top, 240 * s)
+                        .padding(.bottom, 150 * s)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .zIndex(5)
+                }
+
                 center(scale: s)
+                    .opacity(model.introTitle == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.leading, 140 * s)
                     .padding(.trailing, (cover ? 500 : 140) * s)
@@ -308,8 +339,9 @@ struct SaverRootView: View {
     private func center(scale s: CGFloat) -> some View {
         if let state = model.state, state.running {
             if let lines = state.lyrics, !lines.isEmpty {
-                LyricsDisplay(lines: lines, position: { model.position(at: $0) },
-                              fontSize: 104 * s, accent: Color(nsColor: model.colors[0]))
+                StyledLyrics(lines: lines, position: { model.position(at: $0) },
+                             style: model.lyricsStyle == .minimal ? .karaoke : model.lyricsStyle,
+                             scale: s, accent: Color(nsColor: model.colors[0]))
             } else {
                 NowPlayingTitle(title: state.title, artist: state.artist, fontSize: 80 * s)
             }

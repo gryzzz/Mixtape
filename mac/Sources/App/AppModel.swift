@@ -50,6 +50,11 @@ final class AppModel {
     /// Halo et pochette 3D au rythme du son (tempo Deezer, sans autorisation)
     private(set) var beatEnabled: Bool = UserDefaults.standard.object(forKey: "beatEnabled") as? Bool ?? true
 
+    // Style des paroles + titre affiché en grand au changement de morceau
+    private(set) var lyricsStyle: LyricsStyle = LyricsStyle.saved
+    var intro: TrackInfo?
+    @ObservationIgnored private var introTask: Task<Void, Never>?
+
     // État affiché dans le mini-lecteur
     var wallpaperVisible = true
     var launchAtLogin = false
@@ -135,6 +140,7 @@ final class AppModel {
     }
 
     private func trackChanged(_ track: TrackInfo) {
+        showIntro(track)
         loadArtwork(track)
         lyrics.load(for: track)
         bpm = 0
@@ -186,6 +192,22 @@ final class AppModel {
     func checkForUpdate() {
         Task {
             if let v = await Updater.check() { availableUpdate = v }
+        }
+    }
+
+    func cycleLyricsStyle() {
+        lyricsStyle = lyricsStyle.next
+        UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "lyricsStyle")
+    }
+
+    /// Transition : le nouveau titre s'affiche en grand ~3 s.
+    private func showIntro(_ track: TrackInfo) {
+        introTask?.cancel()
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) { intro = track }
+        introTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if Task.isCancelled { return }
+            withAnimation(.easeInOut(duration: 0.6)) { intro = nil }
         }
     }
 
@@ -315,7 +337,8 @@ final class AppModel {
             artworkHiResURL: hiResURL?.absoluteString,
             lang: L10n.lang,
             bpm: beatEnabled ? bpm : 0,
-            beatOffset: beatOffset
+            beatOffset: beatOffset,
+            lyricsStyle: lyricsStyle.rawValue
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }
