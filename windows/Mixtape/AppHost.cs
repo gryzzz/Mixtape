@@ -161,6 +161,11 @@ namespace Mixtape
             }
         }
 
+        public void ApplyLyricsStyle()
+        {
+            _wallpaper?.Scene.RefreshStyle();
+        }
+
         public void ApplyCover()
         {
             if (_wallpaper != null) _wallpaper.Scene.CoverEnabled = Settings.Current.CoverEnabled;

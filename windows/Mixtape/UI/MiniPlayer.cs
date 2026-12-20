@@ -122,6 +122,13 @@ namespace Mixtape.UI
                 root.Children.Add(CycleRow(L.T("Écran"), () => $"{Math.Min(s.ScreenIndex, screens - 1) + 1} / {screens}",
                     () => { s.ScreenIndex = (s.ScreenIndex + 1) % screens; s.Save(); _host.ApplyWallpaper(true); }));
 
+            root.Children.Add(CycleRow(L.T("Style des paroles"), () => StyleName(s.LyricsStyle), () =>
+            {
+                s.LyricsStyle = s.LyricsStyle == "giant" ? "karaoke" : s.LyricsStyle == "karaoke" ? "minimal" : "giant";
+                s.Save();
+                _host.ApplyLyricsStyle();
+            }));
+
             root.Children.Add(CycleRow(L.T("Langue"), () => L.LanguageName(s.Language), () =>
             {
                 s.Language = L.NextLanguage(s.Language);
@@ -175,6 +182,13 @@ namespace Mixtape.UI
             _controlsRow.Children.Add(Spacer());
             _controlsRow.Children.Add(Ui.IconButton("\uE8EE", () => { m.ToggleRepeat(); BuildControls(); }, 13, m.Repeat));
         }
+
+        private static string StyleName(string style) => style switch
+        {
+            "karaoke" => L.T("Karaoké"),
+            "minimal" => L.T("Discret"),
+            _ => L.T("Mots géants"),
+        };
 
         private static FrameworkElement Spacer() => new Border { Width = 18 };
 

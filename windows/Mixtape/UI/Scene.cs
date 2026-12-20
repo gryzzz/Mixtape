@@ -46,6 +46,17 @@ namespace Mixtape.UI
         private readonly StackPanel _titleCard = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly TextBlock _title, _artist, _subtitle;
 
+        private readonly StackPanel _karaoke = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TranslateTransform _karaokeShift = new TranslateTransform();
+        private readonly Border _minimal;
+        private readonly TextBlock _minimalText;
+        private readonly StackPanel _intro = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0, IsHitTestVisible = false };
+        private readonly TextBlock _introTitle, _introArtist;
+        private readonly ScaleTransform _introScale = new ScaleTransform(1, 1);
+        private readonly DispatcherTimer _introTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        private string _lastTrackId;
+        private bool _introVisible;
+
         private readonly Border _cover;
         private readonly Border _badge;
         private readonly TextBlock _badgeTitle, _badgeArtist;
@@ -148,10 +159,50 @@ namespace Mixtape.UI
             _titleCard.Children.Add(_subtitle);
 
             _center.Children.Add(_lyricsBox);
+            _karaoke.RenderTransform = _karaokeShift;
+            _center.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _karaoke });
             _center.Children.Add(_titleCard);
             _center.Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 };
             _center.IsHitTestVisible = false;
             Children.Add(_center);
+
+            // ── Style « Discret » : une ligne en bas ───────────────
+            _minimalText = Ui.Text("", 34, FontWeights.Bold, Ui.White(), Ui.Condensed);
+            _minimalText.TextTrimming = TextTrimming.CharacterEllipsis;
+            _minimal = new Border
+            {
+                Child = _minimalText,
+                CornerRadius = new CornerRadius(30),
+                Background = Ui.Black(0.35),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(26, 10, 26, 12),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(160, 0, 160, saver ? 150 : 60),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+                Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.4 },
+            };
+            Children.Add(_minimal);
+
+            // ── Transition entre morceaux : le titre en grand ──────
+            var label = Ui.Text(L.T("EN COURS"), 13, FontWeights.Bold);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            _introTitle = Ui.Text("", 96, FontWeights.Black, Ui.White(), Ui.Condensed);
+            _introTitle.HorizontalAlignment = HorizontalAlignment.Center;
+            _introTitle.TextAlignment = TextAlignment.Center;
+            _introTitle.TextWrapping = TextWrapping.Wrap;
+            _introArtist = Ui.Text("", 30, FontWeights.SemiBold, Ui.White(0.8));
+            _introArtist.HorizontalAlignment = HorizontalAlignment.Center;
+            _intro.Children.Add(label);
+            _intro.Children.Add(_introTitle);
+            _intro.Children.Add(_introArtist);
+            _intro.RenderTransformOrigin = new Point(0.5, 0.5);
+            _intro.RenderTransform = _introScale;
+            _intro.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.5 };
+            _intro.Margin = new Thickness(120, 260, 120, 140);
+            Children.Add(_intro);
+            _introTimer.Tick += (s2, e2) => { _introTimer.Stop(); HideIntro(); };
 
             // ── Pochette 3D ────────────────────────────────────────
             _cover = new Border
@@ -259,6 +310,7 @@ namespace Mixtape.UI
             _lyricsTimer.Stop();
             _clockTimer.Stop();
             _beatTimer.Stop();
+            _introTimer.Stop();
         }
 
         private bool CoverVisible => _coverEnabled && _np.Art?.Sharp != null;
@@ -283,12 +335,48 @@ namespace Mixtape.UI
         private void OnTrack()
         {
             var t = _np.Media.Track;
+            if (t != null && _lastTrackId != null && t.Id != _lastTrackId) ShowIntro(t);
+            if (t != null) _lastTrackId = t.Id;
             _title.Text = t?.Title ?? "Mixtape";
             _artist.Text = t?.Artist ?? L.T("Lance un morceau dans Spotify");
             _badgeTitle.Text = t?.Title ?? "";
             _badgeArtist.Text = t?.Artist ?? "";
             _badge.Visibility = _saver && t != null ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        private void ShowIntro(TrackInfo t)
+        {
+            _introTitle.Text = t.Title;
+            _introArtist.Text = t.Artist;
+            _introVisible = true;
+            var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 };
+            _introScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.85, 1, TimeSpan.FromSeconds(0.6)) { EasingFunction = ease });
+            _introScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.85, 1, TimeSpan.FromSeconds(0.6)) { EasingFunction = ease });
+            Ui.FadeTo(_intro, 1, 0.5);
+            Ui.FadeTo(_center, 0, 0.3);
+            Ui.FadeTo(_minimal, 0, 0.3);
+            _introTimer.Stop();
+            _introTimer.Start();
+        }
+
+        private void HideIntro()
+        {
+            _introVisible = false;
+            _introScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 1.08, TimeSpan.FromSeconds(0.6)));
+            _introScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1.08, TimeSpan.FromSeconds(0.6)));
+            Ui.FadeTo(_intro, 0, 0.6);
+            Ui.FadeTo(_center, 1, 0.6);
+            Ui.FadeTo(_minimal, 1, 0.6);
+        }
+
+        /// <summary>Style des paroles : giant (mots géants), karaoke ou minimal (discret).</summary>
+        public void RefreshStyle()
+        {
+            _frame = new LyricsFrame(-2, "", "", 0);
+            OnLyrics();
+        }
+
+        private static string StyleKey => Settings.Current.LyricsStyle ?? "giant";
 
         private void OnArtwork()
         {
@@ -298,6 +386,12 @@ namespace Mixtape.UI
                 var target = _useA ? _bgB : _bgA;
                 var old = _useA ? _bgA : _bgB;
                 target.Source = art.Blurred;
+                var punch = new ScaleTransform(1.12, 1.12);
+                target.RenderTransformOrigin = new Point(0.5, 0.5);
+                target.RenderTransform = punch;
+                var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                punch.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.12, 1, TimeSpan.FromSeconds(1.6)) { EasingFunction = ease });
+                punch.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.12, 1, TimeSpan.FromSeconds(1.6)) { EasingFunction = ease });
                 Ui.FadeTo(target, 1, 1.0);
                 Ui.FadeTo(old, 0, 1.0);
                 _useA = !_useA;
@@ -314,6 +408,8 @@ namespace Mixtape.UI
             var a = colors[0];
             var b = colors.Length > 1 ? colors[1] : colors[0];
             _accent = Ui.Solid(a);
+            if (_intro.Children.Count > 0 && _intro.Children[0] is TextBlock lbl) lbl.Foreground = _accent;
+            if (_minimal != null) _minimal.BorderBrush = Ui.Solid(a, 0.5);
 
             _blobA.Fill = Radial(a, 0.4);
             _blobB.Fill = Radial(b, 0.3);
@@ -347,8 +443,11 @@ namespace Mixtape.UI
         {
             var r = _np.Lyrics;
             bool synced = r != null && r.Kind == LyricsKind.Synced && r.Lines.Count > 0;
-            _lyricsBox.Visibility = synced ? Visibility.Visible : Visibility.Collapsed;
-            _titleCard.Visibility = synced ? Visibility.Collapsed : Visibility.Visible;
+            var style = _saver && StyleKey == "minimal" ? "karaoke" : StyleKey;
+            _lyricsBox.Visibility = synced && style == "giant" ? Visibility.Visible : Visibility.Collapsed;
+            _karaoke.Visibility = synced && style == "karaoke" ? Visibility.Visible : Visibility.Collapsed;
+            _minimal.Visibility = synced && style == "minimal" ? Visibility.Visible : Visibility.Collapsed;
+            _titleCard.Visibility = synced && style != "minimal" ? Visibility.Collapsed : Visibility.Visible;
             _subtitle.Text = r?.Kind switch
             {
                 LyricsKind.Loading => L.T("Recherche des paroles…"),
@@ -370,6 +469,11 @@ namespace Mixtape.UI
 
             bool newLine = frame.Index != _frame.Index;
             _frame = frame;
+
+            var style = _saver && StyleKey == "minimal" ? "karaoke" : StyleKey;
+            if (style == "karaoke") { UpdateKaraoke(r.Lines, frame, newLine); return; }
+            if (style == "minimal") { UpdateMinimal(frame, newLine); return; }
+
             if (newLine) BuildLine(frame);
 
             int lit = frame.Index < 0 ? _words.Count : frame.Lit;
@@ -388,6 +492,57 @@ namespace Mixtape.UI
                     st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromSeconds(0.35)) { EasingFunction = ease });
                     w.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.25)));
                 }
+            }
+        }
+
+        /// <summary>Ligne en cours : mots allumés en couleur, les autres en blanc.</summary>
+        private void FillRuns(TextBlock tb, string text, int lit, Brush litBrush, Brush offBrush)
+        {
+            tb.Inlines.Clear();
+            var words = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < words.Length; i++)
+                tb.Inlines.Add(new System.Windows.Documents.Run(words[i] + (i < words.Length - 1 ? " " : ""))
+                {
+                    Foreground = i < lit ? litBrush : offBrush,
+                });
+        }
+
+        /// <summary>Karaoké : 5 lignes qui défilent, la ligne en cours se remplit mot par mot.</summary>
+        private void UpdateKaraoke(List<LyricLine> lines, LyricsFrame frame, bool newLine)
+        {
+            int index = Math.Max(frame.Index, 0);
+            if (newLine)
+            {
+                _karaoke.Children.Clear();
+                for (int i = Math.Max(0, index - 2); i <= Math.Min(lines.Count - 1, index + 2); i++)
+                {
+                    var text = string.IsNullOrWhiteSpace(lines[i].Text) ? "♪" : lines[i].Text;
+                    bool current = i == index && frame.Index >= 0;
+                    var tb = Ui.Text(text, current ? 58 : 36, current ? FontWeights.Black : FontWeights.Bold,
+                        Ui.White(i < index ? 0.28 : current ? 1 : 0.45), Ui.Condensed);
+                    tb.HorizontalAlignment = HorizontalAlignment.Center;
+                    tb.TextAlignment = TextAlignment.Center;
+                    tb.TextTrimming = TextTrimming.None;
+                    tb.Margin = new Thickness(0, 10, 0, 10);
+                    tb.Tag = current ? "current" : null;
+                    _karaoke.Children.Add(tb);
+                }
+                var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                _karaokeShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(40, 0, TimeSpan.FromSeconds(0.45)) { EasingFunction = ease });
+            }
+            foreach (var child in _karaoke.Children)
+                if (child is TextBlock tb && tb.Tag as string == "current")
+                    FillRuns(tb, frame.Current, frame.Lit, _accent, Ui.White());
+        }
+
+        /// <summary>Discret : une seule ligne en bas.</summary>
+        private void UpdateMinimal(LyricsFrame frame, bool newLine)
+        {
+            FillRuns(_minimalText, frame.Current, frame.Index < 0 ? 99 : frame.Lit, Ui.White(), Ui.White(0.4));
+            if (newLine && !_introVisible)
+            {
+                _minimal.Opacity = 0;
+                Ui.FadeTo(_minimal, 1, 0.3);
             }
         }
 

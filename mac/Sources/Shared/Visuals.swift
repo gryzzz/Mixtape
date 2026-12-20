@@ -747,11 +747,7 @@ struct KaraokeLyricsView: View, Equatable {
     private func line(_ i: Int) -> some View {
         let text = lines[i].text.isEmpty ? "♪" : lines[i].text
         if i == index {
-            let words = text.split(separator: " ").map(String.init)
-            words.enumerated().reduce(Text(verbatim: "")) { result, item in
-                result + Text(verbatim: item.element + (item.offset < words.count - 1 ? " " : ""))
-                    .foregroundColor(item.offset < litWords ? accent : .white)
-            }
+            litText(text, lit: litWords, on: accent, off: .white)
             .font(.system(size: 58 * scale, weight: .black).width(.condensed))
             .lineLimit(2)
             .minimumScaleFactor(0.5)
@@ -765,6 +761,18 @@ struct KaraokeLyricsView: View, Equatable {
     }
 }
 
+/// Construit une ligne dont les premiers mots sont « allumés ».
+func litText(_ text: String, lit: Int, on: Color, off: Color) -> Text {
+    let words: [String] = text.split(separator: " ").map(String.init)
+    var result = Text(verbatim: "")
+    for (i, word) in words.enumerated() {
+        let piece: String = i < words.count - 1 ? word + " " : word
+        let color: Color = i < lit ? on : off
+        result = result + Text(verbatim: piece).foregroundColor(color)
+    }
+    return result
+}
+
 /// Discret : une seule ligne, en bas de l'écran.
 struct MinimalLyricsView: View, Equatable {
     let text: String
@@ -774,11 +782,7 @@ struct MinimalLyricsView: View, Equatable {
     let accent: Color
 
     var body: some View {
-        let words = text.split(separator: " ").map(String.init)
-        words.enumerated().reduce(Text(verbatim: "")) { result, item in
-            result + Text(verbatim: item.element + (item.offset < words.count - 1 ? " " : ""))
-                .foregroundColor(item.offset < litWords || index < 0 ? .white : .white.opacity(0.4))
-        }
+        litText(text, lit: index < 0 ? Int.max : litWords, on: .white, off: Color.white.opacity(0.4))
         .font(.system(size: 34 * scale, weight: .bold).width(.condensed))
         .lineLimit(1)
         .minimumScaleFactor(0.5)
