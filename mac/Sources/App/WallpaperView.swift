@@ -49,7 +49,7 @@ struct WallpaperView: View {
                     .opacity(model.intro == nil ? 1 : 0)
             }
 
-            if model.showLyrics && !(model.lyricsStyle == .minimal && model.lyrics.isSynced) {
+            if model.showLyrics && !(model.lyricsStyle == .minimal && model.lyrics.state.isSynced) {
                 centerContent
                     .opacity(model.intro == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
