@@ -66,6 +66,9 @@ namespace Mixtape.UI
         private readonly DispatcherTimer _beatTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
         private readonly ScaleTransform _bounce = new ScaleTransform(1, 1);
         private bool _beating;
+        private bool _frozen;
+        private readonly List<(DependencyObject target, DependencyProperty prop, double from, double to, double seconds)> _ambient
+            = new List<(DependencyObject, DependencyProperty, double, double, double)>();
 
         private SolidColorBrush _accent = Ui.Solid(ArtworkService.DefaultColors[0]);
         private List<TextBlock> _words = new List<TextBlock>();
@@ -90,10 +93,10 @@ namespace Mixtape.UI
             _bgHost.RenderTransformOrigin = new Point(0.5, 0.5);
             _bgHost.RenderTransform = new TransformGroup { Children = { scale, move } };
             Children.Add(_bgHost);
-            Ui.Animate(scale, ScaleTransform.ScaleXProperty, 1.0, 1.1, 17, true, true);
-            Ui.Animate(scale, ScaleTransform.ScaleYProperty, 1.0, 1.1, 17, true, true);
-            Ui.Animate(move, TranslateTransform.XProperty, -35, 35, 31, true, true);
-            Ui.Animate(move, TranslateTransform.YProperty, 25, -25, 23, true, true);
+            Ambient(scale, ScaleTransform.ScaleXProperty, 1.0, 1.1, 17, true, true);
+            Ambient(scale, ScaleTransform.ScaleYProperty, 1.0, 1.1, 17, true, true);
+            Ambient(move, TranslateTransform.XProperty, -35, 35, 31, true, true);
+            Ambient(move, TranslateTransform.YProperty, 25, -25, 23, true, true);
 
             foreach (var (blob, x, y, dur) in new[] { (_blobA, -350.0, -150.0, 23.0), (_blobB, 380.0, 200.0, 29.0) })
             {
@@ -102,8 +105,8 @@ namespace Mixtape.UI
                 blob.HorizontalAlignment = HorizontalAlignment.Center;
                 blob.VerticalAlignment = VerticalAlignment.Center;
                 Children.Add(blob);
-                Ui.Animate(t, TranslateTransform.XProperty, x, -x * 0.5, dur, true, true);
-                Ui.Animate(t, TranslateTransform.YProperty, y, -y, dur * 0.8, true, true);
+                Ambient(t, TranslateTransform.XProperty, x, -x * 0.5, dur, true, true);
+                Ambient(t, TranslateTransform.YProperty, y, -y, dur * 0.8, true, true);
             }
 
             var shade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
@@ -116,7 +119,7 @@ namespace Mixtape.UI
             // ── Halo ───────────────────────────────────────────────
             foreach (var r in new[] { _gTop, _gBottom, _gLeft, _gRight }) _glow.Children.Add(r);
             Children.Add(_glow);
-            Ui.Animate(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
+            Ambient(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
 
             // ── Horloge ────────────────────────────────────────────
             _date = Ui.Text("", 15, FontWeights.SemiBold, Ui.White(0.8));
@@ -225,9 +228,9 @@ namespace Mixtape.UI
             var floatY = new TranslateTransform();
             _cover.RenderTransform = new TransformGroup { Children = { squash, skew, _bounce, floatY } };
             Children.Add(_cover);
-            Ui.Animate(skew, SkewTransform.AngleYProperty, -4, 4, 7, true, true);
-            Ui.Animate(squash, ScaleTransform.ScaleXProperty, 0.93, 1.0, 9, true, true);
-            Ui.Animate(floatY, TranslateTransform.YProperty, -8, 8, 4.5, true, true);
+            Ambient(skew, SkewTransform.AngleYProperty, -4, 4, 7, true, true);
+            Ambient(squash, ScaleTransform.ScaleXProperty, 0.93, 1.0, 9, true, true);
+            Ambient(floatY, TranslateTransform.YProperty, -8, 8, 4.5, true, true);
 
             // ── Badge titre (économiseur) ──────────────────────────
             _badgeTitle = Ui.Text("", 20, FontWeights.Bold);
@@ -293,6 +296,41 @@ namespace Mixtape.UI
                 _gTop.Height = _gBottom.Height = _gLeft.Width = _gRight.Width = 120;
                 _bounce.ScaleX = _bounce.ScaleY = 1;
                 Ui.Animate(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
+            }
+        }
+
+        /// <summary>Animation d'ambiance en boucle, qu'on peut figer en mode économie.</summary>
+        private void Ambient(DependencyObject target, DependencyProperty prop, double from, double to,
+                             double seconds, bool forever, bool autoReverse)
+        {
+            _ambient.Add((target, prop, from, to, seconds));
+            Ui.Animate(target, prop, from, to, seconds, true, true);
+        }
+
+        /// <summary>
+        /// Mode économie : fige toutes les animations et les minuteries quand personne ne regarde
+        /// (bureau caché, jeu ou film en plein écran, Spotify en pause depuis 5 min).
+        /// </summary>
+        public void SetFrozen(bool frozen)
+        {
+            if (frozen == _frozen) return;
+            _frozen = frozen;
+            if (frozen)
+            {
+                _lyricsTimer.Stop();
+                _beatTimer.Stop();
+                foreach (var a in _ambient)
+                {
+                    if (a.target is UIElement ui) ui.BeginAnimation(a.prop, null);
+                    else if (a.target is System.Windows.Media.Animation.Animatable an) an.BeginAnimation(a.prop, null);
+                }
+            }
+            else
+            {
+                foreach (var a in _ambient) Ui.Animate(a.target, a.prop, a.from, a.to, a.seconds, true, true);
+                _beating = false;
+                _lyricsTimer.Start();
+                _beatTimer.Start();
             }
         }
 

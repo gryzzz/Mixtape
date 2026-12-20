@@ -24,6 +24,10 @@ namespace Mixtape
         private MiniPlayer _mini;
         private SearchWindow _search;
         private Onboarding _onboarding;
+        private SettingsWindow _settings;
+        private readonly DispatcherTimer _economyTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        private DateTime? _pausedSince;
+        private bool _installing;
         private HwndSource _hotkeyWindow;
         private string _availableUpdate;
         private readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
@@ -44,6 +48,9 @@ namespace Mixtape
             ApplyWallpaper();
 
             if (!Settings.Current.OnboardingDone) ShowOnboarding(false);
+
+            _economyTimer.Tick += (s, e) => CheckEconomy();
+            _economyTimer.Start();
 
             _updateTimer.Tick += async (s, e) => await CheckUpdate();
             _updateTimer.Start();
@@ -70,7 +77,7 @@ namespace Mixtape
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
             menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
-            menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowOnboarding(true));
+            menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowSettings());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(L.T("Quitter Mixtape"), null, (s, e) => Quit());
             _tray.ContextMenuStrip = menu;
@@ -128,6 +135,37 @@ namespace Mixtape
             _search.Open();
         }
 
+        public void ShowSettings(int tab = 0)
+        {
+            if (_settings != null && _settings.IsVisible)
+            {
+                _settings.ShowTab(tab);
+                _settings.Activate();
+                return;
+            }
+            _settings = new SettingsWindow(this, tab);
+            _settings.Show();
+            _settings.Activate();
+        }
+
+        // ── Mode économie ──────────────────────────────────────────
+
+        /// <summary>Fige la scène quand le bureau est caché, en plein écran, ou après 5 min de pause.</summary>
+        private void CheckEconomy()
+        {
+            if (_wallpaper == null) return;
+            var s = Settings.Current;
+            if (Player.Media.IsPlaying) _pausedSince = null;
+            else if (_pausedSince == null) _pausedSince = DateTime.UtcNow;
+            bool pausedLong = _pausedSince.HasValue && (DateTime.UtcNow - _pausedSince.Value).TotalMinutes >= 5;
+
+            var screens = Forms.Screen.AllScreens;
+            var screen = s.ScreenIndex >= 0 && s.ScreenIndex < screens.Length ? screens[s.ScreenIndex] : Forms.Screen.PrimaryScreen;
+            bool hidden = Native.DesktopHidden(screen.Bounds);
+
+            _wallpaper.Scene.SetFrozen(s.EconomyEnabled && (hidden || pausedLong));
+        }
+
         public void ShowOnboarding(bool atSpotifyStep)
         {
             if (_onboarding != null && _onboarding.IsVisible)
@@ -172,6 +210,31 @@ namespace Mixtape
         }
 
         // ── Mises à jour ───────────────────────────────────────────
+
+        public string AvailableUpdate => _availableUpdate;
+
+        public async Task CheckUpdateNow() => await CheckUpdate();
+
+        /// <summary>Mise à jour en 1 clic : télécharge l'installateur, le lance, et Mixtape redémarre.</summary>
+        public async void InstallUpdate(Action<string> status)
+        {
+            if (_installing) return;
+            _installing = true;
+            status?.Invoke(L.T("Téléchargement…"));
+            var progress = new Progress<double>(p => status?.Invoke(L.T("Téléchargement…") + $" {(int)(p * 100)} %"));
+            bool ok = await Updater.InstallAsync(progress);
+            if (ok)
+            {
+                status?.Invoke(L.T("Installation, Mixtape va redémarrer…"));
+                await Task.Delay(800);
+                Quit();
+            }
+            else
+            {
+                _installing = false;
+                status?.Invoke(L.T("Téléchargement impossible, réessaie plus tard."));
+            }
+        }
 
         private async Task CheckUpdate()
         {

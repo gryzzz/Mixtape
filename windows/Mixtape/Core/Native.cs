@@ -46,6 +46,53 @@ namespace Mixtape.Core
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern bool SystemParametersInfo(uint action, uint param, StringBuilder value, uint winIni);
 
+        [DllImport("shell32.dll")]
+        private static extern int SHQueryUserNotificationState(out int state);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern bool IsZoomed(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr hWnd);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
+
+        /// <summary>
+        /// Mode économie : vrai si une app est en plein écran (jeu, film, présentation)
+        /// ou si la fenêtre active cache tout l'écran du fond d'écran.
+        /// </summary>
+        public static bool DesktopHidden(System.Drawing.Rectangle screen)
+        {
+            try
+            {
+                if (SHQueryUserNotificationState(out int state) == 0 && (state == 2 || state == 3 || state == 4))
+                    return true;
+                var fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero || IsIconic(fg)) return false;
+                var cls = new StringBuilder(64);
+                GetClassName(fg, cls, cls.Capacity);
+                var c = cls.ToString();
+                if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd") return false;
+                if (!GetWindowRect(fg, out var r)) return false;
+                bool sameScreen = r.Left < screen.Right && r.Right > screen.Left && r.Top < screen.Bottom && r.Bottom > screen.Top;
+                if (!sameScreen) return false;
+                if (IsZoomed(fg)) return true;
+                int w = r.Right - r.Left, h = r.Bottom - r.Top;
+                return w >= screen.Width * 0.97 && h >= screen.Height * 0.9;
+            }
+            catch { return false; }
+        }
+
         [DllImport("user32.dll")]
         public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
 

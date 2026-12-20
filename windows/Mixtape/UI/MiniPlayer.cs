@@ -108,20 +108,8 @@ namespace Mixtape.UI
             _updateBox.Margin = new Thickness(0, 12, 0, 0);
             root.Children.Add(_updateBox);
 
-            root.Children.Add(Divider());
-
-            // Réglages rapides
+            // Style des paroles directement ici : c'est le réglage qu'on change le plus
             var s = Settings.Current;
-            root.Children.Add(Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }));
-            root.Children.Add(Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); }));
-            root.Children.Add(Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }));
-            root.Children.Add(Ui.Switch(L.T("Ouvrir au démarrage de Windows"), () => Native.LaunchAtLogin, v => Native.LaunchAtLogin = v));
-
-            var screens = System.Windows.Forms.Screen.AllScreens.Length;
-            if (screens > 1)
-                root.Children.Add(CycleRow(L.T("Écran"), () => $"{Math.Min(s.ScreenIndex, screens - 1) + 1} / {screens}",
-                    () => { s.ScreenIndex = (s.ScreenIndex + 1) % screens; s.Save(); _host.ApplyWallpaper(true); }));
-
             root.Children.Add(CycleRow(L.T("Style des paroles"), () => StyleName(s.LyricsStyle), () =>
             {
                 s.LyricsStyle = s.LyricsStyle == "giant" ? "karaoke" : s.LyricsStyle == "karaoke" ? "minimal" : "giant";
@@ -129,21 +117,23 @@ namespace Mixtape.UI
                 _host.ApplyLyricsStyle();
             }));
 
-            root.Children.Add(CycleRow(L.T("Langue"), () => L.LanguageName(s.Language), () =>
-            {
-                s.Language = L.NextLanguage(s.Language);
-                s.Save();
-                _host.Restart();
-            }));
-
             root.Children.Add(Divider());
 
-            // Pied
-            var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
-            footer.Children.Add(FooterLink(L.T("Réglages"), () => { Hide(); _host.ShowOnboarding(true); }));
-            footer.Children.Add(FooterLink(L.T("Économiseur"), () => { Native.InstallScreensaver(); }));
-            footer.Children.Add(FooterLink(L.T("Désinstaller"), () => { Hide(); _host.AskUninstall(); }));
-            footer.Children.Add(FooterLink(L.T("Quitter"), () => _host.Quit()));
+            // Pied : réglages complets + quitter
+            var footer = new Grid();
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var settingsRow = new StackPanel { Orientation = Orientation.Horizontal };
+            settingsRow.Children.Add(Ui.Icon("\uE713", 12, Ui.White(0.7)));
+            var settingsText = Ui.Text(L.T("Réglages"), 12, FontWeights.SemiBold, Ui.White(0.8));
+            settingsText.Margin = new Thickness(7, 0, 0, 0);
+            settingsRow.Children.Add(settingsText);
+            var settingsLink = Ui.Clickable(settingsRow, () => { Hide(); _host.ShowSettings(); }, 6, null, Ui.White(0.08), new Thickness(6, 4, 6, 4));
+            settingsLink.HorizontalAlignment = HorizontalAlignment.Left;
+            footer.Children.Add(settingsLink);
+            var quit = FooterLink(L.T("Quitter"), () => _host.Quit());
+            Grid.SetColumn(quit, 1);
+            footer.Children.Add(quit);
             root.Children.Add(footer);
 
             var version = Ui.Text("Mixtape " + Updater.CurrentText, 10, FontWeights.Normal, Ui.White(0.3));
@@ -218,11 +208,13 @@ namespace Mixtape.UI
             _updateBox.Children.Clear();
             if (version == null) { _updateBox.Visibility = Visibility.Collapsed; return; }
             var text = Ui.Text(L.T("Nouvelle version disponible : ") + version, 12, FontWeights.SemiBold, Ui.Solid(Color.FromRgb(48, 209, 88)));
-            var btn = Ui.Pill(L.T("Télécharger"), () => SpotifyApi.OpenUrl(Updater.ReleasesPage), true, "\uE896");
-            btn.Margin = new Thickness(0, 6, 0, 0);
+            var progress = Ui.Text("", 11, FontWeights.Normal, Ui.White(0.7));
+            var btn = Ui.Pill(L.T("Installer"), () => _host.InstallUpdate(t => progress.Text = t), true, "\uE896");
+            btn.Margin = new Thickness(0, 6, 0, 4);
             btn.HorizontalAlignment = HorizontalAlignment.Left;
             _updateBox.Children.Add(text);
             _updateBox.Children.Add(btn);
+            _updateBox.Children.Add(progress);
             _updateBox.Visibility = Visibility.Visible;
         }
 

@@ -39,6 +39,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Run]
 Filename: "{app}\Mixtape.exe"; Description: "{cm:LaunchProgram,Mixtape}"; Flags: nowait postinstall skipifsilent
+; Mise à jour en 1 clic (installation silencieuse) : on relance Mixtape tout de suite
+Filename: "{app}\Mixtape.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/c taskkill /im Mixtape.exe /f"; Flags: runhidden; RunOnceId: "KillMixtape"

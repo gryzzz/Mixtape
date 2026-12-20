@@ -12,6 +12,7 @@ namespace Mixtape.Core
         public bool WallpaperEnabled { get; set; } = true;
         public bool CoverEnabled { get; set; } = true;
         public bool BeatEnabled { get; set; } = true;
+        public bool EconomyEnabled { get; set; } = true;
         public string LyricsStyle { get; set; } = "giant";   // giant, karaoke, minimal
         public int ScreenIndex { get; set; }
         public string Language { get; set; } = "auto";   // auto, fr, en, nl
