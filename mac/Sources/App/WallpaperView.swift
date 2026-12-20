@@ -1,0 +1,147 @@
+import SwiftUI
+import AppKit
+
+/// Ce qui s'affiche en fond d'écran, derrière tes fenêtres.
+///
+/// Ordre des couches (du fond vers l'avant) :
+/// pochette → halo → horloge → artiste détouré → pochette 3D → paroles → commandes
+struct WallpaperView: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        let insets = model.insets
+        let depth = model.depthActive
+        let cover = model.coverActive
+        let queueShown = model.showQueue && model.controlsVisible
+
+        ZStack {
+            // Pochette nette en mode « profondeur », floutée sinon
+            AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
+            EdgeGlow(colors: model.colors, driver: model.glowDriver)
+
+            ClockView(size: depth ? 210 : 170)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, insets.top + (depth ? 30 : 18))
+                .allowsHitTesting(false)
+
+            // L'artiste passe DEVANT l'horloge
+            AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
+
+            if model.showLyrics {
+                centerContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.leading, insets.leading + (queueShown ? 380 : 100))
+                    .padding(.trailing, insets.trailing + (cover ? 470 : 100))
+                    .padding(.top, insets.top + 240)
+                    .padding(.bottom, insets.bottom + 120)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+
+            FloatingCover(image: cover ? model.art.sharp : nil)
+                .frame(width: 380, height: 380)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .padding(.trailing, insets.trailing + 70)
+                .padding(.top, insets.top + 120)
+                .allowsHitTesting(false)
+
+            HStack(alignment: .top, spacing: 0) {
+                if queueShown {
+                    QueuePanel()
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, insets.leading + 28)
+            .padding(.top, insets.top + 40)
+            .padding(.bottom, insets.bottom + 110)
+
+            ControlBar()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, insets.bottom + 22)
+                .padding(.horizontal, 28)
+                .opacity(model.controlsVisible ? 1 : 0)
+                .allowsHitTesting(model.controlsVisible)
+
+            StatusOverlay()
+                .padding(.bottom, insets.bottom + 110)
+
+            ToastView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, insets.bottom + 100)
+        }
+        .ignoresSafeArea()
+        .animation(.spring(response: 0.45, dampingFraction: 0.9), value: model.showQueue)
+        .animation(.easeInOut(duration: 0.4), value: model.showLyrics)
+        .animation(.easeInOut(duration: 0.5), value: model.controlsVisible)
+        .animation(.easeInOut(duration: 0.6), value: depth)
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder
+    private var centerContent: some View {
+        let title = model.player.track?.name ?? "Mixtape Mac"
+        let artist = model.player.track?.artist ?? "Lance un morceau dans Spotify"
+        switch model.lyrics.state {
+        case .synced(let lines):
+            LyricsDisplay(lines: lines,
+                          position: { model.player.currentPosition(at: $0) },
+                          fontSize: 104,
+                          accent: model.palette[0])
+        case .loading:
+            NowPlayingTitle(title: title, artist: artist, subtitle: "Recherche des paroles…")
+        case .instrumental:
+            NowPlayingTitle(title: title, artist: artist, subtitle: "♪ Instrumental")
+        case .plainOnly:
+            NowPlayingTitle(title: title, artist: artist, subtitle: "Paroles non synchronisées pour ce titre")
+        default:
+            NowPlayingTitle(title: title, artist: artist)
+        }
+    }
+}
+
+// MARK: - Messages (Spotify fermé, autorisation…)
+
+struct StatusOverlay: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        Group {
+            switch model.player.status {
+            case .notRunning:
+                card(icon: "music.note", title: "Spotify n'est pas ouvert",
+                     text: "Ouvre Spotify et lance un morceau.",
+                     button: "Ouvrir Spotify") { SpotifyPlayer.openSpotify() }
+            case .notAuthorized:
+                card(icon: "lock.shield", title: "Autorisation nécessaire",
+                     text: "Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active « Spotify ».",
+                     button: "Ouvrir les Réglages") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            case .error(let message):
+                card(icon: "exclamationmark.triangle", title: "Impossible de lire Spotify",
+                     text: message,
+                     button: "Ouvrir Spotify") { SpotifyPlayer.openSpotify() }
+            default:
+                EmptyView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+
+    private func card(icon: String, title: String, text: String,
+                      button: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 28, weight: .semibold))
+            Text(title).font(.system(size: 19, weight: .bold))
+            Text(text).font(.system(size: 13)).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).frame(maxWidth: 380)
+            PillButton(title: button, icon: nil, filled: true, action: action)
+                .padding(.top, 4)
+        }
+        .padding(22)
+        .glassPanel(corner: 22)
+    }
+}

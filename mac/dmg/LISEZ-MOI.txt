@@ -1,0 +1,26 @@
+MIXTAPE MAC — INSTALLATION
+==========================
+
+FRANÇAIS
+1. Glisse « Mixtape Mac » dans le dossier « Applications ».
+2. Double-clique sur « Économiseur Mixtape.saver » pour installer l'économiseur d'écran.
+3. Ouvre Mixtape Mac depuis Applications.
+   macOS dit que l'app ne peut pas être vérifiée ? C'est normal, elle n'est pas
+   vendue sur l'App Store. Va dans Réglages Système › Confidentialité et sécurité,
+   descends et clique sur « Ouvrir quand même ». À faire une seule fois.
+4. L'app t'accueille et te guide pour le reste (Spotify, autorisations…).
+Il faut macOS 14 (Sonoma) ou plus récent, et l'app Spotify.
+
+ENGLISH
+1. Drag "Mixtape Mac" into "Applications".
+2. Double-click "Économiseur Mixtape.saver" to install the screen saver.
+3. Open Mixtape Mac. If macOS says it can't be verified: System Settings ›
+   Privacy & Security › "Open Anyway" (only once).
+4. The welcome screens guide you through the rest. Requires macOS 14+ and Spotify.
+
+NEDERLANDS
+1. Sleep "Mixtape Mac" naar "Programma's" (Applications).
+2. Dubbelklik op "Économiseur Mixtape.saver" om de schermbeveiliging te installeren.
+3. Open Mixtape Mac. Zegt macOS dat de app niet gecontroleerd kan worden:
+   Systeeminstellingen › Privacy en beveiliging › "Toch openen" (één keer).
+4. Het welkomstscherm helpt je met de rest. Vereist macOS 14+ en Spotify.

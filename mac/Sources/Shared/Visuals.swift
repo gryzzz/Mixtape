@@ -1,0 +1,628 @@
+import SwiftUI
+import AppKit
+import QuartzCore
+
+// Tout ce qui bouge en continu passe par Core Animation :
+// la carte graphique s'en occupe, le processeur ne fait presque rien.
+
+// MARK: - Fond : image qui dérive lentement
+
+/// `foreground == true` : couche transparente avec seulement l'image (le sujet détouré),
+/// animée exactement comme le fond pour rester parfaitement alignée.
+struct AmbientBackground: NSViewRepresentable {
+    let image: CGImage?
+    let colors: [NSColor]
+    var foreground: Bool = false
+
+    func makeNSView(context: Context) -> AmbientBackgroundView {
+        let view = AmbientBackgroundView(foreground: foreground)
+        view.set(image: image)
+        view.set(colors: colors)
+        return view
+    }
+
+    func updateNSView(_ view: AmbientBackgroundView, context: Context) {
+        view.set(image: image)
+        view.set(colors: colors)
+    }
+}
+
+final class AmbientBackgroundView: NSView {
+    private let isForeground: Bool
+    private let drift = CALayer()
+    private let imageLayer = CALayer()
+    private let blobA = CAGradientLayer()
+    private let blobB = CAGradientLayer()
+    private let shade = CAGradientLayer()
+    private var currentImage: CGImage?
+    private var currentColors: [NSColor] = []
+    private var lastSize: CGSize = .zero
+
+    /// Toutes les animations démarrent au même instant « absolu » :
+    /// le fond et le sujet détouré bougent donc ensemble.
+    private static let epoch: CFTimeInterval = 1
+
+    init(foreground: Bool) {
+        isForeground = foreground
+        super.init(frame: .zero)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        isForeground = false
+        super.init(coder: coder)
+        setup()
+    }
+
+    private func setup() {
+        let root = CALayer()
+        root.backgroundColor = isForeground ? nil : NSColor.black.cgColor
+        root.masksToBounds = true
+        layer = root
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+
+        imageLayer.contentsGravity = .resizeAspectFill
+        imageLayer.minificationFilter = .linear
+        imageLayer.magnificationFilter = .linear
+        drift.addSublayer(imageLayer)
+        root.addSublayer(drift)
+
+        guard !isForeground else { return }
+
+        for blob in [blobA, blobB] {
+            blob.type = .radial
+            blob.startPoint = CGPoint(x: 0.5, y: 0.5)
+            blob.endPoint = CGPoint(x: 1, y: 1)
+            root.addSublayer(blob)
+        }
+
+        shade.colors = [
+            NSColor.black.withAlphaComponent(0.5).cgColor,
+            NSColor.black.withAlphaComponent(0.12).cgColor,
+            NSColor.black.withAlphaComponent(0.22).cgColor,
+            NSColor.black.withAlphaComponent(0.78).cgColor,
+        ]
+        shade.locations = [0, 0.35, 0.65, 1]
+        shade.startPoint = CGPoint(x: 0.5, y: 1)
+        shade.endPoint = CGPoint(x: 0.5, y: 0)
+        root.addSublayer(shade)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        relayout()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        relayout()
+    }
+
+    private func relayout() {
+        guard bounds.size != lastSize, bounds.width > 0 else { return }
+        lastSize = bounds.size
+        let w = bounds.width, h = bounds.height
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        drift.bounds = CGRect(x: 0, y: 0, width: w * 1.15, height: h * 1.15)
+        drift.position = CGPoint(x: w / 2, y: h / 2)
+        imageLayer.frame = drift.bounds
+        if !isForeground {
+            let d = max(w, h) * 0.95
+            blobA.bounds = CGRect(x: 0, y: 0, width: d, height: d)
+            blobA.position = CGPoint(x: w * 0.28, y: h * 0.62)
+            blobB.bounds = CGRect(x: 0, y: 0, width: d * 0.85, height: d * 0.85)
+            blobB.position = CGPoint(x: w * 0.75, y: h * 0.35)
+            shade.frame = bounds
+        }
+        CATransaction.commit()
+
+        startAnimations(w: w, h: h)
+    }
+
+    private func forever(_ animation: CAAnimation, duration: CFTimeInterval) {
+        animation.duration = duration
+        animation.repeatCount = .infinity
+        animation.beginTime = Self.epoch
+        animation.isRemovedOnCompletion = false
+    }
+
+    private func startAnimations(w: CGFloat, h: CGFloat) {
+        drift.removeAllAnimations()
+
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 1.0
+        scale.toValue = 1.1
+        scale.autoreverses = true
+        scale.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        forever(scale, duration: 17)
+        drift.add(scale, forKey: "scale")
+
+        let center = CGPoint(x: w / 2, y: h / 2)
+        let move = CAKeyframeAnimation(keyPath: "position")
+        move.values = [
+            center,
+            CGPoint(x: center.x + w * 0.025, y: center.y - h * 0.018),
+            CGPoint(x: center.x - w * 0.02, y: center.y + h * 0.02),
+            center,
+        ].map { NSValue(point: $0) }
+        move.calculationMode = .cubic
+        forever(move, duration: 31)
+        drift.add(move, forKey: "move")
+
+        guard !isForeground else { return }
+        blobA.removeAllAnimations()
+        blobB.removeAllAnimations()
+
+        let moveA = CAKeyframeAnimation(keyPath: "position")
+        moveA.values = [
+            CGPoint(x: w * 0.28, y: h * 0.62), CGPoint(x: w * 0.45, y: h * 0.75),
+            CGPoint(x: w * 0.2, y: h * 0.4), CGPoint(x: w * 0.28, y: h * 0.62),
+        ].map { NSValue(point: $0) }
+        moveA.calculationMode = .cubic
+        forever(moveA, duration: 23)
+        blobA.add(moveA, forKey: "move")
+
+        let moveB = CAKeyframeAnimation(keyPath: "position")
+        moveB.values = [
+            CGPoint(x: w * 0.75, y: h * 0.35), CGPoint(x: w * 0.6, y: h * 0.2),
+            CGPoint(x: w * 0.82, y: h * 0.6), CGPoint(x: w * 0.75, y: h * 0.35),
+        ].map { NSValue(point: $0) }
+        moveB.calculationMode = .cubic
+        forever(moveB, duration: 29)
+        blobB.add(moveB, forKey: "move")
+    }
+
+    func set(image: CGImage?) {
+        guard image !== currentImage else { return }
+        currentImage = image
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 1.0
+        imageLayer.add(fade, forKey: "fade")
+        imageLayer.contents = image
+    }
+
+    func set(colors: [NSColor]) {
+        guard !isForeground, !colors.isEmpty, colors != currentColors else { return }
+        currentColors = colors
+        let a = colors[0]
+        let b = colors.count > 1 ? colors[1] : colors[0]
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(1.2)
+        blobA.colors = [a.withAlphaComponent(0.4).cgColor, a.withAlphaComponent(0).cgColor]
+        blobB.colors = [b.withAlphaComponent(0.3).cgColor, b.withAlphaComponent(0).cgColor]
+        CATransaction.commit()
+    }
+}
+
+// MARK: - Pochette nette qui flotte en 3D
+
+struct FloatingCover: NSViewRepresentable {
+    let image: CGImage?
+
+    func makeNSView(context: Context) -> FloatingCoverView {
+        let view = FloatingCoverView(frame: .zero)
+        view.set(image: image)
+        return view
+    }
+
+    func updateNSView(_ view: FloatingCoverView, context: Context) {
+        view.set(image: image)
+    }
+}
+
+final class FloatingCoverView: NSView {
+    private let tilt = CALayer()
+    private let card = CALayer()
+    private var currentImage: CGImage?
+    private var lastSize: CGSize = .zero
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setup()
+    }
+
+    private func setup() {
+        let root = CALayer()
+        var perspective = CATransform3DIdentity
+        perspective.m34 = -1.0 / 900.0
+        root.sublayerTransform = perspective
+        layer = root
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+
+        tilt.shadowColor = NSColor.black.cgColor
+        tilt.shadowOpacity = 0.55
+        tilt.shadowRadius = 28
+        tilt.shadowOffset = CGSize(width: 0, height: -16)
+        card.contentsGravity = .resizeAspectFill
+        card.cornerRadius = 18
+        card.masksToBounds = true
+        card.borderWidth = 1
+        card.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
+        tilt.addSublayer(card)
+        root.addSublayer(tilt)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        relayout()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        relayout()
+    }
+
+    private func relayout() {
+        guard bounds.size != lastSize, bounds.width > 0 else { return }
+        lastSize = bounds.size
+        let side = min(bounds.width, bounds.height) * 0.82
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tilt.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        tilt.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        card.frame = tilt.bounds
+        tilt.shadowPath = CGPath(roundedRect: tilt.bounds, cornerWidth: 18, cornerHeight: 18, transform: nil)
+        CATransaction.commit()
+        animate()
+    }
+
+    private func rotation(y: CGFloat, x: CGFloat) -> NSValue {
+        var t = CATransform3DMakeRotation(y * .pi / 180, 0, 1, 0)
+        t = CATransform3DRotate(t, x * .pi / 180, 1, 0, 0)
+        return NSValue(caTransform3D: t)
+    }
+
+    private func animate() {
+        tilt.removeAllAnimations()
+        let sway = CAKeyframeAnimation(keyPath: "transform")
+        sway.values = [rotation(y: 12, x: -5), rotation(y: -9, x: 6), rotation(y: 7, x: -7), rotation(y: 12, x: -5)]
+        sway.calculationMode = .cubic
+        sway.duration = 14
+        sway.repeatCount = .infinity
+        tilt.add(sway, forKey: "sway")
+
+        let float = CABasicAnimation(keyPath: "position.y")
+        float.fromValue = bounds.midY - 8
+        float.toValue = bounds.midY + 8
+        float.autoreverses = true
+        float.duration = 4.5
+        float.repeatCount = .infinity
+        float.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        tilt.add(float, forKey: "float")
+    }
+
+    func set(image: CGImage?) {
+        guard image !== currentImage else { return }
+        currentImage = image
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.8
+        card.add(fade, forKey: "fade")
+        card.contents = image
+        tilt.opacity = image == nil ? 0 : 1
+    }
+}
+
+// MARK: - Halo lumineux sur les bords
+
+/// Permet à l'audio de piloter le halo 30 fois par seconde sans redessiner SwiftUI.
+final class GlowDriver {
+    weak var view: EdgeGlowView?
+    func apply(level: CGFloat) { view?.set(level: level) }
+    func reset() { view?.resetBreathing() }
+}
+
+struct EdgeGlow: NSViewRepresentable {
+    let colors: [NSColor]
+    var thickness: CGFloat = 120
+    var driver: GlowDriver? = nil
+
+    func makeNSView(context: Context) -> EdgeGlowView {
+        let view = EdgeGlowView(frame: .zero)
+        view.thickness = thickness
+        view.set(colors: colors)
+        driver?.view = view
+        return view
+    }
+
+    func updateNSView(_ view: EdgeGlowView, context: Context) {
+        if view.thickness != thickness {
+            view.thickness = thickness
+            view.relayout()
+        }
+        view.set(colors: colors)
+        driver?.view = view
+    }
+}
+
+final class EdgeGlowView: NSView {
+    var thickness: CGFloat = 120
+    private let container = CALayer()
+    private let top = CAGradientLayer()
+    private let bottom = CAGradientLayer()
+    private let left = CAGradientLayer()
+    private let right = CAGradientLayer()
+    private var currentColors: [NSColor] = []
+    private var currentScale: CGFloat = 1
+    private var breathing = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setup()
+    }
+
+    private func setup() {
+        let root = CALayer()
+        layer = root
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+        root.addSublayer(container)
+        for strip in [top, bottom, left, right] {
+            strip.locations = [0, 0.18, 1]
+            container.addSublayer(strip)
+        }
+        top.startPoint = CGPoint(x: 0.5, y: 1); top.endPoint = CGPoint(x: 0.5, y: 0)
+        bottom.startPoint = CGPoint(x: 0.5, y: 0); bottom.endPoint = CGPoint(x: 0.5, y: 1)
+        left.startPoint = CGPoint(x: 0, y: 0.5); left.endPoint = CGPoint(x: 1, y: 0.5)
+        right.startPoint = CGPoint(x: 1, y: 0.5); right.endPoint = CGPoint(x: 0, y: 0.5)
+        resetBreathing()
+    }
+
+    /// Le halo « respire » tout seul quand il n'y a pas d'audio.
+    func resetBreathing() {
+        guard !breathing else { return }
+        breathing = true
+        currentScale = 1
+        relayout()
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 0.55
+        pulse.toValue = 1.0
+        pulse.duration = 2.8
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        container.add(pulse, forKey: "pulse")
+    }
+
+    /// Niveau du son entre 0 et 1.
+    func set(level: CGFloat) {
+        if breathing {
+            breathing = false
+            container.removeAnimation(forKey: "pulse")
+        }
+        let v = min(1, max(0, level))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        container.opacity = Float(0.35 + 0.65 * v)
+        currentScale = 0.7 + 0.7 * v
+        relayout()
+        CATransaction.commit()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        relayout()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        relayout()
+    }
+
+    func relayout() {
+        let w = bounds.width, h = bounds.height, t = thickness * currentScale
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        container.frame = bounds
+        top.frame = CGRect(x: 0, y: h - t, width: w, height: t)
+        bottom.frame = CGRect(x: 0, y: 0, width: w, height: t)
+        left.frame = CGRect(x: 0, y: 0, width: t, height: h)
+        right.frame = CGRect(x: w - t, y: 0, width: t, height: h)
+        CATransaction.commit()
+    }
+
+    func set(colors: [NSColor]) {
+        guard !colors.isEmpty, colors != currentColors else { return }
+        currentColors = colors
+        let a = colors[0]
+        let b = colors.count > 1 ? colors[1] : colors[0]
+        func stops(_ c: NSColor) -> [CGColor] {
+            [c.withAlphaComponent(0.85).cgColor, c.withAlphaComponent(0.35).cgColor, c.withAlphaComponent(0).cgColor]
+        }
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(1.2)
+        top.colors = stops(a)
+        bottom.colors = stops(a)
+        left.colors = stops(b)
+        right.colors = stops(b)
+        CATransaction.commit()
+    }
+}
+
+// MARK: - Grosse horloge (redessinée une fois par minute)
+
+struct ClockView: View {
+    var size: CGFloat = 170
+
+    private static let timeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "H:mm"
+        return f
+    }()
+
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_BE")
+        f.dateFormat = "EEEE d MMMM"
+        return f
+    }()
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(spacing: -size * 0.06) {
+                Text(Self.dateFormatter.string(from: context.date).uppercased())
+                    .font(.system(size: max(9, size * 0.09), weight: .semibold))
+                    .tracking(size * 0.025)
+                    .opacity(0.8)
+                Text(Self.timeFormatter.string(from: context.date))
+                    .font(.system(size: size, weight: .semibold).width(.compressed))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.3), radius: 16, y: 4)
+        }
+    }
+}
+
+// MARK: - Paroles façon vidéo : mots géants qui apparaissent un par un
+
+struct LyricsDisplay: View {
+    let lines: [LyricLine]
+    let position: (Date) -> Double
+    var fontSize: CGFloat = 104
+    var accent: Color = .white
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.08)) { context in
+            // Léger décalage en avance : le mot apparaît pile avec la voix
+            let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
+            StackedLyricsView(data: frame, fontSize: fontSize, accent: accent)
+                .equatable()
+        }
+    }
+}
+
+/// Redessinée seulement quand la ligne ou un mot change.
+struct StackedLyricsView: View, Equatable {
+    let data: LyricsFrame
+    let fontSize: CGFloat
+    let accent: Color
+
+    var body: some View {
+        VStack(spacing: fontSize * 0.25) {
+            WordStack(text: data.current, litWords: data.index < 0 ? 1 : data.litWords,
+                      fontSize: fontSize, accent: accent)
+                .id(data.index)
+                .transition(.asymmetric(
+                    insertion: .opacity,
+                    removal: .opacity.combined(with: .scale(scale: 1.06)).combined(with: .offset(y: -fontSize * 0.3))
+                ))
+
+            Text(verbatim: data.next.isEmpty ? " " : data.next)
+                .font(.system(size: fontSize * 0.24, weight: .bold).width(.condensed))
+                .foregroundStyle(.white.opacity(0.38))
+                .lineLimit(1)
+                .id("next-\(data.index)")
+                .transition(.opacity)
+        }
+        .multilineTextAlignment(.center)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
+        .animation(.easeInOut(duration: 0.35), value: data.index)
+    }
+}
+
+struct WordItem: Hashable {
+    let index: Int
+    let word: String
+}
+
+struct WordStack: View {
+    let text: String
+    let litWords: Int
+    let fontSize: CGFloat
+    let accent: Color
+
+    /// Range les mots en lignes de ~14 caractères (3 mots maximum).
+    private var rows: [[WordItem]] {
+        let words = text.split(separator: " ").map(String.init)
+        var rows: [[WordItem]] = []
+        var current: [WordItem] = []
+        var length = 0
+        for (i, word) in words.enumerated() {
+            if !current.isEmpty && (length + word.count > 14 || current.count >= 3) {
+                rows.append(current)
+                current = []
+                length = 0
+            }
+            current.append(WordItem(index: i, word: word))
+            length += word.count + 1
+        }
+        if !current.isEmpty { rows.append(current) }
+        return rows
+    }
+
+    var body: some View {
+        let rows = self.rows
+        VStack(spacing: -fontSize * 0.14) {
+            ForEach(0..<rows.count, id: \.self) { r in
+                HStack(spacing: fontSize * 0.2) {
+                    ForEach(rows[r], id: \.index) { item in
+                        let lit = item.index < litWords
+                        let active = item.index == litWords - 1
+                        Text(verbatim: item.word)
+                            .font(.system(size: fontSize, weight: .black).width(.condensed))
+                            .foregroundStyle(active ? accent : Color.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                            .opacity(lit ? 1 : 0)
+                            .scaleEffect(lit ? 1 : 0.55, anchor: .bottom)
+                            .blur(radius: lit ? 0 : 10)
+                            .animation(.spring(response: 0.3, dampingFraction: 0.62), value: lit)
+                            .animation(.easeOut(duration: 0.25), value: active)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Titre en grand quand il n'y a pas de paroles synchronisées.
+struct NowPlayingTitle: View {
+    let title: String
+    let artist: String
+    var subtitle: String? = nil
+    var fontSize: CGFloat = 80
+
+    var body: some View {
+        VStack(spacing: fontSize * 0.12) {
+            Text(verbatim: title)
+                .font(.system(size: fontSize, weight: .black).width(.condensed))
+                .lineLimit(2)
+                .minimumScaleFactor(0.5)
+            Text(verbatim: artist)
+                .font(.system(size: fontSize * 0.32, weight: .semibold))
+                .opacity(0.75)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(size: max(10, fontSize * 0.17), weight: .medium))
+                    .opacity(0.45)
+                    .padding(.top, 4)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
+    }
+}

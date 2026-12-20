@@ -1,0 +1,288 @@
+import SwiftUI
+import AppKit
+import Network
+import Observation
+
+/// Actions branchées par l'AppDelegate (fenêtres, menus…).
+struct AppActions {
+    var openSettings: () -> Void = {}
+    var openSearch: () -> Void = {}
+    var closeSearch: () -> Void = {}
+    var toggleWallpaper: () -> Void = {}
+    var openSaverSettings: () -> Void = {}
+    var toggleLogin: () -> Void = {}
+    var quit: () -> Void = {}
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let player: SpotifyPlayer
+    let api: SpotifyAPI
+    let lyrics: LyricsStore
+
+    // Pochette du morceau en cours
+    var thumbnail: NSImage?
+    var art: ProcessedArtwork = .empty
+    var colors: [NSColor]
+    var palette: [Color] { colors.map { Color(nsColor: $0) } }
+
+    // Panneaux
+    var queue: [STrack] = []
+    var queueError: String?
+    var showQueue = true
+    var showLyrics = true
+    var controlsVisible = true
+    var insets = EdgeInsets(top: 30, leading: 0, bottom: 80, trailing: 0)
+
+    // Recherche
+    var playlists: [SPlaylist] = []
+    var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
+    var toast: String?
+
+    // Réglages (enregistrés)
+    private(set) var depthEnabled: Bool = UserDefaults.standard.object(forKey: "depthEnabled") as? Bool ?? true
+    private(set) var coverEnabled: Bool = UserDefaults.standard.object(forKey: "coverEnabled") as? Bool ?? true
+    private(set) var audioPulseEnabled: Bool = UserDefaults.standard.object(forKey: "audioPulseEnabled") as? Bool ?? true
+    var audioPulseError: String?
+
+    // État affiché dans le mini-lecteur
+    var wallpaperVisible = true
+    var launchAtLogin = false
+
+    @ObservationIgnored var actions = AppActions()
+    let glowDriver = GlowDriver()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var ticks = 0
+    @ObservationIgnored private var artworkKey = ""
+    @ObservationIgnored private var hiResURL: URL?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    private let server = StateServer()
+    private let audio = AudioPulse()
+
+    /// Vrai quand l'horloge passe derrière l'artiste (sujet détecté sur la pochette).
+    var depthActive: Bool { depthEnabled && art.cutout != nil }
+    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+
+    init() {
+        player = SpotifyPlayer()
+        api = SpotifyAPI()
+        lyrics = LyricsStore()
+        colors = Palette.defaultColors
+    }
+
+    func start() {
+        guard timer == nil else { return }
+        player.onTrackChanged = { [weak self] track in self?.trackChanged(track) }
+        player.startListening()
+        player.poll()
+
+        let t = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+
+        server.provider = { [weak self] in
+            MainActor.assumeIsolated { self?.sharedStateJSON() } ?? Data("{}".utf8)
+        }
+        server.start(port: 8899)
+
+        audio.onLevel = { [weak self] level in self?.glowDriver.apply(level: level) }
+        audio.onStateChange = { [weak self] error in
+            guard let self else { return }
+            self.audioPulseError = error
+            if error != nil { self.glowDriver.reset() }
+        }
+        if audioPulseEnabled { audio.start() }
+    }
+
+    private func tick() {
+        player.poll()
+        ticks += 1
+        if ticks % 8 == 0, showQueue, controlsVisible { refreshQueue() }
+    }
+
+    private func trackChanged(_ track: TrackInfo) {
+        loadArtwork(track)
+        lyrics.load(for: track)
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            refreshQueue()
+        }
+    }
+
+    // MARK: Réglages
+
+    func setDepth(_ on: Bool) {
+        depthEnabled = on
+        UserDefaults.standard.set(on, forKey: "depthEnabled")
+    }
+
+    func setCover(_ on: Bool) {
+        coverEnabled = on
+        UserDefaults.standard.set(on, forKey: "coverEnabled")
+    }
+
+    func setAudioPulse(_ on: Bool) {
+        audioPulseEnabled = on
+        UserDefaults.standard.set(on, forKey: "audioPulseEnabled")
+        if on {
+            audio.start()
+        } else {
+            audio.stop()
+            audioPulseError = nil
+            glowDriver.reset()
+        }
+    }
+
+    // MARK: File d'attente, playlists, recherche
+
+    func refreshQueue() {
+        guard api.isConnected else { queue = []; return }
+        Task {
+            do {
+                let q = try await api.queue()
+                if q != queue { queue = q }
+                queueError = nil
+            } catch {
+                queueError = error.localizedDescription
+            }
+        }
+    }
+
+    func refreshQueueSoon() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            refreshQueue()
+        }
+    }
+
+    func loadPlaylists() {
+        guard api.isConnected else { return }
+        Task {
+            if let list = try? await api.myPlaylists(), list != playlists { playlists = list }
+        }
+    }
+
+    func addToQueue(_ track: STrack) {
+        Task {
+            do {
+                try await api.addToQueue(uri: track.uri)
+                showToast("Ajouté à la file : \(track.name)")
+                try? await Task.sleep(for: .milliseconds(600))
+                refreshQueue()
+            } catch APIError.http(let code, _) where code == 401 || code == 403 {
+                showToast("Reconnecte Spotify dans les réglages pour ajouter à la file")
+            } catch {
+                showToast(error.localizedDescription)
+            }
+        }
+    }
+
+    func rememberSearch(_ text: String) {
+        let clean = text.trimmingCharacters(in: .whitespaces)
+        guard clean.count >= 2 else { return }
+        var list = recentSearches.filter { $0.lowercased() != clean.lowercased() }
+        list.insert(clean, at: 0)
+        recentSearches = Array(list.prefix(8))
+        UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
+    }
+
+    func clearRecentSearches() {
+        recentSearches = []
+        UserDefaults.standard.removeObject(forKey: "recentSearches")
+    }
+
+    func showToast(_ text: String) {
+        toastTask?.cancel()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { toast = text }
+        toastTask = Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            if Task.isCancelled { return }
+            withAnimation(.easeOut(duration: 0.3)) { toast = nil }
+        }
+    }
+
+    // MARK: Pochette (calculée une seule fois par morceau, en arrière-plan)
+
+    private func loadArtwork(_ track: TrackInfo) {
+        guard let url = track.artworkURL else { return }
+        let key = url.absoluteString
+        guard key != artworkKey else { return }
+        artworkKey = key
+        hiResURL = nil
+        Task {
+            // 1. Pochette Spotify (640 px) : affichée tout de suite
+            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            let quick = await Task.detached(priority: .utility) {
+                ArtworkProcessing.process(data)
+            }.value
+            guard self.artworkKey == key else { return }
+            self.thumbnail = NSImage(data: data)
+            withAnimation(.easeInOut(duration: 0.8)) { self.art = quick }
+            if !quick.colors.isEmpty { self.colors = quick.colors }
+
+            // 2. Même pochette en haute définition (3000 px), remplacée en fondu
+            guard let hiURL = await HighResArtwork.url(artist: track.primaryArtist, album: track.album),
+                  let (hiData, _) = try? await URLSession.shared.data(from: hiURL) else { return }
+            let sharp = await Task.detached(priority: .utility) {
+                ArtworkProcessing.process(hiData)
+            }.value
+            guard self.artworkKey == key, sharp.sharp != nil else { return }
+            self.hiResURL = hiURL
+            withAnimation(.easeInOut(duration: 0.8)) { self.art = sharp }
+        }
+    }
+
+    // MARK: État envoyé à l'économiseur d'écran
+
+    private func sharedStateJSON() -> Data {
+        let track = player.track
+        var lines: [LyricLine]? = nil
+        if case .synced(let l) = lyrics.state { lines = l }
+        let state = SharedState(
+            running: player.status == .ok && track != nil,
+            playing: player.isPlaying,
+            title: track?.name ?? "",
+            artist: track?.artist ?? "",
+            artworkURL: track?.artworkURL?.absoluteString,
+            position: player.currentPosition(at: Date()),
+            duration: track?.duration ?? 0,
+            trackID: track?.id ?? "",
+            colors: colors.map { RGB($0) },
+            lyrics: lines,
+            depth: depthEnabled,
+            cover: coverEnabled,
+            artworkHiResURL: hiResURL?.absoluteString
+        )
+        return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
+    }
+}
+
+/// Petit serveur local (127.0.0.1 uniquement) que l'économiseur interroge.
+final class StateServer {
+    var provider: (() -> Data)?
+    private var listener: NWListener?
+
+    func start(port: UInt16) {
+        let params = NWParameters.tcp
+        params.requiredInterfaceType = .loopback
+        params.allowLocalEndpointReuse = true
+        guard let nwPort = NWEndpoint.Port(rawValue: port),
+              let l = try? NWListener(using: params, on: nwPort) else { return }
+        l.newConnectionHandler = { [weak self] conn in self?.handle(conn) }
+        l.start(queue: .main)
+        listener = l
+    }
+
+    private func handle(_ conn: NWConnection) {
+        conn.start(queue: .main)
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] _, _, _, _ in
+            let body = self?.provider?() ?? Data("{}".utf8)
+            var response = Data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+            response.append(body)
+            conn.send(content: response, completion: .contentProcessed { _ in conn.cancel() })
+        }
+    }
+}

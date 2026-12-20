@@ -1,0 +1,297 @@
+import ScreenSaver
+import SwiftUI
+import AppKit
+import Network
+import Observation
+
+/// L'économiseur d'écran « Mixtape ». Il demande l'état à l'app Mixtape Mac
+/// (serveur local 127.0.0.1:8899) et affiche pochette, halo, horloge et paroles.
+@objc(MixtapeSaverView)
+final class MixtapeSaverView: ScreenSaverView {
+    private let model = SaverModel()
+    private var host: NSView?
+
+    override init?(frame: NSRect, isPreview: Bool) {
+        super.init(frame: frame, isPreview: isPreview)
+        animationTimeInterval = 1.0
+        let hosting = NSHostingView(rootView: SaverRootView(model: model))
+        hosting.frame = bounds
+        hosting.autoresizingMask = [.width, .height]
+        addSubview(hosting)
+        host = hosting
+
+        // macOS ne ferme pas toujours les économiseurs tiers : on s'arrête nous-mêmes
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(willStop),
+            name: Notification.Name("com.apple.screensaver.willstop"), object: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    override func startAnimation() {
+        super.startAnimation()
+        model.start()
+    }
+
+    override func stopAnimation() {
+        super.stopAnimation()
+        model.stop()
+    }
+
+    override func animateOneFrame() {}
+
+    override var hasConfigureSheet: Bool { false }
+
+    @objc private func willStop() {
+        model.stop()
+        if !isPreview {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { exit(0) }
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class SaverModel {
+    var state: SharedState?
+    var connected = true
+    var art: ProcessedArtwork = .empty
+    var colors: [NSColor] = Palette.defaultColors
+    var depthEnabled = true
+    var coverEnabled = true
+
+    var depthActive: Bool { depthEnabled && art.cutout != nil }
+    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var basePosition: Double = 0
+    @ObservationIgnored private var baseDate = Date()
+    @ObservationIgnored private var playing = false
+    @ObservationIgnored private var duration: Double = 0
+    @ObservationIgnored private var artworkKey = ""
+    @ObservationIgnored private var fetching = false
+    @ObservationIgnored private var failures = 0
+
+    func start() {
+        guard timer == nil else { return }
+        fetch()
+        let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.fetch() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    func position(at date: Date) -> Double {
+        guard playing else { return basePosition }
+        let p = basePosition + date.timeIntervalSince(baseDate)
+        return duration > 0 ? min(p, duration) : p
+    }
+
+    private func fetch() {
+        guard !fetching else { return }
+        fetching = true
+        LocalClient.get(port: 8899, path: "/state") { [weak self] data in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.received(data) }
+            }
+        }
+    }
+
+    private func received(_ data: Data?) {
+        fetching = false
+        guard let data, let s = try? JSONDecoder().decode(SharedState.self, from: data) else {
+            failures += 1
+            if failures >= 3, connected { connected = false }
+            return
+        }
+        failures = 0
+        if !connected { connected = true }
+
+        basePosition = s.position
+        baseDate = Date()
+        playing = s.playing
+        duration = s.duration
+
+        // On ne met à jour l'affichage que si quelque chose de visible change
+        let old = state
+        if old?.trackID != s.trackID || old?.playing != s.playing || old?.running != s.running
+            || old?.lyrics?.count != s.lyrics?.count || old?.title != s.title {
+            state = s
+        }
+
+        if let d = s.depth, d != depthEnabled { depthEnabled = d }
+        if let c = s.cover, c != coverEnabled { coverEnabled = c }
+
+        let newColors = s.colors.map(\.nsColor)
+        if !newColors.isEmpty, newColors != colors { colors = newColors }
+        loadArtwork(s.artworkHiResURL ?? s.artworkURL)
+    }
+
+    private func loadArtwork(_ urlString: String?) {
+        guard let urlString, urlString != artworkKey, let url = URL(string: urlString) else { return }
+        artworkKey = urlString
+        Task {
+            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            let processed = await Task.detached(priority: .utility) {
+                ArtworkProcessing.process(data)
+            }.value
+            guard self.artworkKey == urlString else { return }
+            self.art = processed
+        }
+    }
+}
+
+/// Requête HTTP minimale vers 127.0.0.1 (sans URLSession).
+final class LocalClient {
+    private let conn: NWConnection
+    private let queue = DispatchQueue(label: "mixtape.saver.client")
+    private var buffer = Data()
+    private var finished = false
+    private var completion: ((Data?) -> Void)?
+    private var keepAlive: LocalClient?
+
+    static func get(port: UInt16, path: String, completion: @escaping (Data?) -> Void) {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { completion(nil); return }
+        LocalClient(port: nwPort).run(path: path, completion: completion)
+    }
+
+    private init(port: NWEndpoint.Port) {
+        conn = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+    }
+
+    private func run(path: String, completion: @escaping (Data?) -> Void) {
+        self.completion = completion
+        keepAlive = self
+        conn.stateUpdateHandler = { [self] state in
+            switch state {
+            case .ready:
+                let request = "GET \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+                conn.send(content: Data(request.utf8), completion: .contentProcessed { _ in })
+                receiveMore()
+            case .failed, .waiting:
+                finish(nil)
+            default:
+                break
+            }
+        }
+        conn.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 2) { [self] in finish(nil) }
+    }
+
+    private func receiveMore() {
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 262_144) { [self] data, _, isComplete, error in
+            if let data { buffer.append(data) }
+            if isComplete || error != nil {
+                if let range = buffer.range(of: Data("\r\n\r\n".utf8)) {
+                    finish(buffer.subdata(in: range.upperBound..<buffer.endIndex))
+                } else {
+                    finish(nil)
+                }
+            } else {
+                receiveMore()
+            }
+        }
+    }
+
+    private func finish(_ data: Data?) {
+        guard !finished else { return }
+        finished = true
+        conn.cancel()
+        let done = completion
+        completion = nil
+        keepAlive = nil
+        done?(data)
+    }
+}
+
+struct SaverRootView: View {
+    let model: SaverModel
+
+    var body: some View {
+        GeometryReader { geo in
+            // Tout est proportionnel : marche aussi dans le petit aperçu des Réglages
+            let s = max(0.2, min(geo.size.width / 1512, geo.size.height / 945))
+
+            let depth = model.depthActive
+            let cover = model.coverActive
+
+            ZStack {
+                AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
+                EdgeGlow(colors: model.colors, thickness: 120 * s)
+
+                ClockView(size: (depth ? 210 : 170) * s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 60 * s)
+
+                // L'artiste passe devant l'horloge
+                AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
+
+                FloatingCover(image: cover ? model.art.sharp : nil)
+                    .frame(width: 380 * s, height: 380 * s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 90 * s)
+                    .padding(.top, 120 * s)
+
+                center(scale: s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.leading, 140 * s)
+                    .padding(.trailing, (cover ? 500 : 140) * s)
+                    .padding(.top, 260 * s)
+                    .padding(.bottom, 150 * s)
+
+                if let state = model.state, state.running {
+                    HStack(spacing: 10 * s) {
+                        Image(systemName: state.playing ? "waveform" : "pause.fill")
+                            .font(.system(size: 18 * s, weight: .bold))
+                            .foregroundStyle(Color(nsColor: model.colors[0]))
+                        VStack(alignment: .leading, spacing: 2 * s) {
+                            Text(verbatim: state.title)
+                                .font(.system(size: 20 * s, weight: .bold))
+                            Text(verbatim: state.artist)
+                                .font(.system(size: 15 * s, weight: .medium))
+                                .opacity(0.7)
+                        }
+                        .lineLimit(1)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22 * s)
+                    .padding(.vertical, 14 * s)
+                    .background(Capsule().fill(Color.black.opacity(0.45)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 70 * s)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder
+    private func center(scale s: CGFloat) -> some View {
+        if let state = model.state, state.running {
+            if let lines = state.lyrics, !lines.isEmpty {
+                LyricsDisplay(lines: lines, position: { model.position(at: $0) },
+                              fontSize: 104 * s, accent: Color(nsColor: model.colors[0]))
+            } else {
+                NowPlayingTitle(title: state.title, artist: state.artist, fontSize: 80 * s)
+            }
+        } else if !model.connected {
+            Text("Ouvre Mixtape Mac pour afficher ta musique ici")
+                .font(.system(size: 22 * s, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+        } else if model.state != nil {
+            Text("Rien en lecture sur Spotify")
+                .font(.system(size: 22 * s, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+    }
+}
