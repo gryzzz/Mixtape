@@ -534,9 +534,10 @@ struct LyricsDisplay: View {
     let position: (Date) -> Double
     var fontSize: CGFloat = 104
     var accent: Color = .white
+    var paused = false
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.08)) { context in
+        TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.08)) { context in
             // Léger décalage en avance : le mot apparaît pile avec la voix
             let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
             StackedLyricsView(data: frame, fontSize: fontSize, accent: accent)
@@ -689,13 +690,15 @@ struct StyledLyrics: View {
     let style: LyricsStyle
     var scale: CGFloat = 1
     var accent: Color = .white
+    /// Mode économie : plus de mise à jour tant que personne ne regarde
+    var paused = false
 
     var body: some View {
         switch style {
         case .giant:
-            LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent)
+            LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent, paused: paused)
         case .karaoke, .minimal:
-            TimelineView(.periodic(from: .now, by: 0.08)) { context in
+            TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.08)) { context in
                 let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
                 if style == .karaoke {
                     KaraokeLyricsView(lines: lines, index: frame.index, litWords: frame.litWords,

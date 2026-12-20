@@ -41,7 +41,7 @@ struct WallpaperView: View {
 
             if model.showLyrics && model.lyricsStyle == .minimal, case .synced(let lines) = model.lyrics.state {
                 StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
-                             style: .minimal, accent: model.palette[0])
+                             style: .minimal, accent: model.palette[0], paused: model.economy)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.horizontal, 160)
                     .padding(.bottom, insets.bottom + (model.controlsVisible ? 110 : 50))
@@ -111,7 +111,8 @@ struct WallpaperView: View {
             StyledLyrics(lines: lines,
                          position: { model.player.currentPosition(at: $0) },
                          style: model.lyricsStyle,
-                         accent: model.palette[0])
+                         accent: model.palette[0],
+                         paused: model.economy)
         case .loading:
             NowPlayingTitle(title: title, artist: artist, subtitle: T("Recherche des paroles…"))
         case .instrumental:
@@ -121,6 +122,53 @@ struct WallpaperView: View {
         default:
             NowPlayingTitle(title: title, artist: artist)
         }
+    }
+}
+
+// MARK: - Aperçu en direct (fenêtre de réglages)
+
+/// Mini version de la scène, à l'échelle, qui suit les réglages en temps réel.
+struct PreviewScene: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        GeometryReader { geo in
+            let s = geo.size.width / 1512
+            let depth = model.depthActive
+            let cover = model.coverActive
+            ZStack {
+                AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
+                EdgeGlow(colors: model.colors, thickness: 120 * s)
+                ClockView(size: (depth ? 210 : 170) * s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 40 * s)
+                AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
+                FloatingCover(image: cover ? model.art.sharp : nil)
+                    .frame(width: 380 * s, height: 380 * s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 70 * s)
+                    .padding(.top, 120 * s)
+                Group {
+                    if case .synced(let lines) = model.lyrics.state {
+                        StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
+                                     style: model.lyricsStyle, scale: s, accent: model.palette[0])
+                    } else {
+                        NowPlayingTitle(title: model.player.track?.name ?? "Mixtape",
+                                        artist: model.player.track?.artist ?? "Spotify", fontSize: 80 * s)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity,
+                       alignment: model.lyricsStyle == .minimal && model.lyrics.state.isSynced ? .bottom : .center)
+                .padding(.leading, 100 * s)
+                .padding(.trailing, (cover ? 470 : 100) * s)
+                .padding(.top, model.lyricsStyle == .minimal ? 0 : 240 * s)
+                .padding(.bottom, (model.lyricsStyle == .minimal ? 50 : 120) * s)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+        }
+        .allowsHitTesting(false)
+        .environment(\.colorScheme, .dark)
     }
 }
 

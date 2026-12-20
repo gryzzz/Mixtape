@@ -78,49 +78,26 @@ struct MiniPlayerView: View {
             }
             .buttonStyle(.plain)
 
-            if let update = model.availableUpdate {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(T("Nouvelle version disponible : ") + update)
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
-                    PillButton(title: T("Télécharger"), icon: "arrow.down.circle.fill", filled: true) {
-                        NSWorkspace.shared.open(Updater.releasesPage)
-                    }
+            if model.availableUpdate != nil {
+                UpdateBox()
+            }
+
+            // Style des paroles directement ici : c'est le réglage qu'on change le plus
+            HStack(spacing: 6) {
+                Image(systemName: "text.quote").font(.system(size: 11)).opacity(0.6)
+                Picker("", selection: Binding(get: { model.lyricsStyle }, set: { model.setLyricsStyle($0) })) {
+                    ForEach(LyricsStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
 
             Divider().opacity(0.4)
 
-            VStack(alignment: .leading, spacing: 8) {
-                toggle(T("Fond d'écran Mixtape"), "rectangle.on.rectangle",
-                       get: { model.wallpaperVisible }, set: { _ in model.actions.toggleWallpaper() })
-                toggle(T("Horloge derrière l'artiste"), "person.crop.rectangle.stack",
-                       get: { model.depthEnabled }, set: { model.setDepth($0) })
-                toggle(T("Pochette 3D"), "cube.transparent",
-                       get: { model.coverEnabled }, set: { model.setCover($0) })
-                toggle(T("Halo au rythme du son"), "waveform",
-                       get: { model.beatEnabled }, set: { model.setBeat($0) })
-                toggle(T("Ouvrir au démarrage du Mac"), "power",
-                       get: { model.launchAtLogin }, set: { _ in model.actions.toggleLogin() })
-                if NSScreen.screens.count > 1 {
-                    cycleRow(T("Écran"), "display",
-                             value: "\(min(model.screenIndex, NSScreen.screens.count - 1) + 1) / \(NSScreen.screens.count)") {
-                        model.setScreen((model.screenIndex + 1) % NSScreen.screens.count)
-                    }
+            HStack(spacing: 14) {
+                Button { model.actions.openPreferences() } label: {
+                    Label(T("Réglages"), systemImage: "gearshape.fill")
                 }
-                cycleRow(T("Style des paroles"), "text.quote", value: model.lyricsStyle.title) {
-                    model.cycleLyricsStyle()
-                }
-                cycleRow(T("Langue"), "globe", value: L10n.name(model.language)) {
-                    model.cycleLanguage()
-                }
-            }
-
-            Divider().opacity(0.4)
-
-            HStack(spacing: 12) {
-                Button(T("Réglages")) { model.actions.openWelcome() }
-                Button(T("Économiseur")) { model.actions.openSaverSettings() }
-                Button(T("Désinstaller")) { model.actions.uninstall() }
                 Spacer()
                 Button(T("Quitter")) { model.actions.quit() }
             }

@@ -4,7 +4,14 @@ import Network
 import Observation
 
 /// Actions branchées par l'AppDelegate (fenêtres, menus…).
+enum UpdateState: Equatable {
+    case idle, downloading, installing
+    case failed(String)
+}
+
 struct AppActions {
+    var openPreferences: () -> Void = {}
+    var runUpdater: (String) -> Void = { _ in }
     var openSettings: () -> Void = {}
     var openWelcome: () -> Void = {}
     var applyScreen: () -> Void = {}
@@ -54,6 +61,22 @@ final class AppModel {
     private(set) var lyricsStyle: LyricsStyle = LyricsStyle.saved
     var intro: TrackInfo?
     @ObservationIgnored private var introTask: Task<Void, Never>?
+
+    // Mode économie : animations en pause quand personne ne les voit
+    private(set) var economyEnabled: Bool = UserDefaults.standard.object(forKey: "economyEnabled") as? Bool ?? true
+    private(set) var economy = false
+    private(set) var desktopHidden = false
+
+    func setDesktopHidden(_ hidden: Bool) {
+        guard hidden != desktopHidden else { return }
+        desktopHidden = hidden
+        updateEconomy()
+    }
+    @ObservationIgnored var onEconomyChange: ((Bool) -> Void)?
+    @ObservationIgnored private var pausedSince: Date?
+
+    // Mise à jour en 1 clic
+    var updateState: UpdateState = .idle
 
     // État affiché dans le mini-lecteur
     var wallpaperVisible = true
@@ -112,7 +135,7 @@ final class AppModel {
     }
 
     private func beatTick() {
-        let active = beatEnabled && bpm > 0 && player.isPlaying
+        let active = beatEnabled && bpm > 0 && player.isPlaying && !economy
         if active {
             beating = true
             let level = Beat.level(position: player.currentPosition(at: Date()), bpm: bpm, offset: beatOffset)
@@ -135,6 +158,8 @@ final class AppModel {
 
     private func tick() {
         player.poll()
+        if player.isPlaying { pausedSince = nil } else if pausedSince == nil { pausedSince = Date() }
+        updateEconomy()
         ticks += 1
         if ticks % 8 == 0, showQueue, controlsVisible { refreshQueue() }
     }
@@ -195,6 +220,18 @@ final class AppModel {
         }
     }
 
+    func setLyricsStyle(_ style: LyricsStyle) {
+        lyricsStyle = style
+        UserDefaults.standard.set(style.rawValue, forKey: "lyricsStyle")
+    }
+
+    func setLanguage(_ code: String) {
+        guard code != L10n.setting else { return }
+        L10n.setting = code
+        language = code
+        actions.relaunch()
+    }
+
     func cycleLyricsStyle() {
         lyricsStyle = lyricsStyle.next
         UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "lyricsStyle")
@@ -208,6 +245,45 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(3))
             if Task.isCancelled { return }
             withAnimation(.easeInOut(duration: 0.6)) { intro = nil }
+        }
+    }
+
+    func setEconomy(_ on: Bool) {
+        economyEnabled = on
+        UserDefaults.standard.set(on, forKey: "economyEnabled")
+        updateEconomy()
+    }
+
+    /// En pause si : bureau caché (fenêtres ou app en plein écran) ou Spotify en pause depuis 5 min.
+    private func updateEconomy() {
+        let pausedLong = pausedSince.map { Date().timeIntervalSince($0) > 300 } ?? false
+        let value = economyEnabled && (desktopHidden || pausedLong)
+        guard value != economy else { return }
+        economy = value
+        onEconomyChange?(value)
+    }
+
+    /// Télécharge la dernière version et l'installe (l'app redémarre toute seule).
+    func installUpdate() {
+        guard updateState != .downloading, updateState != .installing,
+              let url = URL(string: "https://github.com/\(Updater.repo)/releases/latest/download/Mixtape-Mac.dmg")
+        else { return }
+        updateState = .downloading
+        Task {
+            do {
+                let (tmp, resp) = try await URLSession.shared.download(from: url)
+                guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
+                    updateState = .failed(T("Téléchargement impossible, réessaie plus tard."))
+                    return
+                }
+                let dmg = FileManager.default.temporaryDirectory.appendingPathComponent("Mixtape-Update.dmg")
+                try? FileManager.default.removeItem(at: dmg)
+                try FileManager.default.moveItem(at: tmp, to: dmg)
+                updateState = .installing
+                actions.runUpdater(dmg.path)
+            } catch {
+                updateState = .failed(T("Téléchargement impossible, réessaie plus tard."))
+            }
         }
     }
 

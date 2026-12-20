@@ -86,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wallpaper: WallpaperWindow?
     private var searchWindow: SearchWindow?
     private var settingsWindow: NSWindow?
+    private var preferencesWindow: NSWindow?
     private var hotKey: HotKey?
     private var mouseTimer: Timer?
     private var lastMouse = NSPoint.zero
@@ -93,7 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.actions = AppActions(
-            openSettings: { [weak self] in self?.showSettings(step: 2) },
+            openPreferences: { [weak self] in self?.showPreferences(tab: 0) },
+            runUpdater: { [weak self] path in self?.runUpdater(dmgPath: path) },
+            openSettings: { [weak self] in self?.showPreferences(tab: 1) },
             openWelcome: { [weak self] in self?.showSettings(step: 0) },
             applyScreen: { [weak self] in self?.screensChanged() },
             uninstall: { [weak self] in self?.uninstall() },
@@ -110,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quit: { NSApp.terminate(nil) }
         )
         model.launchAtLogin = SMAppService.mainApp.status == .enabled
+        model.onEconomyChange = { [weak self] paused in self?.setFrozen(paused) }
         model.start()
 
         setupStatusItem()
@@ -148,11 +152,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if wallpaper == nil {
             window.contentView = FirstMouseHostingView(rootView: AnyView(WallpaperView().environment(model)))
             wallpaper = window
+            NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged),
+                                                   name: NSWindow.didChangeOcclusionStateNotification,
+                                                   object: window)
         }
         window.setFrame(screen.frame, display: true)
         updateInsets(for: screen)
         window.orderFrontRegardless()
         model.wallpaperVisible = true
+    }
+
+    /// Mode économie : le bureau est-il visible ? (fenêtres par-dessus, app en plein écran…)
+    @objc private func occlusionChanged() {
+        guard let window = wallpaper else { return }
+        model.setDesktopHidden(!window.occlusionState.contains(.visible))
+    }
+
+    /// Fige toutes les animations Core Animation de la scène (et les relance ensuite).
+    private func setFrozen(_ frozen: Bool) {
+        guard let layer = wallpaper?.contentView?.layer else { return }
+        if frozen {
+            guard layer.speed != 0 else { return }
+            let t = layer.convertTime(CACurrentMediaTime(), from: nil)
+            layer.speed = 0
+            layer.timeOffset = t
+        } else {
+            guard layer.speed == 0 else { return }
+            let pausedAt = layer.timeOffset
+            layer.speed = 1
+            layer.timeOffset = 0
+            layer.beginTime = 0
+            layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedAt
+        }
     }
 
     private func toggleWallpaper() {
@@ -307,6 +338,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Réglages (onglets + aperçu)
+
+    func showPreferences(tab: Int) {
+        popover?.performClose(nil)
+        preferencesWindow?.close()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 640),
+                              styleMask: [.titled, .closable, .miniaturizable],
+                              backing: .buffered, defer: false)
+        window.title = T("Réglages") + " — Mixtape"
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = NSHostingView(rootView: PreferencesView(tab: tab).environment(model))
+        window.center()
+        preferencesWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Mise à jour en 1 clic
+
+    /// Lance un petit script qui attend la fermeture de l'app, remplace l'app et l'économiseur, puis la rouvre.
+    private func runUpdater(dmgPath: String) {
+        let script = """
+        #!/bin/bash
+        PID="$1"; DMG="$2"; APP="$3"
+        while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done
+        MNT="$(mktemp -d)"
+        hdiutil attach "$DMG" -nobrowse -quiet -mountpoint "$MNT" || { open "$APP"; exit 1; }
+        rm -rf "$APP"
+        cp -R "$MNT/Mixtape Mac.app" "$APP"
+        mkdir -p "$HOME/Library/Screen Savers"
+        rm -rf "$HOME/Library/Screen Savers/Mixtape.saver"
+        cp -R "$MNT/Économiseur Mixtape.saver" "$HOME/Library/Screen Savers/Mixtape.saver"
+        xattr -dr com.apple.quarantine "$APP" "$HOME/Library/Screen Savers/Mixtape.saver" 2>/dev/null
+        hdiutil detach "$MNT" -quiet
+        rm -f "$DMG"
+        killall legacyScreenSaver 2>/dev/null
+        open "$APP"
+        """
+        let scriptURL = FileManager.default.temporaryDirectory.appendingPathComponent("mixtape-update.sh")
+        do {
+            try script.write(to: scriptURL, atomically: true, encoding: .utf8)
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/bin/bash")
+            task.arguments = [scriptURL.path, "\(ProcessInfo.processInfo.processIdentifier)", dmgPath, Bundle.main.bundlePath]
+            try task.run()
+            NSApp.terminate(nil)
+        } catch {
+            model.updateState = .failed(T("Installation impossible : ") + error.localizedDescription)
+        }
     }
 
     // MARK: Relancer, désinstaller
