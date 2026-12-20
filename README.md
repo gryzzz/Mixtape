@@ -67,5 +67,5 @@ tools/      translations.py : traductions communes FR / EN / NL
 ```
 
 - Chaque envoi sur `main` compile les deux versions sur GitHub Actions (onglet **Actions**).
-- Pour publier une version : crée un tag `vX.Y.Z` (par exemple `git tag v3.3.0 && git push --tags`). GitHub fabrique le `.dmg` et l'installateur Windows, puis les met en ligne. Les apps installées proposent alors la mise à jour.
+- Pour publier une version : change le numéro dans le fichier `VERSION` (par exemple `3.3.0`) et envoie-le sur `main`. GitHub fabrique le `.dmg` et l'installateur Windows, puis les met en ligne tout seul. Les apps installées proposent alors la mise à jour.
 - Sur Mac, en local : `bash mac/build.sh` (il faut Xcode).
