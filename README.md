@@ -34,6 +34,14 @@ Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morce
 ## Installer
 
 ### Mac (macOS 14 Sonoma ou plus récent)
+
+**Le plus simple** : ouvre le Terminal, colle cette ligne puis appuie sur Entrée. Pas de blocage « Apple n'a pas pu vérifier… », et ça sert aussi pour les mises à jour.
+
+```
+curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
+```
+
+**Ou à la main :**
 1. Télécharge **`Mixtape-Mac.dmg`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
 2. Glisse **Mixtape Mac** dans **Applications**.
 3. Double-clique sur **Économiseur Mixtape.saver** pour installer l'économiseur d'écran.
