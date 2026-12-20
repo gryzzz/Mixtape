@@ -11,6 +11,7 @@ namespace Mixtape.Core
         public bool OnboardingDone { get; set; }
         public bool WallpaperEnabled { get; set; } = true;
         public bool CoverEnabled { get; set; } = true;
+        public bool BeatEnabled { get; set; } = true;
         public int ScreenIndex { get; set; }
         public string Language { get; set; } = "auto";   // auto, fr, en, nl
         public string SpotifyClientId { get; set; } = "";

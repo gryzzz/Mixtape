@@ -114,6 +114,7 @@ namespace Mixtape.UI
             var s = Settings.Current;
             root.Children.Add(Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }));
             root.Children.Add(Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); }));
+            root.Children.Add(Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }));
             root.Children.Add(Ui.Switch(L.T("Ouvrir au démarrage de Windows"), () => Native.LaunchAtLogin, v => Native.LaunchAtLogin = v));
 
             var screens = System.Windows.Forms.Screen.AllScreens.Length;

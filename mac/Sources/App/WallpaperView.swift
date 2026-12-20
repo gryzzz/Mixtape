@@ -38,7 +38,7 @@ struct WallpaperView: View {
                     .transition(.opacity)
             }
 
-            FloatingCover(image: cover ? model.art.sharp : nil)
+            FloatingCover(image: cover ? model.art.sharp : nil, driver: model.glowDriver)
                 .frame(width: 380, height: 380)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 .padding(.trailing, insets.trailing + 70)

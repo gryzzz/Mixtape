@@ -49,6 +49,8 @@ struct SharedState: Codable, Equatable {
     var cover: Bool?
     var artworkHiResURL: String?
     var lang: String?
+    var bpm: Double?
+    var beatOffset: Double?
 }
 
 enum Palette {

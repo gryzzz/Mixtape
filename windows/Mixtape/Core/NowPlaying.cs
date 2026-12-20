@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 
@@ -14,6 +15,10 @@ namespace Mixtape.Core
         public SpotifyApi Api { get; }
         public ArtworkResult Art { get; private set; }
         public LyricsResult Lyrics { get; private set; } = new LyricsResult { Kind = LyricsKind.NotFound };
+
+        /// <summary>Tempo du morceau (0 = inconnu) et décalage des temps (aligné sur le début des paroles).</summary>
+        public double Bpm { get; private set; }
+        public double BeatOffset { get; private set; }
 
         public event Action TrackChanged;
         public event Action ArtworkChanged;
@@ -68,6 +73,9 @@ namespace Mixtape.Core
 
             Lyrics = new LyricsResult { Kind = LyricsKind.Loading };
             LyricsChanged?.Invoke();
+            Bpm = 0;
+            BeatOffset = 0;
+            var tempoTask = TempoService.BpmAsync(track.PrimaryArtist, track.Title, track.Duration);
 
             // 1. Pochette donnée par Windows : tout de suite
             if (track.Thumbnail != null)
@@ -88,7 +96,16 @@ namespace Mixtape.Core
                 LyricsChanged?.Invoke();
             }
 
-            // 3. Même pochette en haute définition
+            // 3. Tempo, calé sur la première ligne chantée
+            var bpm = await tempoTask;
+            if (_currentId == track.Id)
+            {
+                Bpm = bpm;
+                var first = lyrics?.Lines?.FirstOrDefault(l => !string.IsNullOrWhiteSpace(l.Text));
+                BeatOffset = lyrics?.Kind == LyricsKind.Synced && first != null ? first.Time : 0;
+            }
+
+            // 4. Même pochette en haute définition
             var hd = await ArtworkService.DownloadHdAsync(track.PrimaryArtist, track.Album);
             if (hd != null)
             {

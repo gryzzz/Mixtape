@@ -98,11 +98,7 @@ struct MiniPlayerView: View {
                 toggle(T("Pochette 3D"), "cube.transparent",
                        get: { model.coverEnabled }, set: { model.setCover($0) })
                 toggle(T("Halo au rythme du son"), "waveform",
-                       get: { model.audioPulseEnabled }, set: { model.setAudioPulse($0) })
-                if let error = model.audioPulseError, model.audioPulseEnabled {
-                    Text(error).font(.system(size: 10)).foregroundStyle(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                       get: { model.beatEnabled }, set: { model.setBeat($0) })
                 toggle(T("Ouvrir au démarrage du Mac"), "power",
                        get: { model.launchAtLogin }, set: { _ in model.actions.toggleLogin() })
                 if NSScreen.screens.count > 1 {

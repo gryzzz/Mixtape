@@ -47,8 +47,8 @@ final class AppModel {
     // Réglages (enregistrés)
     private(set) var depthEnabled: Bool = UserDefaults.standard.object(forKey: "depthEnabled") as? Bool ?? true
     private(set) var coverEnabled: Bool = UserDefaults.standard.object(forKey: "coverEnabled") as? Bool ?? true
-    private(set) var audioPulseEnabled: Bool = UserDefaults.standard.object(forKey: "audioPulseEnabled") as? Bool ?? true
-    var audioPulseError: String?
+    /// Halo et pochette 3D au rythme du son (tempo Deezer, sans autorisation)
+    private(set) var beatEnabled: Bool = UserDefaults.standard.object(forKey: "beatEnabled") as? Bool ?? true
 
     // État affiché dans le mini-lecteur
     var wallpaperVisible = true
@@ -65,7 +65,10 @@ final class AppModel {
     @ObservationIgnored private var hiResURL: URL?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     private let server = StateServer()
-    private let audio = AudioPulse()
+    @ObservationIgnored private var bpm: Double = 0
+    @ObservationIgnored private var beatOffset: Double = 0
+    @ObservationIgnored private var beatTimer: Timer?
+    @ObservationIgnored private var beating = false
 
     /// Vrai quand l'horloge passe derrière l'artiste (sujet détecté sur la pochette).
     var depthActive: Bool { depthEnabled && art.cutout != nil }
@@ -95,13 +98,34 @@ final class AppModel {
         }
         server.start(port: 8899)
 
-        audio.onLevel = { [weak self] level in self?.glowDriver.apply(level: level) }
-        audio.onStateChange = { [weak self] error in
-            guard let self else { return }
-            self.audioPulseError = error
-            if error != nil { self.glowDriver.reset() }
+        // 30 fois par seconde : halo et pochette au rythme (calcul très léger)
+        let b = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.beatTick() }
         }
-        if audioPulseEnabled { audio.start() }
+        RunLoop.main.add(b, forMode: .common)
+        beatTimer = b
+    }
+
+    private func beatTick() {
+        let active = beatEnabled && bpm > 0 && player.isPlaying
+        if active {
+            beating = true
+            let level = Beat.level(position: player.currentPosition(at: Date()), bpm: bpm, offset: beatOffset)
+            glowDriver.apply(level: CGFloat(level))
+        } else if beating {
+            // En pause (ou tempo inconnu) : tout se calme, le halo respire doucement
+            beating = false
+            glowDriver.reset()
+        }
+    }
+
+    /// Aligne les temps sur le début des paroles (la voix tombe presque toujours sur un temps).
+    func updateBeatOffset() {
+        if case .synced(let lines) = lyrics.state, let first = lines.first(where: { !$0.text.isEmpty }) {
+            beatOffset = first.time
+        } else {
+            beatOffset = 0
+        }
     }
 
     private func tick() {
@@ -113,6 +137,20 @@ final class AppModel {
     private func trackChanged(_ track: TrackInfo) {
         loadArtwork(track)
         lyrics.load(for: track)
+        bpm = 0
+        beatOffset = 0
+        let id = track.id
+        Task {
+            let found = await TempoService.bpm(artist: track.primaryArtist, title: track.name, duration: track.duration)
+            guard player.track?.id == id else { return }
+            bpm = found ?? 0
+            // les paroles arrivent souvent juste après : on recale les temps dessus
+            for _ in 0..<10 {
+                updateBeatOffset()
+                if beatOffset > 0 { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             refreshQueue()
@@ -151,16 +189,9 @@ final class AppModel {
         }
     }
 
-    func setAudioPulse(_ on: Bool) {
-        audioPulseEnabled = on
-        UserDefaults.standard.set(on, forKey: "audioPulseEnabled")
-        if on {
-            audio.start()
-        } else {
-            audio.stop()
-            audioPulseError = nil
-            glowDriver.reset()
-        }
+    func setBeat(_ on: Bool) {
+        beatEnabled = on
+        UserDefaults.standard.set(on, forKey: "beatEnabled")
     }
 
     // MARK: File d'attente, playlists, recherche
@@ -282,7 +313,9 @@ final class AppModel {
             depth: depthEnabled,
             cover: coverEnabled,
             artworkHiResURL: hiResURL?.absoluteString,
-            lang: L10n.lang
+            lang: L10n.lang,
+            bpm: beatEnabled ? bpm : 0,
+            beatOffset: beatOffset
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }

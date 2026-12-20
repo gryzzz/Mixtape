@@ -24,12 +24,12 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Mini-lecteur (barre des menus / près de l'horloge) | ✅ | ✅ |
 | Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
 | Ajouter à la file d'attente | ✅ | ✅ |
+| Halo et pochette 3D au rythme du son (sans autorisation) | ✅ | ✅ |
 | Horloge derrière l'artiste (détourage) | ✅ | — |
-| Halo au rythme du son | ✅ | — |
 | Français, English, Nederlands | ✅ | ✅ |
 | Mises à jour : l'app prévient quand une nouvelle version sort | ✅ | ✅ |
 
-Les paroles viennent de [LRCLIB](https://lrclib.net) (gratuit). Il faut l'app **Spotify** installée.
+Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Il faut l'app **Spotify** installée.
 
 ## Installer
 

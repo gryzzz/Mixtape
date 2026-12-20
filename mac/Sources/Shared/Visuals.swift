@@ -204,19 +204,23 @@ final class AmbientBackgroundView: NSView {
 
 struct FloatingCover: NSViewRepresentable {
     let image: CGImage?
+    var driver: GlowDriver? = nil
 
     func makeNSView(context: Context) -> FloatingCoverView {
         let view = FloatingCoverView(frame: .zero)
         view.set(image: image)
+        driver?.cover = view
         return view
     }
 
     func updateNSView(_ view: FloatingCoverView, context: Context) {
         view.set(image: image)
+        driver?.cover = view
     }
 }
 
 final class FloatingCoverView: NSView {
+    private let bounce = CALayer()
     private let tilt = CALayer()
     private let card = CALayer()
     private var currentImage: CGImage?
@@ -236,7 +240,7 @@ final class FloatingCoverView: NSView {
         let root = CALayer()
         var perspective = CATransform3DIdentity
         perspective.m34 = -1.0 / 900.0
-        root.sublayerTransform = perspective
+        bounce.sublayerTransform = perspective
         layer = root
         wantsLayer = true
         layerContentsRedrawPolicy = .never
@@ -251,7 +255,17 @@ final class FloatingCoverView: NSView {
         card.borderWidth = 1
         card.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
         tilt.addSublayer(card)
-        root.addSublayer(tilt)
+        bounce.addSublayer(tilt)
+        root.addSublayer(bounce)
+    }
+
+    /// Petit rebond au rythme (0 = repos, 1 = temps fort).
+    func set(beat: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let s = 1 + 0.04 * beat
+        bounce.transform = CATransform3DMakeScale(s, s, 1)
+        CATransaction.commit()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -272,6 +286,7 @@ final class FloatingCoverView: NSView {
         let side = min(bounds.width, bounds.height) * 0.82
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        bounce.frame = bounds
         tilt.bounds = CGRect(x: 0, y: 0, width: side, height: side)
         tilt.position = CGPoint(x: bounds.midX, y: bounds.midY)
         card.frame = tilt.bounds
@@ -319,11 +334,18 @@ final class FloatingCoverView: NSView {
 
 // MARK: - Halo lumineux sur les bords
 
-/// Permet à l'audio de piloter le halo 30 fois par seconde sans redessiner SwiftUI.
+/// Fait battre le halo et la pochette 3D au rythme, 30 fois par seconde, sans redessiner SwiftUI.
 final class GlowDriver {
     weak var view: EdgeGlowView?
-    func apply(level: CGFloat) { view?.set(level: level) }
-    func reset() { view?.resetBreathing() }
+    weak var cover: FloatingCoverView?
+    func apply(level: CGFloat) {
+        view?.set(level: level)
+        cover?.set(beat: level)
+    }
+    func reset() {
+        view?.resetBreathing()
+        cover?.set(beat: 0)
+    }
 }
 
 struct EdgeGlow: NSViewRepresentable {
@@ -412,8 +434,8 @@ final class EdgeGlowView: NSView {
         let v = min(1, max(0, level))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        container.opacity = Float(0.35 + 0.65 * v)
-        currentScale = 0.7 + 0.7 * v
+        container.opacity = Float(0.45 + 0.55 * v)
+        currentScale = 0.85 + 0.4 * v
         relayout()
         CATransaction.commit()
     }

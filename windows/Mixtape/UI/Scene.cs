@@ -52,6 +52,9 @@ namespace Mixtape.UI
 
         private readonly DispatcherTimer _lyricsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
         private readonly DispatcherTimer _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private readonly DispatcherTimer _beatTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+        private readonly ScaleTransform _bounce = new ScaleTransform(1, 1);
+        private bool _beating;
 
         private SolidColorBrush _accent = Ui.Solid(ArtworkService.DefaultColors[0]);
         private List<TextBlock> _words = new List<TextBlock>();
@@ -169,7 +172,7 @@ namespace Mixtape.UI
             var skew = new SkewTransform();
             var squash = new ScaleTransform(1, 1);
             var floatY = new TranslateTransform();
-            _cover.RenderTransform = new TransformGroup { Children = { squash, skew, floatY } };
+            _cover.RenderTransform = new TransformGroup { Children = { squash, skew, _bounce, floatY } };
             Children.Add(_cover);
             Ui.Animate(skew, SkewTransform.AngleYProperty, -4, 4, 7, true, true);
             Ui.Animate(squash, ScaleTransform.ScaleXProperty, 0.93, 1.0, 9, true, true);
@@ -209,6 +212,37 @@ namespace Mixtape.UI
             OnLyrics();
             _lyricsTimer.Start();
             _clockTimer.Start();
+            _beatTimer.Tick += (s, e) => BeatTick();
+            _beatTimer.Start();
+        }
+
+        /// <summary>Halo et pochette 3D au rythme (tempo Deezer). En pause : tout se calme.</summary>
+        private void BeatTick()
+        {
+            bool active = Settings.Current.BeatEnabled && _np.Bpm > 0 && _np.Media.IsPlaying;
+            if (active)
+            {
+                if (!_beating)
+                {
+                    _beating = true;
+                    _glow.BeginAnimation(OpacityProperty, null);   // arrête la « respiration »
+                }
+                double v = TempoService.Level(_np.Position, _np.Bpm, _np.BeatOffset);
+                _glow.Opacity = 0.45 + 0.55 * v;
+                double t = 120 * (0.85 + 0.4 * v);
+                _gTop.Height = t;
+                _gBottom.Height = t;
+                _gLeft.Width = t;
+                _gRight.Width = t;
+                _bounce.ScaleX = _bounce.ScaleY = 1 + 0.04 * v;
+            }
+            else if (_beating)
+            {
+                _beating = false;
+                _gTop.Height = _gBottom.Height = _gLeft.Width = _gRight.Width = 120;
+                _bounce.ScaleX = _bounce.ScaleY = 1;
+                Ui.Animate(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
+            }
         }
 
         public bool CoverEnabled
@@ -224,6 +258,7 @@ namespace Mixtape.UI
             _np.LyricsChanged -= OnLyrics;
             _lyricsTimer.Stop();
             _clockTimer.Stop();
+            _beatTimer.Stop();
         }
 
         private bool CoverVisible => _coverEnabled && _np.Art?.Sharp != null;

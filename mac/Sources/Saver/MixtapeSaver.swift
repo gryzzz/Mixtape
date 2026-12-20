@@ -65,7 +65,12 @@ final class SaverModel {
     var depthActive: Bool { depthEnabled && art.cutout != nil }
     var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
 
+    let glowDriver = GlowDriver()
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var beatTimer: Timer?
+    @ObservationIgnored private var bpm: Double = 0
+    @ObservationIgnored private var beatOffset: Double = 0
+    @ObservationIgnored private var beating = false
     @ObservationIgnored private var basePosition: Double = 0
     @ObservationIgnored private var baseDate = Date()
     @ObservationIgnored private var playing = false
@@ -82,11 +87,29 @@ final class SaverModel {
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+
+        let b = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.beatTick() }
+        }
+        RunLoop.main.add(b, forMode: .common)
+        beatTimer = b
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        beatTimer?.invalidate()
+        beatTimer = nil
+    }
+
+    private func beatTick() {
+        if playing && bpm > 0 {
+            beating = true
+            glowDriver.apply(level: CGFloat(Beat.level(position: position(at: Date()), bpm: bpm, offset: beatOffset)))
+        } else if beating {
+            beating = false
+            glowDriver.reset()
+        }
     }
 
     func position(at date: Date) -> Double {
@@ -123,6 +146,8 @@ final class SaverModel {
         baseDate = Date()
         playing = s.playing
         duration = s.duration
+        bpm = s.bpm ?? 0
+        beatOffset = s.beatOffset ?? 0
 
         // On ne met à jour l'affichage que si quelque chose de visible change
         let old = state
@@ -229,7 +254,7 @@ struct SaverRootView: View {
 
             ZStack {
                 AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
-                EdgeGlow(colors: model.colors, thickness: 120 * s)
+                EdgeGlow(colors: model.colors, thickness: 120 * s, driver: model.glowDriver)
 
                 ClockView(size: (depth ? 210 : 170) * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -238,7 +263,7 @@ struct SaverRootView: View {
                 // L'artiste passe devant l'horloge
                 AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
 
-                FloatingCover(image: cover ? model.art.sharp : nil)
+                FloatingCover(image: cover ? model.art.sharp : nil, driver: model.glowDriver)
                     .frame(width: 380 * s, height: 380 * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .padding(.trailing, 90 * s)

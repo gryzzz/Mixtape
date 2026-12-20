@@ -9,7 +9,7 @@ struct SettingsView: View {
     @State var step = 0
     @State var copied = false
 
-    private let stepCount = 6
+    private let stepCount = 5
 
     init(startStep: Int = 0, onClose: @escaping () -> Void) {
         self.startStep = startStep
@@ -25,7 +25,6 @@ struct SettingsView: View {
                 case 1: spotifyApp
                 case 2: spotifyLogin
                 case 3: screensaver
-                case 4: audio
                 default: done
                 }
             }
@@ -167,26 +166,6 @@ struct SettingsView: View {
                     go(4)
                 }
                 PillButton(title: T("Passer"), icon: "arrow.right") { go(4) }
-            }
-            .padding(.top, 14)
-        }
-    }
-
-    private var audio: some View {
-        page("〰️", T("Halo au rythme du son"),
-             T("Le halo peut battre au rythme de ta musique. macOS va demander l'autorisation « Enregistrement de l'écran » : seul le son de Spotify est utilisé, rien n'est enregistré. Après l'avoir activée, relance Mixtape.")) {
-            if let error = model.audioPulseError {
-                Text(error).font(.system(size: 12)).foregroundStyle(.orange)
-            }
-            HStack(spacing: 10) {
-                PillButton(title: T("Activer"), icon: "waveform", filled: true) {
-                    model.setAudioPulse(true)
-                    go(5)
-                }
-                PillButton(title: T("Passer"), icon: "arrow.right") {
-                    model.setAudioPulse(false)
-                    go(5)
-                }
             }
             .padding(.top, 14)
         }
