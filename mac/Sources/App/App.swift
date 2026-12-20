@@ -93,7 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.actions = AppActions(
-            openSettings: { [weak self] in self?.showSettings() },
+            openSettings: { [weak self] in self?.showSettings(step: 2) },
+            openWelcome: { [weak self] in self?.showSettings(step: 0) },
+            applyScreen: { [weak self] in self?.screensChanged() },
+            uninstall: { [weak self] in self?.uninstall() },
+            relaunch: { [weak self] in self?.relaunch() },
             openSearch: { [weak self] in self?.showSearch() },
             closeSearch: { [weak self] in self?.hideSearch() },
             toggleWallpaper: { [weak self] in self?.toggleWallpaper() },
@@ -117,15 +121,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification,
                                                object: nil)
 
-        // Première fois : on ouvre la connexion Spotify
-        if !model.api.isConnected && model.api.clientID.isEmpty {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showSettings() }
+        // Première fois : écrans d'accueil
+        if !UserDefaults.standard.bool(forKey: "onboardingDone") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showSettings(step: 0) }
         }
+
+        // Nouvelle version ? (au lancement, puis toutes les 6 heures)
+        model.checkForUpdate()
+        let updateTimer = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.model.checkForUpdate() }
+        }
+        RunLoop.main.add(updateTimer, forMode: .common)
     }
 
     // MARK: Fond d'écran
 
-    private var targetScreen: NSScreen? { NSScreen.screens.first }
+    private var targetScreen: NSScreen? {
+        let screens = NSScreen.screens
+        let i = model.screenIndex
+        return i >= 0 && i < screens.count ? screens[i] : screens.first
+    }
 
     private func showWallpaper() {
         guard let screen = targetScreen else { return }
@@ -246,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = NSHostingController(rootView: MiniPlayerView().environment(model))
         controller.sizingOptions = .preferredContentSize
         pop.contentViewController = controller
-        pop.contentSize = NSSize(width: 330, height: 580)
+        pop.contentSize = NSSize(width: 340, height: 700)
         popover = pop
     }
 
@@ -272,8 +287,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Réglages
 
-    func showSettings() {
+    func showSettings(step: Int) {
         popover?.performClose(nil)
+        settingsWindow?.close()
+        settingsWindow = nil
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 680),
                                   styleMask: [.titled, .closable],
@@ -281,7 +298,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = "Mixtape Mac"
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: .darkAqua)
-            let host = NSHostingView(rootView: SettingsView(onClose: { [weak window] in window?.close() })
+            let host = NSHostingView(rootView: SettingsView(startStep: step, onClose: { [weak window] in window?.close() })
                 .environment(model))
             window.contentView = host
             window.setContentSize(host.fittingSize)
@@ -290,5 +307,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Relancer, désinstaller
+
+    private func relaunch() {
+        let path = Bundle.main.bundlePath
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 1; open \"$0\"", path]
+        try? task.run()
+        NSApp.terminate(nil)
+    }
+
+    private func uninstall() {
+        popover?.performClose(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Mixtape"
+        alert.informativeText = T("Désinstaller Mixtape ? L'app, l'économiseur d'écran et tes réglages seront supprimés.")
+        alert.addButton(withTitle: T("Désinstaller"))
+        alert.addButton(withTitle: T("Annuler"))
+        alert.alertStyle = .warning
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        try? SMAppService.mainApp.unregister()
+        let saver = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Screen Savers/Mixtape.saver")
+        var trash: [URL] = [Bundle.main.bundleURL]
+        if FileManager.default.fileExists(atPath: saver.path) { trash.append(saver) }
+        if let domain = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: domain)
+        }
+        NSWorkspace.shared.recycle(trash) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
     }
 }

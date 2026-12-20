@@ -80,8 +80,8 @@ struct WallpaperView: View {
 
     @ViewBuilder
     private var centerContent: some View {
-        let title = model.player.track?.name ?? "Mixtape Mac"
-        let artist = model.player.track?.artist ?? "Lance un morceau dans Spotify"
+        let title = model.player.track?.name ?? T("Mixtape Mac")
+        let artist = model.player.track?.artist ?? T("Lance un morceau dans Spotify")
         switch model.lyrics.state {
         case .synced(let lines):
             LyricsDisplay(lines: lines,
@@ -89,11 +89,11 @@ struct WallpaperView: View {
                           fontSize: 104,
                           accent: model.palette[0])
         case .loading:
-            NowPlayingTitle(title: title, artist: artist, subtitle: "Recherche des paroles…")
+            NowPlayingTitle(title: title, artist: artist, subtitle: T("Recherche des paroles…"))
         case .instrumental:
-            NowPlayingTitle(title: title, artist: artist, subtitle: "♪ Instrumental")
+            NowPlayingTitle(title: title, artist: artist, subtitle: T("♪ Instrumental"))
         case .plainOnly:
-            NowPlayingTitle(title: title, artist: artist, subtitle: "Paroles non synchronisées pour ce titre")
+            NowPlayingTitle(title: title, artist: artist, subtitle: T("Paroles non synchronisées pour ce titre"))
         default:
             NowPlayingTitle(title: title, artist: artist)
         }
@@ -109,21 +109,21 @@ struct StatusOverlay: View {
         Group {
             switch model.player.status {
             case .notRunning:
-                card(icon: "music.note", title: "Spotify n'est pas ouvert",
-                     text: "Ouvre Spotify et lance un morceau.",
-                     button: "Ouvrir Spotify") { SpotifyPlayer.openSpotify() }
+                card(icon: "music.note", title: T("Spotify n'est pas ouvert"),
+                     text: T("Ouvre Spotify et lance un morceau."),
+                     button: T("Ouvrir Spotify")) { SpotifyPlayer.openSpotify() }
             case .notAuthorized:
-                card(icon: "lock.shield", title: "Autorisation nécessaire",
-                     text: "Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active « Spotify ».",
-                     button: "Ouvrir les Réglages") {
+                card(icon: "lock.shield", title: T("Autorisation nécessaire"),
+                     text: T("Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active « Spotify »."),
+                     button: T("Ouvrir les Réglages")) {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
                         NSWorkspace.shared.open(url)
                     }
                 }
             case .error(let message):
-                card(icon: "exclamationmark.triangle", title: "Impossible de lire Spotify",
+                card(icon: "exclamationmark.triangle", title: T("Impossible de lire Spotify"),
                      text: message,
-                     button: "Ouvrir Spotify") { SpotifyPlayer.openSpotify() }
+                     button: T("Ouvrir Spotify")) { SpotifyPlayer.openSpotify() }
             default:
                 EmptyView()
             }

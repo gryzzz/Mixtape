@@ -114,6 +114,10 @@ final class SaverModel {
         }
         failures = 0
         if !connected { connected = true }
+        if let lang = s.lang, lang != L10n.lang {
+            L10n.force(lang)
+            state = nil   // force le redessin dans la bonne langue
+        }
 
         basePosition = s.position
         baseDate = Date()
@@ -285,11 +289,11 @@ struct SaverRootView: View {
                 NowPlayingTitle(title: state.title, artist: state.artist, fontSize: 80 * s)
             }
         } else if !model.connected {
-            Text("Ouvre Mixtape Mac pour afficher ta musique ici")
+            Text(T("Ouvre Mixtape Mac pour afficher ta musique ici"))
                 .font(.system(size: 22 * s, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.6))
         } else if model.state != nil {
-            Text("Rien en lecture sur Spotify")
+            Text(T("Rien en lecture sur Spotify"))
                 .font(.system(size: 22 * s, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.6))
         }

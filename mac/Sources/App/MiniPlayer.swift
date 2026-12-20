@@ -25,9 +25,9 @@ struct MiniPlayerView: View {
                 .shadow(color: accent.opacity(0.5), radius: 14, y: 4)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: player.track?.name ?? "Rien en lecture")
+                    Text(verbatim: player.track?.name ?? T("Rien en lecture"))
                         .font(.system(size: 15, weight: .bold)).lineLimit(2)
-                    Text(verbatim: player.track?.artist ?? "Spotify")
+                    Text(verbatim: player.track?.artist ?? T("Spotify"))
                         .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -67,9 +67,9 @@ struct MiniPlayerView: View {
             Button { model.actions.openSearch() } label: {
                 HStack {
                     Image(systemName: "magnifyingglass")
-                    Text("Rechercher un son")
+                    Text(T("Rechercher un son"))
                     Spacer()
-                    Text("⌥ Espace").font(.system(size: 11, weight: .semibold)).opacity(0.5)
+                    Text(T("⌥ Espace")).font(.system(size: 11, weight: .semibold)).opacity(0.5)
                 }
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 12).padding(.vertical, 9)
@@ -78,40 +78,73 @@ struct MiniPlayerView: View {
             }
             .buttonStyle(.plain)
 
+            if let update = model.availableUpdate {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(T("Nouvelle version disponible : ") + update)
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
+                    PillButton(title: T("Télécharger"), icon: "arrow.down.circle.fill", filled: true) {
+                        NSWorkspace.shared.open(Updater.releasesPage)
+                    }
+                }
+            }
+
             Divider().opacity(0.4)
 
             VStack(alignment: .leading, spacing: 8) {
-                toggle("Fond d'écran Mixtape", "rectangle.on.rectangle",
+                toggle(T("Fond d'écran Mixtape"), "rectangle.on.rectangle",
                        get: { model.wallpaperVisible }, set: { _ in model.actions.toggleWallpaper() })
-                toggle("Horloge derrière l'artiste", "person.crop.rectangle.stack",
+                toggle(T("Horloge derrière l'artiste"), "person.crop.rectangle.stack",
                        get: { model.depthEnabled }, set: { model.setDepth($0) })
-                toggle("Pochette 3D", "cube.transparent",
+                toggle(T("Pochette 3D"), "cube.transparent",
                        get: { model.coverEnabled }, set: { model.setCover($0) })
-                toggle("Halo au rythme du son", "waveform",
+                toggle(T("Halo au rythme du son"), "waveform",
                        get: { model.audioPulseEnabled }, set: { model.setAudioPulse($0) })
                 if let error = model.audioPulseError, model.audioPulseEnabled {
                     Text(error).font(.system(size: 10)).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                toggle("Ouvrir au démarrage du Mac", "power",
+                toggle(T("Ouvrir au démarrage du Mac"), "power",
                        get: { model.launchAtLogin }, set: { _ in model.actions.toggleLogin() })
+                if NSScreen.screens.count > 1 {
+                    cycleRow(T("Écran"), "display",
+                             value: "\(min(model.screenIndex, NSScreen.screens.count - 1) + 1) / \(NSScreen.screens.count)") {
+                        model.setScreen((model.screenIndex + 1) % NSScreen.screens.count)
+                    }
+                }
+                cycleRow(T("Langue"), "globe", value: L10n.name(model.language)) {
+                    model.cycleLanguage()
+                }
             }
 
             Divider().opacity(0.4)
 
-            HStack(spacing: 14) {
-                Button("Connexion Spotify") { model.actions.openSettings() }
-                Button("Économiseur") { model.actions.openSaverSettings() }
+            HStack(spacing: 12) {
+                Button(T("Réglages")) { model.actions.openWelcome() }
+                Button(T("Économiseur")) { model.actions.openSaverSettings() }
+                Button(T("Désinstaller")) { model.actions.uninstall() }
                 Spacer()
-                Button("Quitter") { model.actions.quit() }
+                Button(T("Quitter")) { model.actions.quit() }
             }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(.secondary)
         }
         .padding(18)
-        .frame(width: 330)
+        .frame(width: 340)
         .environment(\.colorScheme, .dark)
+    }
+
+    private func cycleRow(_ title: String, _ icon: String, value: String,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label(title, systemImage: icon).font(.system(size: 12, weight: .medium))
+                Spacer()
+                Text(value + "  ›").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func toggle(_ title: String, _ icon: String,

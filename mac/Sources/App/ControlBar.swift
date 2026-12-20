@@ -22,10 +22,10 @@ struct ControlBar: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: player.track?.name ?? "Rien en lecture")
+                    Text(verbatim: player.track?.name ?? T("Rien en lecture"))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(verbatim: player.track?.artist ?? "Spotify")
+                    Text(verbatim: player.track?.artist ?? T("Spotify"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

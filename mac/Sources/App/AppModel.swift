@@ -6,6 +6,10 @@ import Observation
 /// Actions branchées par l'AppDelegate (fenêtres, menus…).
 struct AppActions {
     var openSettings: () -> Void = {}
+    var openWelcome: () -> Void = {}
+    var applyScreen: () -> Void = {}
+    var uninstall: () -> Void = {}
+    var relaunch: () -> Void = {}
     var openSearch: () -> Void = {}
     var closeSearch: () -> Void = {}
     var toggleWallpaper: () -> Void = {}
@@ -49,6 +53,9 @@ final class AppModel {
     // État affiché dans le mini-lecteur
     var wallpaperVisible = true
     var launchAtLogin = false
+    var availableUpdate: String?
+    private(set) var screenIndex: Int = UserDefaults.standard.integer(forKey: "screenIndex")
+    var language: String = L10n.setting
 
     @ObservationIgnored var actions = AppActions()
     let glowDriver = GlowDriver()
@@ -124,6 +131,26 @@ final class AppModel {
         UserDefaults.standard.set(on, forKey: "coverEnabled")
     }
 
+    func setScreen(_ index: Int) {
+        screenIndex = index
+        UserDefaults.standard.set(index, forKey: "screenIndex")
+        actions.applyScreen()
+    }
+
+    func cycleLanguage() {
+        let next = L10n.next(L10n.setting)
+        L10n.setting = next
+        language = next
+        actions.relaunch()
+    }
+
+    /// Cherche une nouvelle version sur GitHub (gryzzz/mixtape).
+    func checkForUpdate() {
+        Task {
+            if let v = await Updater.check() { availableUpdate = v }
+        }
+    }
+
     func setAudioPulse(_ on: Bool) {
         audioPulseEnabled = on
         UserDefaults.standard.set(on, forKey: "audioPulseEnabled")
@@ -169,11 +196,11 @@ final class AppModel {
         Task {
             do {
                 try await api.addToQueue(uri: track.uri)
-                showToast("Ajouté à la file : \(track.name)")
+                showToast(T("Ajouté à la file : ") + track.name)
                 try? await Task.sleep(for: .milliseconds(600))
                 refreshQueue()
             } catch APIError.http(let code, _) where code == 401 || code == 403 {
-                showToast("Reconnecte Spotify dans les réglages pour ajouter à la file")
+                showToast(T("Reconnecte Spotify dans les réglages pour ajouter à la file"))
             } catch {
                 showToast(error.localizedDescription)
             }
@@ -254,9 +281,41 @@ final class AppModel {
             lyrics: lines,
             depth: depthEnabled,
             cover: coverEnabled,
-            artworkHiResURL: hiResURL?.absoluteString
+            artworkHiResURL: hiResURL?.absoluteString,
+            lang: L10n.lang
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
+    }
+}
+
+/// Vérifie les nouvelles versions publiées sur GitHub.
+enum Updater {
+    static let repo = "gryzzz/mixtape"
+    static var releasesPage: URL { URL(string: "https://github.com/\(repo)/releases/latest")! }
+
+    static var current: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    }
+
+    static func check() async -> String? {
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue("Mixtape-Mac", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String else { return nil }
+        let latest = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+        return isNewer(latest, than: current) ? latest : nil
+    }
+
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        let pa = a.split(separator: ".").map { Int($0) ?? 0 }
+        let pb = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(pa.count, pb.count) {
+            let x = i < pa.count ? pa[i] : 0, y = i < pb.count ? pb[i] : 0
+            if x != y { return x > y }
+        }
+        return false
     }
 }
 

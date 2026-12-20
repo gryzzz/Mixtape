@@ -9,7 +9,7 @@ struct QueuePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("À suivre").font(.system(size: 20, weight: .heavy))
+                Text(T("À suivre")).font(.system(size: 20, weight: .heavy))
                 Spacer()
                 if model.api.isConnected {
                     GlassButton("arrow.clockwise", size: 12) { model.refreshQueue() }
@@ -29,7 +29,7 @@ struct QueuePanel: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("EN COURS").font(.system(size: 9, weight: .bold)).tracking(1.5)
+                        Text(T("EN COURS")).font(.system(size: 9, weight: .bold)).tracking(1.5)
                             .foregroundStyle(model.palette[0])
                         Text(verbatim: track.name).font(.system(size: 13, weight: .bold)).lineLimit(1)
                         Text(verbatim: track.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
@@ -42,11 +42,11 @@ struct QueuePanel: View {
             }
 
             if !model.api.isConnected {
-                ConnectPrompt(text: "Connecte ton compte Spotify pour voir ta file d'attente.")
+                ConnectPrompt(text: T("Connecte ton compte Spotify pour voir ta file d'attente."))
             } else if let error = model.queueError, model.queue.isEmpty {
                 Text(error).font(.system(size: 12)).foregroundStyle(.secondary)
             } else if model.queue.isEmpty {
-                Text("La file d'attente est vide.")
+                Text(T("La file d'attente est vide."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .padding(.top, 4)
             } else {
@@ -137,15 +137,15 @@ struct TrackRow: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("Ajouter à la file d'attente")
+                .help(T("Ajouter à la file d'attente"))
             }
         }
         .padding(6)
         .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(hovering ? 0.1 : 0)))
         .onHover { hovering = $0 }
         .contextMenu {
-            Button("Lire") { action() }
-            Button("Ajouter à la file d'attente") { model.addToQueue(track) }
+            Button(T("Lire")) { action() }
+            Button(T("Ajouter à la file d'attente")) { model.addToQueue(track) }
         }
     }
 }
@@ -157,7 +157,7 @@ struct ConnectPrompt: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text).font(.system(size: 12)).foregroundStyle(.secondary)
-            PillButton(title: "Connecter Spotify", icon: "link", filled: true) {
+            PillButton(title: T("Connecter Spotify"), icon: "link", filled: true) {
                 model.actions.openSettings()
             }
         }

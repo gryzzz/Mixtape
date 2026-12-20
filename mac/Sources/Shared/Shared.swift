@@ -48,6 +48,7 @@ struct SharedState: Codable, Equatable {
     var depth: Bool?
     var cover: Bool?
     var artworkHiResURL: String?
+    var lang: String?
 }
 
 enum Palette {

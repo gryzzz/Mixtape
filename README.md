@@ -1,1 +1,71 @@
-# Mixtape
+<p align="center"><img src="docs/icon.png" width="140" alt="Mixtape"></p>
+
+<h1 align="center">Mixtape</h1>
+
+<p align="center">
+Ton bureau devient un écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur,<br>
+grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Windows</b>.
+</p>
+
+<p align="center">
+<a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
+</p>
+
+---
+
+## Ce que ça fait
+
+| | Mac | Windows |
+|---|:-:|:-:|
+| Fond d'écran animé (pochette, halo, horloge, paroles mot par mot) | ✅ | ✅ |
+| Pochette 3D qui flotte | ✅ | ✅ |
+| Pochettes en haute définition (3000 px) | ✅ | ✅ |
+| Économiseur d'écran | ✅ | ✅ |
+| Mini-lecteur (barre des menus / près de l'horloge) | ✅ | ✅ |
+| Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
+| Ajouter à la file d'attente | ✅ | ✅ |
+| Horloge derrière l'artiste (détourage) | ✅ | — |
+| Halo au rythme du son | ✅ | — |
+| Français, English, Nederlands | ✅ | ✅ |
+| Mises à jour : l'app prévient quand une nouvelle version sort | ✅ | ✅ |
+
+Les paroles viennent de [LRCLIB](https://lrclib.net) (gratuit). Il faut l'app **Spotify** installée.
+
+## Installer
+
+### Mac (macOS 14 Sonoma ou plus récent)
+1. Télécharge **`Mixtape-Mac.dmg`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
+2. Glisse **Mixtape Mac** dans **Applications**.
+3. Double-clique sur **Économiseur Mixtape.saver** pour installer l'économiseur d'écran.
+4. Ouvre l'app. Si macOS dit qu'elle ne peut pas être vérifiée, va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même**. À faire une seule fois : l'app n'est pas signée par Apple.
+5. Les écrans d'accueil te guident pour le reste.
+
+### Windows (10 ou 11)
+1. Télécharge **`Mixtape-Windows-Setup.exe`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
+2. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.
+3. Les écrans d'accueil te guident pour le reste.
+
+Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
+
+## La recherche (facultatif)
+
+La recherche, les playlists et « Ajouter à la file » passent par l'API de Spotify. Il faut donc :
+
+- un compte **Spotify Premium** ;
+- un **Client ID** gratuit, créé une seule fois sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard). Les écrans d'accueil expliquent comment faire.
+
+Sans ça, tout le reste marche : fond d'écran, paroles, horloge, contrôles et économiseur.
+
+> Spotify limite chaque Client ID à 5 comptes en mode développement. Chacun peut donc créer le sien, ou le propriétaire d'un Client ID peut ajouter jusqu'à 5 amis dans son tableau de bord Spotify (onglet *User Management*).
+
+## Pour les développeurs
+
+```
+mac/        App Mac (Swift / SwiftUI) + économiseur d'écran
+windows/    App Windows (C# / WPF, .NET 8) + installateur Inno Setup
+tools/      translations.py : traductions communes FR / EN / NL
+```
+
+- Chaque envoi sur `main` compile les deux versions sur GitHub Actions (onglet **Actions**).
+- Pour publier une version : crée un tag `vX.Y.Z` (par exemple `git tag v3.3.0 && git push --tags`). GitHub fabrique le `.dmg` et l'installateur Windows, puis les met en ligne. Les apps installées proposent alors la mise à jour.
+- Sur Mac, en local : `bash mac/build.sh` (il faut Xcode).

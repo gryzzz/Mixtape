@@ -148,10 +148,10 @@ enum APIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConnected: return "Spotify n'est pas connecté."
+        case .notConnected: return T("Spotify n'est pas connecté.")
         case .http(let code, let body):
-            if code == 403 { return "Spotify refuse l'accès (403). Vérifie que ton compte est Premium et ajouté à l'app développeur." }
-            if code == 429 { return "Trop de requêtes, réessaie dans un instant." }
+            if code == 403 { return T("Spotify refuse l'accès (403). Ton compte doit être Premium et autorisé.") }
+            if code == 429 { return T("Trop de requêtes, réessaie dans un instant.") }
             return "Erreur Spotify \(code) \(body.prefix(120))"
         }
     }
@@ -203,7 +203,7 @@ final class SpotifyAPI {
     func connect() {
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !id.isEmpty else {
-            status = "Colle d'abord ton Client ID."
+            status = T("Colle d'abord ton Client ID.")
             return
         }
         clientID = id
@@ -222,7 +222,7 @@ final class SpotifyAPI {
         do {
             try srv.start()
         } catch {
-            status = "Impossible d'ouvrir le port \(Self.port) : \(error.localizedDescription)"
+            status = T("Impossible d'ouvrir le port 8898 : ") + error.localizedDescription
             return
         }
         server = srv
@@ -238,7 +238,7 @@ final class SpotifyAPI {
             URLQueryItem(name: "state", value: expectedState),
         ]
         isConnecting = true
-        status = "Valide la connexion dans ton navigateur…"
+        status = T("Valide la connexion dans ton navigateur…")
         if let url = comps.url { NSWorkspace.shared.open(url) }
     }
 
@@ -248,7 +248,7 @@ final class SpotifyAPI {
         expiry = .distantPast
         grantedScopes = ""
         UserDefaults.standard.removeObject(forKey: Self.scopeKey)
-        status = "Déconnecté."
+        status = T("Déconnecté.")
     }
 
     private func handleCallback(code: String?, state: String?, error: String?) async {
@@ -257,11 +257,11 @@ final class SpotifyAPI {
         defer { isConnecting = false }
 
         if let error {
-            status = error == "access_denied" ? "Connexion refusée." : "Erreur Spotify : \(error)"
+            status = error == "access_denied" ? T("Connexion refusée.") : "Spotify : \(error)"
             return
         }
         guard let code, state == expectedState else {
-            status = "Réponse de connexion invalide, réessaie."
+            status = T("Réponse de connexion invalide, réessaie.")
             return
         }
         do {
@@ -272,10 +272,10 @@ final class SpotifyAPI {
                 "client_id": clientID,
                 "code_verifier": verifier,
             ])
-            status = "Connecté à Spotify ✓"
+            status = T("Connecté à Spotify ✓")
             NSApp.activate(ignoringOtherApps: true)
         } catch {
-            status = "Échec de la connexion : \(error.localizedDescription)"
+            status = T("Échec de la connexion : ") + error.localizedDescription
         }
     }
 
@@ -322,7 +322,7 @@ final class SpotifyAPI {
         } catch APIError.http(let code, _) where code == 400 || code == 401 {
             // Jeton révoqué : il faut se reconnecter
             self.refreshToken = nil
-            status = "Session Spotify expirée, reconnecte-toi."
+            status = T("Session Spotify expirée, reconnecte-toi.")
             throw APIError.notConnected
         }
     }
@@ -503,8 +503,8 @@ final class AuthServer {
             <!doctype html><html><head><meta charset="utf-8"><title>Mixtape Mac</title></head>
             <body style="background:#0b0b0f;color:#fff;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
             <div style="text-align:center"><div style="font-size:64px">\(ok ? "🎧" : "⚠️")</div>
-            <h1>\(ok ? "Connecté !" : "Connexion non terminée")</h1>
-            <p style="opacity:.7">\(ok ? "Tu peux fermer cet onglet et retourner dans Mixtape Mac." : "Retourne dans Mixtape Mac et réessaie.")</p></div></body></html>
+            <h1>\(ok ? T("Connecté !") : T("Connexion non terminée"))</h1>
+            <p style="opacity:.7">\(ok ? T("Tu peux fermer cet onglet et retourner dans Mixtape.") : T("Retourne dans Mixtape et réessaie."))</p></div></body></html>
             """
             let status = isCallback ? "200 OK" : "404 Not Found"
             let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"

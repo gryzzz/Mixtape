@@ -471,17 +471,17 @@ struct ClockView: View {
         return f
     }()
 
-    private static let dateFormatter: DateFormatter = {
+    private static var dateFormatter: DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_BE")
+        f.locale = L10n.locale
         f.dateFormat = "EEEE d MMMM"
         return f
-    }()
+    }
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             VStack(spacing: -size * 0.06) {
-                Text(Self.dateFormatter.string(from: context.date).uppercased())
+                Text(Self.dateFormatter.string(from: context.date).uppercased(with: L10n.locale))
                     .font(.system(size: max(9, size * 0.09), weight: .semibold))
                     .tracking(size * 0.025)
                     .opacity(0.8)

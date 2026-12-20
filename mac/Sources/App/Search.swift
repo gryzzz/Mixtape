@@ -21,7 +21,7 @@ struct SearchView: View {
         VStack(alignment: .leading, spacing: 14) {
             if let route = path.last {
                 Button { withAnimation(.easeInOut(duration: 0.2)) { _ = path.popLast() } } label: {
-                    Label("Retour", systemImage: "chevron.left").font(.system(size: 13, weight: .semibold))
+                    Label(T("Retour"), systemImage: "chevron.left").font(.system(size: 13, weight: .semibold))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -64,7 +64,7 @@ struct SearchView: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).opacity(0.6)
-            TextField("Titres, artistes, albums…", text: $query)
+            TextField(T("Titres, artistes, albums…"), text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 22, weight: .medium))
                 .focused($fieldFocused)
@@ -86,10 +86,10 @@ struct SearchView: View {
     private var reconnectBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles").foregroundStyle(model.palette[0])
-            Text("Reconnecte Spotify pour activer « Ajouter à la file » et tes playlists.")
+            Text(T("Reconnecte Spotify pour activer « Ajouter à la file » et tes playlists."))
                 .font(.system(size: 12))
             Spacer()
-            Button("Reconnecter") { model.api.connect() }.controlSize(.small)
+            Button(T("Reconnecter")) { model.api.connect() }.controlSize(.small)
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(model.palette[0].opacity(0.15)))
@@ -98,7 +98,7 @@ struct SearchView: View {
     @ViewBuilder
     private var content: some View {
         if !model.api.isConnected {
-            ConnectPrompt(text: "La recherche utilise ton compte Spotify. Connecte-le une seule fois.")
+            ConnectPrompt(text: T("La recherche utilise ton compte Spotify. Connecte-le une seule fois."))
         } else if let errorText {
             Text(errorText).font(.system(size: 12)).foregroundStyle(.secondary)
         } else if let results, !query.isEmpty {
@@ -115,9 +115,9 @@ struct SearchView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if !model.recentSearches.isEmpty {
                     HStack {
-                        SectionTitle("Recherches récentes")
+                        SectionTitle(T("Recherches récentes"))
                         Spacer()
-                        Button("Effacer") { model.clearRecentSearches() }
+                        Button(T("Effacer")) { model.clearRecentSearches() }
                             .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                     FlowChips(items: model.recentSearches) { text in
@@ -127,7 +127,7 @@ struct SearchView: View {
                 }
 
                 if !model.playlists.isEmpty {
-                    SectionTitle("Tes playlists")
+                    SectionTitle(T("Tes playlists"))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 14)],
                               alignment: .leading, spacing: 16) {
                         ForEach(model.playlists) { playlist in
@@ -137,11 +137,11 @@ struct SearchView: View {
                         }
                     }
                 } else if model.recentSearches.isEmpty {
-                    Text("Cherche un son, un artiste ou un album.")
+                    Text(T("Cherche un son, un artiste ou un album."))
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
 
-                Text("Échap pour fermer · clic droit sur un titre pour plus d'options")
+                Text(T("Échap pour fermer · clic droit sur un titre pour plus d'options"))
                     .font(.system(size: 11)).foregroundStyle(.tertiary)
             }
             .padding(.bottom, 10)
@@ -154,7 +154,7 @@ struct SearchView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 if let top = results.artistList.first {
-                    SectionTitle("Meilleur résultat")
+                    SectionTitle(T("Meilleur résultat"))
                     TopArtistCard(artist: top, accent: model.palette[0]) {
                         model.rememberSearch(query)
                         push(.artist(top))
@@ -162,7 +162,7 @@ struct SearchView: View {
                 }
 
                 if !results.trackList.isEmpty {
-                    SectionTitle("Titres")
+                    SectionTitle(T("Titres"))
                     VStack(spacing: 2) {
                         ForEach(results.trackList) { track in
                             TrackRow(track: track) {
@@ -174,7 +174,7 @@ struct SearchView: View {
                 }
 
                 if results.artistList.count > 1 {
-                    SectionTitle("Artistes")
+                    SectionTitle(T("Artistes"))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 14) {
                             ForEach(results.artistList.dropFirst()) { artist in
@@ -188,7 +188,7 @@ struct SearchView: View {
                 }
 
                 if !results.albumList.isEmpty {
-                    SectionTitle("Albums")
+                    SectionTitle(T("Albums"))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 14) {
                             ForEach(results.albumList) { album in
@@ -290,15 +290,15 @@ struct TopArtistCard: View {
                 .frame(width: 130, height: 130)
                 .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
             VStack(alignment: .leading, spacing: 8) {
-                Text("ARTISTE").font(.system(size: 10, weight: .bold)).tracking(1.5).opacity(0.7)
+                Text(T("ARTISTE")).font(.system(size: 10, weight: .bold)).tracking(1.5).opacity(0.7)
                 Text(verbatim: artist.name)
                     .font(.system(size: 30, weight: .black).width(.condensed))
                     .lineLimit(2)
                 HStack(spacing: 8) {
-                    PillButton(title: "Lecture", icon: "play.fill", filled: true) {
+                    PillButton(title: T("Lecture"), icon: "play.fill", filled: true) {
                         model.player.playContext(artist.uri, shuffle: false)
                     }
-                    PillButton(title: "Aléatoire", icon: "shuffle") {
+                    PillButton(title: T("Aléatoire"), icon: "shuffle") {
                         model.player.playContext(artist.uri, shuffle: true)
                     }
                 }
@@ -374,7 +374,7 @@ struct PlaylistCard: View {
                         .padding(8)
                 }
                 Text(verbatim: playlist.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text(verbatim: playlist.owner?.display_name ?? "Playlist")
+                Text(verbatim: playlist.owner?.display_name ?? T("Playlist"))
                     .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(width: 140, alignment: .leading)
@@ -410,7 +410,7 @@ struct ArtistPage: View {
                             .frame(width: 190, height: 190)
                             .shadow(color: .black.opacity(0.45), radius: 16, y: 8)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("ARTISTE").font(.system(size: 10, weight: .bold)).tracking(1.5).opacity(0.75)
+                            Text(T("ARTISTE")).font(.system(size: 10, weight: .bold)).tracking(1.5).opacity(0.75)
                             Text(verbatim: info.name)
                                 .font(.system(size: 46, weight: .black).width(.condensed))
                                 .lineLimit(2)
@@ -420,10 +420,10 @@ struct ArtistPage: View {
                                     .font(.system(size: 12, weight: .medium)).opacity(0.85)
                             }
                             HStack(spacing: 8) {
-                                PillButton(title: "Lecture", icon: "play.fill", filled: true) {
+                                PillButton(title: T("Lecture"), icon: "play.fill", filled: true) {
                                     model.player.playContext(info.uri, shuffle: false)
                                 }
-                                PillButton(title: "Aléatoire", icon: "shuffle") {
+                                PillButton(title: T("Aléatoire"), icon: "shuffle") {
                                     model.player.playContext(info.uri, shuffle: true)
                                 }
                             }
@@ -448,7 +448,7 @@ struct ArtistPage: View {
                 }
 
                 if !tracks.isEmpty {
-                    SectionTitle("Titres populaires")
+                    SectionTitle(T("Titres populaires"))
                     VStack(spacing: 2) {
                         ForEach(Array(tracks.enumerated()), id: \.offset) { i, track in
                             TrackRow(track: track, number: i + 1) {
@@ -459,7 +459,7 @@ struct ArtistPage: View {
                 }
 
                 if !albums.isEmpty {
-                    SectionTitle("Albums et singles")
+                    SectionTitle(T("Albums et singles"))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 14)],
                               alignment: .leading, spacing: 16) {
                         ForEach(albums) { album in
@@ -522,7 +522,7 @@ struct AlbumPage: View {
                         .frame(width: 180, height: 180)
                         .shadow(color: .black.opacity(0.45), radius: 16, y: 8)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text((album.album_type ?? "album").uppercased())
+                        Text((album.album_type ?? T("album")).uppercased())
                             .font(.system(size: 10, weight: .bold)).tracking(1.5).opacity(0.75)
                         Text(verbatim: album.name)
                             .font(.system(size: 34, weight: .black).width(.condensed))
@@ -533,10 +533,10 @@ struct AlbumPage: View {
                                 .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.system(size: 12, weight: .medium)).opacity(0.85)
                         HStack(spacing: 8) {
-                            PillButton(title: "Lecture", icon: "play.fill", filled: true) {
+                            PillButton(title: T("Lecture"), icon: "play.fill", filled: true) {
                                 model.player.playContext(album.uri, shuffle: false)
                             }
-                            PillButton(title: "Aléatoire", icon: "shuffle") {
+                            PillButton(title: T("Aléatoire"), icon: "shuffle") {
                                 model.player.playContext(album.uri, shuffle: true)
                             }
                         }
