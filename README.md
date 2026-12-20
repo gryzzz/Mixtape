@@ -11,6 +11,20 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 <a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
 </p>
 
+<p align="center"><img src="docs/demo.gif" width="800" alt="Les mots apparaissent un par un et le halo bat au rythme"></p>
+
+<p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Fond d'écran Mixtape : horloge, paroles géantes, pochette 3D et barre de lecture"></p>
+
+<table>
+<tr>
+<td align="center"><img src="docs/apercu-karaoke.png" width="260"><br><b>Karaoké</b></td>
+<td align="center"><img src="docs/apercu-discret.png" width="260"><br><b>Discret</b></td>
+<td align="center"><img src="docs/apercu-transition.png" width="260"><br><b>Transition entre morceaux</b></td>
+</tr>
+</table>
+
+<p align="center"><sub>Aperçus réalisés avec une pochette et des paroles inventées.</sub></p>
+
 ---
 
 ## Ce que ça fait
@@ -25,9 +39,13 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
 | Ajouter à la file d'attente | ✅ | ✅ |
 | Halo et pochette 3D au rythme du son (sans autorisation) | ✅ | ✅ |
+| 3 styles de paroles : mots géants, karaoké, discret | ✅ | ✅ |
+| Transitions entre morceaux | ✅ | ✅ |
+| Réglages avec aperçu en direct | ✅ | ✅ |
+| Mise à jour en 1 clic | ✅ | ✅ |
+| Mode économie (pause si le bureau est caché, en plein écran ou après 5 min de pause) | ✅ | ✅ |
 | Horloge derrière l'artiste (détourage) | ✅ | — |
 | Français, English, Nederlands | ✅ | ✅ |
-| Mises à jour : l'app prévient quand une nouvelle version sort | ✅ | ✅ |
 
 Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Il faut l'app **Spotify** installée.
 
@@ -71,7 +89,8 @@ Sans ça, tout le reste marche : fond d'écran, paroles, horloge, contrôles et 
 ```
 mac/        App Mac (Swift / SwiftUI) + économiseur d'écran
 windows/    App Windows (C# / WPF, .NET 8) + installateur Inno Setup
-tools/      translations.py : traductions communes FR / EN / NL
+tools/      translations.py (traductions FR / EN / NL), previews.py (images du README)
+docs/       aperçus et icône
 ```
 
 - Chaque envoi sur `main` compile les deux versions sur GitHub Actions (onglet **Actions**).
