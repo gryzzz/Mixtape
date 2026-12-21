@@ -318,6 +318,19 @@ struct PreferencesView: View {
         }
 
         card {
+            Text(T("Un souci ?")).font(.system(size: 13, weight: .semibold))
+            Text(T("Ouvre un ticket GitHub déjà rempli (version, système, titre en cours…). Tu le relis dans ton navigateur avant de l'envoyer."))
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                PillButton(title: T("Signaler un bug"), icon: "ladybug") { model.reportBug(.bug) }
+                if model.player.track != nil, model.lyrics.state.isSynced {
+                    PillButton(title: T("Paroles décalées sur ce titre"), icon: "text.badge.xmark") { model.reportBug(.lyricsOffset) }
+                }
+            }
+        }
+
+        card {
             HStack(spacing: 10) {
                 PillButton(title: T("Revoir l'accueil"), icon: "sparkles") { model.actions.openWelcome() }
                 PillButton(title: "GitHub", icon: "link") {

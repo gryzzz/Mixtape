@@ -31,6 +31,7 @@ namespace Mixtape.UI
         // « J'aime » et la recherche passent par l'API Spotify : cachés pour les autres services
         private Border _heartButton;
         private Border _searchButton;
+        private Border _shareLink;
         private string _controlsKey = "";
 
         public MiniPlayer(AppHost host)
@@ -166,7 +167,19 @@ namespace Mixtape.UI
             settingsRow.Children.Add(settingsText);
             var settingsLink = Ui.Clickable(settingsRow, () => { Hide(); _host.ShowSettings(); }, 6, null, Ui.White(0.08), new Thickness(6, 4, 6, 4));
             settingsLink.HorizontalAlignment = HorizontalAlignment.Left;
-            footer.Children.Add(settingsLink);
+            // Partager ce moment : image story de l'instant
+            var shareRow = new StackPanel { Orientation = Orientation.Horizontal };
+            shareRow.Children.Add(Ui.Icon("\uE72D", 12, Ui.White(0.7)));
+            var shareText = Ui.Text(L.T("Partager ce moment"), 12, FontWeights.SemiBold, Ui.White(0.8));
+            shareText.Margin = new Thickness(7, 0, 0, 0);
+            shareRow.Children.Add(shareText);
+            var shareLink = Ui.Clickable(shareRow, () => _host.ShareMomentNow(), 6, null, Ui.White(0.08), new Thickness(6, 4, 6, 4));
+            shareLink.Margin = new Thickness(6, 0, 0, 0);
+            _shareLink = shareLink;
+            var footerLeft = new StackPanel { Orientation = Orientation.Horizontal };
+            footerLeft.Children.Add(settingsLink);
+            footerLeft.Children.Add(shareLink);
+            footer.Children.Add(footerLeft);
             var quit = FooterLink(L.T("Quitter"), () => _host.Quit());
             Grid.SetColumn(quit, 1);
             footer.Children.Add(quit);
@@ -311,6 +324,7 @@ namespace Mixtape.UI
             var spotifyOnly = m.IsSpotify ? Visibility.Visible : Visibility.Collapsed;
             if (_heartButton != null) _heartButton.Visibility = spotifyOnly;
             if (_searchButton != null) _searchButton.Visibility = spotifyOnly;
+            if (_shareLink != null) _shareLink.Visibility = t != null ? Visibility.Visible : Visibility.Collapsed;
             if (ControlsKey() != _controlsKey) BuildControls();
             _art.Background = _np.Art?.Sharp != null
                 ? new ImageBrush(_np.Art.Sharp) { Stretch = Stretch.UniformToFill }

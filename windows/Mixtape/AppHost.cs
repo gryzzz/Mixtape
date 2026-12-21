@@ -31,6 +31,7 @@ namespace Mixtape
         private HwndSource _hotkeyWindow;
         private string _availableUpdate;
         private readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        private Action _balloonAction;
 
         public AppHost()
         {
@@ -99,6 +100,8 @@ namespace Mixtape
                 Text = "Mixtape",
                 Visible = true,
             };
+            // Clic sur la notification : l'action liée au dernier message (ex. ouvrir le dossier de l'image)
+            _tray.BalloonTipClicked += (s, e) => { var a = _balloonAction; _balloonAction = null; a?.Invoke(); };
             _tray.MouseClick += (s, e) =>
             {
                 if (e.Button == Forms.MouseButtons.Left) ToggleMini();
@@ -372,6 +375,13 @@ namespace Mixtape
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Partager ce moment"), null, (s, e) => ShareMomentNow()) { Enabled = m.Track != null });
+            var report = new Forms.ToolStripMenuItem(L.T("Signaler un bug"));
+            report.DropDownItems.Add(L.T("Signaler un bug…"), null, (s, e) => ReportBug(BugReport.Kinds.Bug));
+            if (m.Track != null && Player.Lyrics?.Kind == LyricsKind.Synced)
+                report.DropDownItems.Add(L.T("Paroles décalées sur ce titre…"), null, (s, e) => ReportBug(BugReport.Kinds.LyricsOffset));
+            report.DropDownItems.Add(L.T("Ouvrir le dossier du journal"), null, (s, e) => OpenLogFolder());
+            menu.Items.Add(report);
             if (m.IsSpotify) menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
             menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowSettings());
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -398,6 +408,104 @@ namespace Mixtape
         public void ApplyCover()
         {
             if (_wallpaper != null) _wallpaper.Scene.CoverEnabled = Settings.Current.CoverEnabled;
+        }
+
+        // ── Partager ce moment, signaler un bug ───────────────────
+
+        /// <summary>Image story 1080 × 1920 de l'instant : enregistrée dans Images\Mixtape et copiée.</summary>
+        public void ShareMomentNow()
+        {
+            try
+            {
+                var moment = ShareMoment.Capture(Player);
+                if (moment == null) { SyncToast.Flash(L.T("Lance un morceau pour partager ce moment")); return; }
+                var image = ShareMoment.Render(moment);
+                bool copied = ShareMoment.Copy(image);
+                var t = Player.Media.Track;
+                var path = ShareMoment.Save(image, ShareFile.Name(t?.Title, t?.PrimaryArtist, DateTime.Now));
+                if (path == null)
+                {
+                    SyncToast.Flash(copied ? L.T("Image copiée") : L.T("Impossible de créer l'image"));
+                    return;
+                }
+                SyncToast.Flash(copied ? L.T("Image copiée et enregistrée dans Images › Mixtape") : L.T("Image enregistrée dans Images › Mixtape"));
+                _balloonAction = () => RevealFile(path);
+                _tray.ShowBalloonTip(4000, L.T("Partager ce moment"),
+                    L.T("Image prête à coller dans une story. Clique ici pour ouvrir le dossier."), Forms.ToolTipIcon.Info);
+            }
+            catch (Exception e)
+            {
+                Log.Error("partage", e);
+                SyncToast.Flash(L.T("Impossible de créer l'image"));
+            }
+        }
+
+        private static void RevealFile(string path)
+        {
+            try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); }
+            catch (Exception e) { Log.Error("ouvrir le dossier", e); }
+        }
+
+        public BugReport MakeBugReport(BugReport.Kinds kind)
+        {
+            var m = Player.Media;
+            var t = m.Track;
+            var st = Settings.Current;
+            var choice = string.IsNullOrEmpty(st.Source) || st.Source == "auto" ? " (" + L.T("Automatique") + ")" : "";
+            var latency = "";
+            var output = LyricsSync.Output;
+            // pas le nom de l'appareil (souvent « AirPods de Prénom ») : seulement le type et le retard
+            if (st.LyricsAutoLatency && output != null)
+                latency = LyricsSync.Format(output.Latency).Replace("+", "") + (output.Wireless ? " (" + L.T("sans fil") + ")" : "");
+            var style = st.LyricsStyle ?? "giant";
+            var styleName = style switch { "karaoke" => L.T("Karaoké"), "minimal" => L.T("Discret"), "giant" => L.T("Mots géants"), _ => style };
+            var state = Player.Lyrics?.Kind switch
+            {
+                LyricsKind.Synced => L.T("synchronisées"),
+                LyricsKind.PlainOnly => L.T("non synchronisées"),
+                LyricsKind.Instrumental => L.T("instrumental"),
+                LyricsKind.Loading => L.T("en recherche"),
+                LyricsKind.NotFound => L.T("introuvables"),
+                _ => "",
+            };
+            return new BugReport
+            {
+                Kind = kind,
+                Version = Updater.CurrentText,
+                OsName = BugReport.SystemDescription,
+                Source = (m.SourceFound ? m.SourceName : L.T("aucune")) + choice,
+                Title = t?.Title,
+                Artist = t?.Artist,
+                TrackOffset = LyricsSync.Format(LyricsSync.TrackOffset),
+                GlobalOffset = LyricsSync.Format(st.LyricsOffset),
+                Latency = latency,
+                LyricsStyle = styleName + " (" + style + ")",
+                LyricsState = state,
+                TrackId = t?.Id != null && t.Id.StartsWith("spotify:track:") ? t.Id : null,
+                Extra = L.T("Journal (à glisser ici si tu veux) : ") + @"%APPDATA%\Mixtape\journal.txt",
+            };
+        }
+
+        /// <summary>Ouvre un ticket GitHub pré-rempli dans le navigateur, puis propose le dossier du journal.</summary>
+        public void ReportBug(BugReport.Kinds kind)
+        {
+            SpotifyApi.OpenUrl(MakeBugReport(kind).Url());
+            if (!System.IO.File.Exists(Log.FilePath)) return;
+            var r = MessageBox.Show(
+                L.T("Le ticket s'ouvre dans ton navigateur : relis-le avant de l'envoyer. Ouvrir aussi le dossier du journal pour le joindre ?"),
+                "Mixtape", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Yes) OpenLogFolder();
+        }
+
+        public void OpenLogFolder()
+        {
+            if (System.IO.File.Exists(Log.FilePath)) { RevealFile(Log.FilePath); return; }
+            try
+            {
+                System.IO.Directory.CreateDirectory(Settings.Folder);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Settings.Folder + "\"") { UseShellExecute = true });
+            }
+            catch (Exception e) { Log.Error("ouvrir le journal", e); }
         }
 
         // ── Mises à jour ───────────────────────────────────────────
@@ -432,6 +540,7 @@ namespace Mixtape
             var version = await Updater.CheckAsync();
             if (version == null || version == _availableUpdate) return;
             _availableUpdate = version;
+            _balloonAction = null;
             _tray.ShowBalloonTip(5000, "Mixtape " + version,
                 L.T("Une nouvelle version est disponible. Clique sur l'icône Mixtape pour la télécharger."),
                 Forms.ToolTipIcon.Info);

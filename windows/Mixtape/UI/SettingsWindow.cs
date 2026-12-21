@@ -463,6 +463,16 @@ namespace Mixtape.UI
             }
             root.Children.Add(Card(updateStack));
 
+            // Un souci ? Ticket GitHub pré-rempli, relu dans le navigateur avant envoi
+            var bugs = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            bugs.Children.Add(Choice(L.T("Signaler un bug"), false, () => _host.ReportBug(BugReport.Kinds.Bug)));
+            if (_host.Player.Media.Track != null && _host.Player.Lyrics?.Kind == LyricsKind.Synced)
+                bugs.Children.Add(Choice(L.T("Paroles décalées sur ce titre"), false, () => _host.ReportBug(BugReport.Kinds.LyricsOffset)));
+            bugs.Children.Add(Choice(L.T("Ouvrir le dossier du journal"), false, () => _host.OpenLogFolder()));
+            root.Children.Add(Card(Ui.Text(L.T("Un souci ?"), 13, FontWeights.SemiBold),
+                Note(L.T("Ouvre un ticket GitHub déjà rempli (version, système, titre en cours…). Tu le relis dans ton navigateur avant de l'envoyer.")),
+                bugs));
+
             var actions = new WrapPanel();
             actions.Children.Add(Choice(L.T("Revoir l'accueil"), false, () => _host.ShowOnboarding(false)));
             actions.Children.Add(Choice("GitHub", false, () => SpotifyApi.OpenUrl("https://github.com/" + Updater.Repo)));

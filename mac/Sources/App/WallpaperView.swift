@@ -204,6 +204,17 @@ struct DesktopMenu: View {
 
         Divider()
 
+        Button(T("Partager ce moment")) { model.shareMoment() }
+            .disabled(model.player.track == nil)
+        Menu(T("Signaler un bug")) {
+            Button(T("Signaler un bug…")) { model.reportBug(.bug) }
+            if model.player.track != nil, model.lyrics.state.isSynced {
+                Button(T("Paroles décalées sur ce titre…")) { model.reportBug(.lyricsOffset) }
+            }
+        }
+
+        Divider()
+
         if model.player.isSpotify {
             Button(T("Rechercher…")) { model.actions.openSearch() }
         }
