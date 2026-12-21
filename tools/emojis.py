@@ -7,6 +7,9 @@ Lancer :  python3 tools/emojis.py            (régénère les listes)
 Images : Twemoji (https://github.com/jdecked/twemoji), licence CC-BY 4.0.
 """
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -117,6 +120,11 @@ RAP = {
 }
 
 for _e, _w in RAP.items():
+    GROUPS[_e] = (GROUPS.get(_e, "") + " " + _w).strip()
+
+# Drapeaux de tous les pays (noms FR / EN / NL et habitants), voir tools/flags.py
+import flags as _flags
+for _e, _w in _flags.groups().items():
     GROUPS[_e] = (GROUPS.get(_e, "") + " " + _w).strip()
 
 # Mots très courants : un emoji seulement si la ligne n'a aucun mot plus fort.
