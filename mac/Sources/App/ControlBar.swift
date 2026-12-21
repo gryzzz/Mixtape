@@ -25,19 +25,22 @@ struct ControlBar: View {
                     Text(verbatim: player.track?.name ?? T("Rien en lecture"))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(verbatim: player.track?.artist ?? T("Spotify"))
+                    Text(verbatim: player.track?.artist ?? player.sourceTitle)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 .frame(width: 165, alignment: .leading)
 
-                HeartButton(size: 15)
+                // « J'aime » passe par l'API Spotify
+                if player.isSpotify { HeartButton(size: 15) }
             }
 
             // Lecture
             HStack(spacing: 8) {
-                GlassButton("shuffle", active: player.shuffling, size: 13) { player.toggleShuffle() }
+                if player.capabilities.contains(.shuffle) {
+                    GlassButton("shuffle", active: player.shuffling, size: 13) { player.toggleShuffle() }
+                }
                 GlassButton("backward.fill", size: 15) { player.previous() }
                 Button { player.playPause() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -49,7 +52,9 @@ struct ControlBar: View {
                 }
                 .buttonStyle(.plain)
                 GlassButton("forward.fill", size: 15) { player.next() }
-                GlassButton("repeat", active: player.repeating, size: 13) { player.toggleRepeat() }
+                if player.capabilities.contains(.repeatMode) {
+                    GlassButton("repeat", active: player.repeating, size: 13) { player.toggleRepeat() }
+                }
             }
 
             // Progression
@@ -60,7 +65,8 @@ struct ControlBar: View {
             }
             .frame(minWidth: 160, maxWidth: 300)
 
-            // Volume
+            // Volume (pas pour les lecteurs web)
+            if player.capabilities.contains(.volume) {
             HStack(spacing: 6) {
                 Image(systemName: player.volume < 1 ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 11))
@@ -73,13 +79,17 @@ struct ControlBar: View {
                     .tint(.white)
                     .frame(width: 80)
             }
+            }
 
             Rectangle().fill(.white.opacity(0.15)).frame(width: 1, height: 26)
 
             HStack(spacing: 4) {
                 GlassButton("quote.bubble.fill", active: model.showLyrics, size: 13) { model.showLyrics.toggle() }
-                GlassButton("list.bullet", active: model.showQueue, size: 13) { model.showQueue.toggle() }
-                GlassButton("magnifyingglass", size: 13) { model.actions.openSearch() }
+                // File d'attente et recherche : API Spotify
+                if player.isSpotify {
+                    GlassButton("list.bullet", active: model.showQueue, size: 13) { model.showQueue.toggle() }
+                    GlassButton("magnifyingglass", size: 13) { model.actions.openSearch() }
+                }
                 GlassButton("gearshape.fill", size: 13) { model.actions.openSettings() }
             }
         }

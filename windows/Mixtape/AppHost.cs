@@ -119,7 +119,9 @@ namespace Mixtape
             if (msg == WM_HOTKEY && wParam.ToInt32() == HotKeyId)
             {
                 if (_search != null && _search.IsVisible) _search.Hide();
-                else ShowSearch();
+                // La recherche passe par l'API Spotify : sinon, le mini-lecteur
+                else if (Player.Media.IsSpotify) ShowSearch();
+                else ToggleMini();
                 handled = true;
             }
             return IntPtr.Zero;
@@ -206,10 +208,28 @@ namespace Mixtape
             menu.Items.Add(m.IsPlaying ? L.T("Pause") : L.T("Lecture"), null, (s, e) => m.PlayPause());
             menu.Items.Add(L.T("Titre suivant"), null, (s, e) => m.Next());
             menu.Items.Add(L.T("Titre précédent"), null, (s, e) => m.Previous());
-            if (m.Track != null)
+            if (m.Track != null && m.IsSpotify)
                 menu.Items.Add(Player.Liked == true ? L.T("Retirer de tes Titres likés") : L.T("Ajouter à tes Titres likés"),
                     null, async (s, e) => await Player.ToggleLikeAsync());
             menu.Items.Add(new Forms.ToolStripSeparator());
+
+            // Source de la musique : automatique, ou un des services ouverts
+            var sources = new Forms.ToolStripMenuItem(L.T("Source de la musique"));
+            var keys = new System.Collections.Generic.List<string> { "auto" };
+            foreach (var k in m.AvailableSources()) if (!keys.Contains(k)) keys.Add(k);
+            if (!keys.Contains("spotify")) keys.Insert(1, "spotify");
+            var chosen = string.IsNullOrEmpty(st.Source) ? "auto" : st.Source;
+            if (!keys.Contains(chosen)) keys.Add(chosen);
+            foreach (var key in keys)
+            {
+                var k = key;
+                sources.DropDownItems.Add(new Forms.ToolStripMenuItem(MediaSources.Name(k), null, async (s, e) =>
+                {
+                    st.Source = k; st.Save();
+                    await m.ReselectAsync();
+                }) { Checked = chosen == k });
+            }
+            menu.Items.Add(sources);
 
             var styles = new Forms.ToolStripMenuItem(L.T("Style des paroles"));
             foreach (var (key, title) in new[] { ("giant", L.T("Mots géants")), ("karaoke", L.T("Karaoké")), ("minimal", L.T("Discret")) })
@@ -244,7 +264,7 @@ namespace Mixtape
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
-            menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
+            if (m.IsSpotify) menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
             menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowSettings());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(L.T("Quitter Mixtape"), null, (s, e) => Quit());

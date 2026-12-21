@@ -74,6 +74,20 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Clock behind the artist (subject cut-out) | ✅ | — |
 | English, Français, Nederlands | ✅ | ✅ |
 
+## Supported music services
+
+| Service | macOS | Windows |
+|---|:-:|:-:|
+| Spotify (desktop app) | ✅ | ✅ |
+| Apple Music | ✅ (Music app) | ✅ (Apple Music app) |
+| Deezer, TIDAL, Amazon Music (desktop apps) | — | ✅ |
+| Web players: YouTube Music, Deezer, SoundCloud, TIDAL, Amazon Music… | ✅ Safari, Chrome, Edge, Brave ¹ | ✅ any browser |
+| Other players shown in the Windows media controls (VLC, Media Player…) | — | ✅ |
+
+Pick the source in Settings › Music, by right-clicking the desktop (Mac) or from the tray icon (Windows). **Automatic** follows whatever is playing, Spotify first. Artwork, lyrics and the beat glow work with every service. Search, queue and ❤️ use the Spotify Web API, so they only show up when the source is Spotify.
+
+¹ On Mac, web players need **Allow JavaScript from Apple Events** turned on once in the browser (Safari: Develop › Developer Settings; Chrome/Edge/Brave: View › Developer), and next/previous rely on each site's buttons, so they can break if a site changes. macOS gives no public way to read other desktop apps (Apple restricted the private MediaRemote framework in macOS 15.4), so on Mac use the web player of Deezer, TIDAL or Amazon Music.
+
 ## Install
 
 You need the **Spotify** desktop app.

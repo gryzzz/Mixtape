@@ -206,7 +206,7 @@ final class SaverModel {
         guard let urlString, urlString != artworkKey, let url = URL(string: urlString) else { return }
         artworkKey = urlString
         Task {
-            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+            guard let data = await Self.download(url) else { return }
             let processed = await Task.detached(priority: .utility) {
                 ArtworkProcessing.process(data)
             }.value
@@ -214,6 +214,18 @@ final class SaverModel {
             self.rawArt = processed
             self.applyArt(processed)
         }
+    }
+
+    /// Pochette servie par l'app elle-même (app Musique) : même petit client local que l'état.
+    private static func download(_ url: URL) async -> Data? {
+        if url.host == "127.0.0.1", let port = url.port {
+            return await withCheckedContinuation { cont in
+                LocalClient.get(port: UInt16(port), path: url.path) { data in
+                    cont.resume(returning: (data?.isEmpty ?? true) ? nil : data)
+                }
+            }
+        }
+        return try? await URLSession.shared.data(from: url).0
     }
 
     /// Affiche la pochette, en niveaux de gris si le thème noir et blanc est choisi.
@@ -384,7 +396,7 @@ struct SaverRootView: View {
                 .font(.system(size: 22 * s, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.6))
         } else if model.state != nil {
-            Text(T("Rien en lecture sur Spotify"))
+            Text(T("Rien en lecture"))
                 .font(.system(size: 22 * s, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.6))
         }

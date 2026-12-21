@@ -28,7 +28,7 @@ struct AppActions {
 @MainActor
 @Observable
 final class AppModel {
-    let player: SpotifyPlayer
+    let player: Player
     let api: SpotifyAPI
     let lyrics: LyricsStore
 
@@ -126,11 +126,11 @@ final class AppModel {
     private(set) var subjectBounds: CGRect?
 
     init() {
-        player = SpotifyPlayer()
+        player = Player()
         api = SpotifyAPI()
         lyrics = LyricsStore()
         artColors = Palette.defaultColors
-        player.api = api
+        player.spotify.api = api
     }
 
     func start() {
@@ -394,7 +394,8 @@ final class AppModel {
     // MARK: File d'attente, playlists, recherche
 
     func refreshQueue() {
-        guard api.isConnected else { queue = []; return }
+        // la file d'attente vient de l'API Spotify : seulement quand la source est Spotify
+        guard api.isConnected, player.isSpotify else { queue = []; return }
         Task {
             do {
                 let q = try await api.queue()
@@ -467,30 +468,52 @@ final class AppModel {
     // MARK: Pochette (calculée une seule fois par morceau, en arrière-plan)
 
     private func loadArtwork(_ track: TrackInfo) {
-        guard let url = track.artworkURL else { return }
-        let key = url.absoluteString
+        // Clé : l'adresse de la pochette, ou le titre si la source n'en donne pas
+        let key = track.artworkURL?.absoluteString ?? "track:" + track.id
         guard key != artworkKey else { return }
         artworkKey = key
         hiResURL = nil
+        let quickURL = track.artworkURL
         Task {
-            // 1. Pochette Spotify (640 px) : affichée tout de suite
-            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return }
-            let quick = await Task.detached(priority: .utility) {
-                ArtworkProcessing.process(data)
-            }.value
-            guard self.artworkKey == key else { return }
-            self.thumbnail = NSImage(data: data)
-            withAnimation(.easeInOut(duration: 0.8)) { self.art = quick }
-            if !quick.colors.isEmpty { self.artColors = quick.colors }
+            // 1. Pochette donnée par la source (Spotify 640 px, Musique, site web) : tout de suite
+            var shown = false
+            if let url = quickURL {
+                // pochette gardée en mémoire (app Musique) : pas besoin du réseau
+                var data = LocalArtwork.shared.data(for: url)
+                if data == nil { data = try? await URLSession.shared.data(from: url).0 }
+                if let data {
+                    let quick = await Task.detached(priority: .utility) {
+                        ArtworkProcessing.process(data)
+                    }.value
+                    guard self.artworkKey == key else { return }
+                    self.thumbnail = NSImage(data: data)
+                    withAnimation(.easeInOut(duration: 0.8)) { self.art = quick }
+                    if !quick.colors.isEmpty { self.artColors = quick.colors }
+                    shown = true
+                }
+            }
 
             // 2. Même pochette en haute définition (3000 px), remplacée en fondu
-            guard let hiURL = await HighResArtwork.url(artist: track.primaryArtist, album: track.album),
-                  let (hiData, _) = try? await URLSession.shared.data(from: hiURL) else { return }
+            guard !track.album.isEmpty,
+                  let hiURL = await HighResArtwork.url(artist: track.primaryArtist, album: track.album),
+                  let (hiData, _) = try? await URLSession.shared.data(from: hiURL) else {
+                // aucune pochette trouvée : on n'affiche pas celle du titre précédent
+                if !shown, self.artworkKey == key {
+                    self.thumbnail = nil
+                    withAnimation(.easeInOut(duration: 0.8)) { self.art = .empty }
+                    self.artColors = Palette.defaultColors
+                }
+                return
+            }
             let sharp = await Task.detached(priority: .utility) {
                 ArtworkProcessing.process(hiData)
             }.value
             guard self.artworkKey == key, sharp.sharp != nil else { return }
             self.hiResURL = hiURL
+            if !shown {
+                self.thumbnail = NSImage(data: hiData)
+                if !sharp.colors.isEmpty { self.artColors = sharp.colors }
+            }
             withAnimation(.easeInOut(duration: 0.8)) { self.art = sharp }
         }
     }
@@ -614,9 +637,21 @@ final class StateServer {
 
     private func handle(_ conn: NWConnection) {
         conn.start(queue: .main)
-        conn.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] _, _, _, _ in
-            let body = self?.provider?() ?? Data("{}".utf8)
-            var response = Data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] request, _, _, _ in
+            // « GET /artwork/… » : pochette gardée en mémoire (app Musique), sinon l'état en JSON
+            let line = request.flatMap { String(data: $0.prefix(512), encoding: .utf8) }?
+                .components(separatedBy: "\r\n").first ?? ""
+            let parts = line.split(separator: " ")
+            let path = parts.count > 1 ? String(parts[1]) : "/"
+            var body = Data("{}".utf8)
+            var type = "application/json"
+            if path.hasPrefix("/artwork/") {
+                body = LocalArtwork.shared.data(path: path) ?? Data()
+                type = "application/octet-stream"
+            } else {
+                body = self?.provider?() ?? Data("{}".utf8)
+            }
+            var response = Data("HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
             response.append(body)
             conn.send(content: response, completion: .contentProcessed { _ in conn.cancel() })
         }

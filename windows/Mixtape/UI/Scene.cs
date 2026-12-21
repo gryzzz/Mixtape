@@ -167,7 +167,7 @@ namespace Mixtape.UI
             _title.HorizontalAlignment = HorizontalAlignment.Center;
             _title.TextAlignment = TextAlignment.Center;
             _title.TextWrapping = TextWrapping.Wrap;
-            _artist = Ui.Text(L.T("Lance un morceau dans Spotify"), 26, FontWeights.SemiBold, Ui.White(0.75));
+            _artist = Ui.Text(L.T("Lance un morceau dans ton app de musique"), 26, FontWeights.SemiBold, Ui.White(0.75));
             _artist.HorizontalAlignment = HorizontalAlignment.Center;
             _subtitle = Ui.Text("", 14, FontWeights.Medium, Ui.White(0.45));
             _subtitle.HorizontalAlignment = HorizontalAlignment.Center;
@@ -394,7 +394,7 @@ namespace Mixtape.UI
             if (t != null && _lastTrackId != null && t.Id != _lastTrackId) ShowIntro(t);
             if (t != null) _lastTrackId = t.Id;
             _title.Text = t?.Title ?? "Mixtape";
-            _artist.Text = t?.Artist ?? L.T("Lance un morceau dans Spotify");
+            _artist.Text = t?.Artist ?? L.T("Lance un morceau dans ton app de musique");
             _badgeTitle.Text = t?.Title ?? "";
             _badgeArtist.Text = t?.Artist ?? "";
             _badge.Visibility = _saver && t != null ? Visibility.Visible : Visibility.Collapsed;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,8 +20,81 @@ namespace Mixtape.Core
     }
 
     /// <summary>
-    /// Lit Spotify grâce aux contrôles multimédia de Windows (ceux du volume / de l'écran verrouillé).
-    /// Aucun compte développeur nécessaire.
+    /// Reconnaît le service derrière une session des contrôles multimédia de Windows
+    /// (identifiant d'app « AUMID ») : Spotify, Apple Music, Deezer, navigateurs…
+    /// </summary>
+    public static class MediaSources
+    {
+        private static readonly (string match, string key)[] Known =
+        {
+            ("spotify", "spotify"),
+            ("applemusic", "applemusic"),
+            ("itunes", "itunes"),
+            ("deezer", "deezer"),
+            ("tidal", "tidal"),
+            ("amazonmusic", "amazonmusic"),
+            ("amazon", "amazonmusic"),
+            ("soundcloud", "soundcloud"),
+            ("youtube", "youtubemusic"),
+            ("zunemusic", "mediaplayer"),
+            ("vlc", "vlc"),
+            ("foobar", "foobar"),
+            ("chrome", "browser"),
+            ("msedge", "browser"),
+            ("microsoftedge", "browser"),
+            ("firefox", "browser"),
+            ("opera", "browser"),
+            ("brave", "browser"),
+            ("vivaldi", "browser"),
+        };
+
+        /// <summary>Clé du service (« spotify », « deezer », « browser »…), sinon l'identifiant brut.</summary>
+        public static string Key(string aumid)
+        {
+            var id = (aumid ?? "").ToLowerInvariant().Replace(" ", "");
+            foreach (var (match, key) in Known)
+                if (id.Contains(match)) return key;
+            return aumid ?? "";
+        }
+
+        public static string Name(string key)
+        {
+            switch (key)
+            {
+                case "auto": return L.T("Automatique");
+                case "spotify": return "Spotify";
+                case "applemusic": return "Apple Music";
+                case "itunes": return "iTunes";
+                case "deezer": return "Deezer";
+                case "tidal": return "TIDAL";
+                case "amazonmusic": return "Amazon Music";
+                case "soundcloud": return "SoundCloud";
+                case "youtubemusic": return "YouTube Music";
+                case "mediaplayer": return "Media Player";
+                case "vlc": return "VLC";
+                case "foobar": return "foobar2000";
+                case "browser": return L.T("Navigateur web");
+            }
+            // App inconnue : « Editeur.App_xxxx!App » ou « C:\…\app.exe » → « App »
+            var name = key ?? "";
+            int bang = name.LastIndexOf('!');
+            if (bang >= 0 && bang < name.Length - 1) name = name.Substring(bang + 1);
+            name = name.Replace('/', '\\');
+            int slash = name.LastIndexOf('\\');
+            if (slash >= 0) name = name.Substring(slash + 1);
+            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 4);
+            int dot = name.LastIndexOf('.');
+            if (dot >= 0 && dot < name.Length - 1) name = name.Substring(dot + 1);
+            if (name.Length == 0 || name.Equals("App", StringComparison.OrdinalIgnoreCase)) name = key ?? "?";
+            return name.Length > 0 ? char.ToUpperInvariant(name[0]) + name.Substring(1) : name;
+        }
+    }
+
+    /// <summary>
+    /// Lit la musique grâce aux contrôles multimédia de Windows (ceux du volume / de l'écran verrouillé) :
+    /// Spotify, Apple Music, Deezer, TIDAL, Amazon Music, et les lecteurs web des navigateurs
+    /// (YouTube Music, SoundCloud…). Aucun compte développeur nécessaire.
+    /// Réglage « Source » : « auto » = celle qui joue (Spotify d'abord), sinon un service précis.
     /// </summary>
     public sealed class MediaWatcher
     {
@@ -34,9 +108,89 @@ namespace Mixtape.Core
 
         public TrackInfo Track { get; private set; }
         public bool IsPlaying { get; private set; }
-        public bool SpotifyFound => _session != null;
+        /// <summary>Une app de musique a été trouvée.</summary>
+        public bool SourceFound => _session != null;
+        /// <summary>Clé du service suivi (« spotify », « deezer », « browser »…).</summary>
+        public string SourceKey { get; private set; } = "";
+        public string SourceName => SourceKey.Length > 0 ? MediaSources.Name(SourceKey)
+            : (Choice == "auto" ? "Spotify" : MediaSources.Name(Choice));
+        /// <summary>
+        /// Recherche, file d'attente et « J'aime » passent par l'API Spotify : seulement si la source est
+        /// Spotify (ou si rien ne joue encore et que le réglage permet Spotify).
+        /// </summary>
+        public bool IsSpotify => SourceKey.Length > 0 ? SourceKey == "spotify" : (Choice == "auto" || Choice == "spotify");
         public bool Shuffle { get; private set; }
         public bool Repeat { get; private set; }
+        public bool CanShuffle { get; private set; } = true;
+        public bool CanRepeat { get; private set; } = true;
+        public bool CanSeek { get; private set; } = true;
+
+        private static string Choice => string.IsNullOrEmpty(Settings.Current.Source) ? "auto" : Settings.Current.Source;
+
+        /// <summary>Services ouverts en ce moment (pour les menus), sans doublon.</summary>
+        public List<string> AvailableSources()
+        {
+            var list = new List<string>();
+            try
+            {
+                if (_manager == null) return list;
+                foreach (var s in _manager.GetSessions())
+                {
+                    var key = MediaSources.Key(s.SourceAppUserModelId);
+                    if (key.Length > 0 && !list.Contains(key)) list.Add(key);
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        private static bool Playing(GlobalSystemMediaTransportControlsSession s)
+        {
+            try { return s.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing; }
+            catch { return false; }
+        }
+
+        /// <summary>Choisit la session à suivre selon le réglage « Source ».</summary>
+        private GlobalSystemMediaTransportControlsSession PickSession()
+        {
+            var sessions = _manager.GetSessions().ToList();
+            var currentId = _session?.SourceAppUserModelId;
+            var current = currentId == null ? null : sessions.FirstOrDefault(s => s.SourceAppUserModelId == currentId);
+            var choice = Choice;
+            if (choice != "auto")
+            {
+                var matching = sessions.Where(s => MediaSources.Key(s.SourceAppUserModelId) == choice).ToList();
+                if (current != null && matching.Contains(current) && Playing(current)) return current;
+                return matching.FirstOrDefault(Playing)
+                    ?? (current != null && matching.Contains(current) ? current : matching.FirstOrDefault());
+            }
+            // Automatique : celle qui joue (on garde l'actuelle si elle joue), Spotify d'abord
+            if (current != null && Playing(current)) return current;
+            var playing = sessions.Where(Playing)
+                .OrderBy(s => MediaSources.Key(s.SourceAppUserModelId) == "spotify" ? 0 : 1).FirstOrDefault();
+            if (playing != null) return playing;
+            if (current != null) return current;
+            var spotify = sessions.FirstOrDefault(s => MediaSources.Key(s.SourceAppUserModelId) == "spotify");
+            if (spotify != null) return spotify;
+            try { return _manager.GetCurrentSession() ?? sessions.FirstOrDefault(); }
+            catch { return sessions.FirstOrDefault(); }
+        }
+
+        /// <summary>Le réglage « Source » a changé : on relit tout de suite.</summary>
+        public async Task ReselectAsync()
+        {
+            _session = null;
+            await PollAsync();
+        }
+
+        /// <summary>Chaînes YouTube « Artiste - Topic » / « ArtisteVEVO » → « Artiste ».</summary>
+        private static string CleanArtist(string artist)
+        {
+            artist = (artist ?? "").Trim();
+            if (artist.EndsWith(" - Topic", StringComparison.Ordinal)) artist = artist.Substring(0, artist.Length - 8);
+            if (artist.EndsWith("VEVO", StringComparison.Ordinal) && artist.Length > 4) artist = artist.Substring(0, artist.Length - 4);
+            return artist;
+        }
 
         public event Action TrackChanged;
         public event Action StateChanged;
@@ -73,11 +227,11 @@ namespace Mixtape.Core
             _polling = true;
             try
             {
-                var session = _manager.GetSessions().FirstOrDefault(s =>
-                    (s.SourceAppUserModelId ?? "").IndexOf("spotify", StringComparison.OrdinalIgnoreCase) >= 0);
+                var session = PickSession();
                 _session = session;
                 if (session == null)
                 {
+                    SourceKey = "";
                     if (IsPlaying || Track != null)
                     {
                         IsPlaying = false;
@@ -86,7 +240,12 @@ namespace Mixtape.Core
                     return;
                 }
 
+                SourceKey = MediaSources.Key(session.SourceAppUserModelId);
                 var info = session.GetPlaybackInfo();
+                var controls = info.Controls;
+                CanShuffle = controls == null || controls.IsShuffleEnabled;
+                CanRepeat = controls == null || controls.IsRepeatEnabled;
+                CanSeek = controls == null || controls.IsPlaybackPositionEnabled;
                 bool playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
                 Shuffle = info.IsShuffleActive ?? false;
                 Repeat = info.AutoRepeatMode.HasValue && info.AutoRepeatMode.Value != Windows.Media.MediaPlaybackAutoRepeatMode.None;
@@ -102,7 +261,9 @@ namespace Mixtape.Core
 
                 var props = await session.TryGetMediaPropertiesAsync();
                 if (props == null) return;
-                string id = (props.Artist ?? "") + "|" + (props.Title ?? "");
+                var artist = CleanArtist(props.Artist);
+                // le service fait partie de l'identifiant : changer de source recharge tout
+                string id = (session.SourceAppUserModelId ?? "") + "|" + artist + "|" + (props.Title ?? "");
                 bool changed = Track == null || Track.Id != id;
 
                 if (changed)
@@ -124,7 +285,7 @@ namespace Mixtape.Core
                     {
                         Id = id,
                         Title = props.Title ?? "",
-                        Artist = props.Artist ?? "",
+                        Artist = artist,
                         Album = props.AlbumTitle ?? "",
                         Duration = duration,
                         Thumbnail = thumb,
