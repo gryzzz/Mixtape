@@ -849,7 +849,7 @@ struct DepthStage: View {
     let cutout: CGImage
     /// Cadre de l'artiste dans la pochette (0…1, origine en haut à gauche)
     let subject: CGRect
-    var side: Side = .left
+    var side: Side = .right
     var accent: Color = .white
 
     @State private var breathe = false
@@ -861,10 +861,17 @@ struct DepthStage: View {
 
             ZStack(alignment: .topLeading) {
                 // 1. la pochette nette, qui se fond dans le fond flou (comme une profondeur de champ)
+                // Seulement autour de l'artiste : le texte, les cadres et les aplats d'une pochette
+                // stylisée s'effacent dans le flou au lieu de faire un rectangle collé.
                 Image(decorative: sharp, scale: 1)
                     .resizable()
                     .frame(width: l.size, height: l.size)
                     .mask(Self.feather)
+                    .mask(RadialGradient(stops: [
+                        .init(color: .white, location: 0), .init(color: .white, location: 0.45),
+                        .init(color: .clear, location: 1),
+                    ], center: UnitPoint(x: subject.midX, y: subject.midY),
+                       startRadius: 0, endRadius: l.size * max(subject.width, subject.height) * 0.62))
                     .position(x: l.x + l.size / 2, y: l.y + l.size / 2)
                     .scaleEffect(breathe ? 1.025 : 1, anchor: UnitPoint(x: l.anchorX, y: 0.9))
 
@@ -880,7 +887,7 @@ struct DepthStage: View {
                 Image(decorative: cutout, scale: 1)
                     .resizable()
                     .frame(width: l.size, height: l.size)
-                    .mask(Self.cutoutFeather)
+                    .mask(Self.cutoutFeather(subject))
                     .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
                     .position(x: l.x + l.size / 2, y: l.y + l.size / 2)
                     .scaleEffect(breathe ? 1.025 : 1, anchor: UnitPoint(x: l.anchorX, y: 0.9))
@@ -914,16 +921,19 @@ struct DepthStage: View {
         ], startPoint: .top, endPoint: .bottom))
     }
 
-    /// L'artiste garde le haut de sa tête net (c'est lui qui passe devant l'horloge) ;
-    /// seuls les bords coupés de la pochette (côtés, bas) se fondent.
-    private static var cutoutFeather: some View {
-        LinearGradient(stops: [
-            .init(color: .clear, location: 0), .init(color: .white, location: 0.06),
-            .init(color: .white, location: 0.94), .init(color: .clear, location: 1),
+    /// Là où la pochette coupe l'artiste (cheveux tranchés en haut, épaule coupée sur le côté),
+    /// la coupe se fond doucement au lieu de faire une ligne droite.
+    private static func cutoutFeather(_ s: CGRect) -> some View {
+        let left: CGFloat = s.minX < 0.03 ? 0.16 : 0.02
+        let right: CGFloat = s.maxX > 0.97 ? 0.16 : 0.02
+        let top: CGFloat = s.minY < 0.03 ? 0.12 : 0.0
+        return LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .white, location: left),
+            .init(color: .white, location: 1 - right), .init(color: .clear, location: 1),
         ], startPoint: .leading, endPoint: .trailing)
         .mask(LinearGradient(stops: [
-            .init(color: .white, location: 0), .init(color: .white, location: 0.88),
-            .init(color: .clear, location: 1),
+            .init(color: top > 0 ? .clear : .white, location: 0), .init(color: .white, location: max(0.001, top)),
+            .init(color: .white, location: 0.86), .init(color: .clear, location: 1),
         ], startPoint: .top, endPoint: .bottom))
     }
 

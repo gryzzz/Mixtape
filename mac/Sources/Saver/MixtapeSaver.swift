@@ -335,8 +335,8 @@ struct SaverRootView: View {
                 center(scale: s)
                     .opacity(model.introTitle == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.leading, (depth ? 780 : 140) * s)
-                    .padding(.trailing, (cover ? 500 : 140) * s)
+                    .padding(.leading, 140 * s)
+                    .padding(.trailing, (depth ? 780 : (cover ? 500 : 140)) * s)
                     .padding(.top, (depth ? 140 : 260) * s)
                     .padding(.bottom, 150 * s)
 

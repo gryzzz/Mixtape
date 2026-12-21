@@ -22,7 +22,7 @@ struct WallpaperView: View {
                let subject = model.subjectBounds {
                 // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête
                 DepthStage(sharp: sharp, cutout: cutout, subject: subject,
-                           side: queueShown ? .right : .left, accent: model.palette[0])
+                           side: queueShown ? .left : .right, accent: model.palette[0])
                     .padding(.top, insets.top)
                     .padding(.bottom, insets.bottom)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -60,8 +60,8 @@ struct WallpaperView: View {
                 centerContent
                     .opacity(model.intro == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.leading, insets.leading + (depth && !queueShown ? stageWidth : (queueShown ? 380 : 100)))
-                    .padding(.trailing, insets.trailing + (depth && queueShown ? stageWidth : (cover ? 470 : 100)))
+                    .padding(.leading, insets.leading + (queueShown ? (depth ? stageWidth : 380) : 100))
+                    .padding(.trailing, insets.trailing + (depth && !queueShown ? stageWidth : (cover ? 470 : 100)))
                     .padding(.top, insets.top + (depth ? 120 : 240))
                     .padding(.bottom, insets.bottom + 120)
                     .allowsHitTesting(false)
@@ -226,8 +226,8 @@ struct PreviewScene: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
                        alignment: model.lyricsStyle == .minimal && model.lyrics.state.isSynced ? .bottom : .center)
-                .padding(.leading, (depth ? 756 : 100) * s)
-                .padding(.trailing, (cover ? 470 : 100) * s)
+                .padding(.leading, 100 * s)
+                .padding(.trailing, (depth ? 756 : (cover ? 470 : 100)) * s)
                 .padding(.top, model.lyricsStyle == .minimal ? 0 : (depth ? 120 : 240) * s)
                 .padding(.bottom, (model.lyricsStyle == .minimal ? 50 : 120) * s)
             }
