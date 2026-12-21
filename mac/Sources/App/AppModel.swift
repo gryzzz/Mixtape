@@ -186,6 +186,8 @@ final class AppModel {
         updateEconomy()
         ticks += 1
         if ticks % 8 == 0, showQueue, controlsVisible { refreshQueue() }
+        // Spotify donne parfois l'adresse de la pochette après le changement de titre
+        if let track = player.track, (track.artworkURL?.absoluteString ?? "") != artworkKey { loadArtwork(track) }
         // le titre a pu être liké depuis l'app Spotify
         if ticks % 15 == 0 { refreshLiked() }
     }
@@ -210,10 +212,6 @@ final class AppModel {
                 if beatOffset > 0 { break }
                 try? await Task.sleep(for: .milliseconds(500))
             }
-        }
-        Task {
-            try? await Task.sleep(for: .milliseconds(900))
-            refreshQueue()
         }
     }
 
@@ -467,7 +465,16 @@ final class AppModel {
     // MARK: Pochette (calculée une seule fois par morceau, en arrière-plan)
 
     private func loadArtwork(_ track: TrackInfo) {
-        guard let url = track.artworkURL else { return }
+        guard let url = track.artworkURL else {
+            // Titre sans pochette (fichier local…) : on n'affiche pas celle du titre précédent
+            guard !artworkKey.isEmpty else { return }
+            artworkKey = ""
+            hiResURL = nil
+            thumbnail = nil
+            artColors = Palette.defaultColors
+            withAnimation(.easeInOut(duration: 0.8)) { art = .empty }
+            return
+        }
         let key = url.absoluteString
         guard key != artworkKey else { return }
         artworkKey = key

@@ -529,7 +529,7 @@ struct AlbumPage: View {
                             .lineLimit(2)
                             .minimumScaleFactor(0.6)
                         Text(verbatim: [(album.artists ?? []).map(\.name).joined(separator: ", "), album.year,
-                                        tracks.isEmpty ? "" : "\(tracks.count) titres"]
+                                        tracks.isEmpty ? "" : "\(tracks.count) " + T("titres")]
                                 .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.system(size: 12, weight: .medium)).opacity(0.85)
                         HStack(spacing: 8) {

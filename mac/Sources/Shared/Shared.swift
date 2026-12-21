@@ -98,14 +98,14 @@ struct ProcessedArtwork: @unchecked Sendable {
                          cutout: cutout.flatMap(Self.gray), colors: colors)
     }
 
+    private static let grayContext = CIContext(options: [.cacheIntermediates: false])
+
     private static func gray(_ image: CGImage) -> CGImage? {
-        let w = image.width, h = image.height
-        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceGray(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return image }
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        return ctx.makeImage() ?? image
+        // Core Graphics refuse les contextes « gris + transparence » (le contexte valait nil et la
+        // pochette restait en couleur) : on passe par Core Image, qui garde la transparence.
+        let input = CIImage(cgImage: image)
+        let output = input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.0])
+        return grayContext.createCGImage(output, from: input.extent) ?? image
     }
 }
 

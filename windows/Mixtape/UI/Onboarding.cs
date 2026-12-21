@@ -39,9 +39,12 @@ namespace Mixtape.UI
             Content = grid;
 
             _live.Tick += (s, e) => _liveUpdate?.Invoke();
-            _host.Api.StatusChanged += () => Dispatcher.Invoke(() => { if (_step == 2) GoTo(2); });
+            Action onStatus = () => Dispatcher.Invoke(() => { if (_step == 2) GoTo(2); });
+            _host.Api.StatusChanged += onStatus;
             Closed += (s, e) =>
             {
+                // sinon la fenêtre fermée reste abonnée (et en mémoire) pour toujours
+                _host.Api.StatusChanged -= onStatus;
                 _live.Stop();
                 Settings.Current.OnboardingDone = true;
                 Settings.Current.Save();
@@ -150,7 +153,11 @@ namespace Mixtape.UI
 
             var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 8) };
             var open = Ui.Pill(L.T("Ouvrir le site Spotify"), () => SpotifyApi.OpenUrl("https://developer.spotify.com/dashboard"), false, "\uE774");
-            var copy = Ui.Pill(L.T("Copier l'adresse"), () => Clipboard.SetText(SpotifyApi.RedirectUri), false, "\uE8C8");
+            var copy = Ui.Pill(L.T("Copier l'adresse"), () =>
+            {
+                // le presse-papiers peut être occupé par une autre app : pas de plantage pour ça
+                try { Clipboard.SetText(SpotifyApi.RedirectUri); } catch { }
+            }, false, "\uE8C8");
             copy.Margin = new Thickness(8, 0, 0, 0);
             links.Children.Add(open);
             links.Children.Add(copy);

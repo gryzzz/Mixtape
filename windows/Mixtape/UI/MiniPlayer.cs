@@ -296,7 +296,8 @@ namespace Mixtape.UI
             double pos = _np.Position, dur = t?.Duration ?? 0;
             _elapsed.Text = Format(pos);
             _total.Text = Format(dur);
-            double width = Math.Max(0, _bar.ActualWidth - 12);
+            // ActualWidth ne compte pas la marge de la barre : la jauge pleine doit faire toute la largeur
+            double width = Math.Max(0, _bar.ActualWidth);
             _barFill.Width = dur > 0 ? Math.Max(4, width * Math.Clamp(pos / dur, 0, 1)) : 4;
             _barFill.Background = Ui.Solid(Accent);
             UpdateHeart();

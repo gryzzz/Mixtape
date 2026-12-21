@@ -162,7 +162,9 @@ enum LRCLib {
                 rest = rest[rest.index(after: close)...]
                 continue
             }
-            let end = rest.firstIndex(where: { $0 == "<" }) ?? rest.endIndex
+            // « < » sans « > » (ex. « I <3 you ») : gardé comme du texte, sinon la boucle ne finit jamais
+            let from = rest.hasPrefix("<") ? rest.index(after: rest.startIndex) : rest.startIndex
+            let end = rest[from...].firstIndex(where: { $0 == "<" }) ?? rest.endIndex
             for w in rest[..<end].split(separator: " ") where !w.isEmpty {
                 words.append(String(w))
                 times.append(current ?? (times.last ?? 0))

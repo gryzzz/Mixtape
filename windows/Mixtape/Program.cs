@@ -19,6 +19,13 @@ namespace Mixtape
             if (mode.StartsWith("/p")) return 0;   // petit aperçu : rien à dessiner
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            // Filet de sécurité : une erreur imprévue (réseau, presse-papiers, méthode « async void »…)
+            // ne doit pas fermer le fond d'écran
+            app.DispatcherUnhandledException += (s, e) =>
+            {
+                System.Diagnostics.Debug.WriteLine(e.Exception);
+                e.Handled = true;
+            };
             Mixtape.UI.Perf.Init();
 
             if (mode.StartsWith("/s"))

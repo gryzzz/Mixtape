@@ -37,8 +37,8 @@ namespace Mixtape
             Player = new NowPlaying(Api);
         }
 
-        public Color AccentColor =>
-            Player.Art?.Colors?.Length > 0 ? Player.Art.Colors[0] : ArtworkService.DefaultColors[0];
+        // Couleur d'accent selon le thème choisi (comme le fond d'écran et le mini-lecteur)
+        public Color AccentColor => Themes.Current(Player.Art?.Colors)[0];
 
         public async void Start()
         {
@@ -46,6 +46,9 @@ namespace Mixtape
             SetupHotKey();
             await Player.StartAsync();
             ApplyWallpaper();
+            // Écran branché / débranché ou résolution changée : on replace le fond d'écran
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) =>
+                Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (_wallpaper != null) ApplyWallpaper(true); }));
 
             if (!Settings.Current.OnboardingDone) ShowOnboarding(false);
 

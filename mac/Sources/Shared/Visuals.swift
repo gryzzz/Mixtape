@@ -738,7 +738,9 @@ struct KaraokeLyricsView: View, Equatable {
 
     static func == (a: Self, b: Self) -> Bool {
         a.index == b.index && a.litWords == b.litWords && a.scale == b.scale && a.accent == b.accent
-            && a.lines.count == b.lines.count && a.emojis == b.emojis
+            // compare les lignes elles-mêmes (rapide : même tableau d'un tic à l'autre) : deux morceaux
+            // avec autant de lignes ne doivent pas garder l'ancien texte affiché
+            && a.lines == b.lines && a.emojis == b.emojis
     }
 
     var body: some View {

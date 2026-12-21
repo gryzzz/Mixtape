@@ -65,6 +65,9 @@ namespace Mixtape.Core
         private string _accessToken;
         private DateTime _expiry = DateTime.MinValue;
         private TcpListener _listener;
+        // Un seul renouvellement du jeton à la fois : deux demandes simultanées avec le même
+        // jeton de renouvellement peuvent faire refuser la seconde (et déconnecter Spotify)
+        private Task _refreshing;
 
         public event Action StatusChanged;
         public string Status { get; private set; }
@@ -100,11 +103,13 @@ namespace Mixtape.Core
             using (var sha = SHA256.Create())
                 challenge = Base64Url(sha.ComputeHash(Encoding.ASCII.GetBytes(verifier)));
 
+            TcpListener listener;
             try
             {
                 _listener?.Stop();
-                _listener = new TcpListener(IPAddress.Loopback, Port);
-                _listener.Start();
+                listener = new TcpListener(IPAddress.Loopback, Port);
+                listener.Start();
+                _listener = listener;
             }
             catch (Exception e)
             {
@@ -128,7 +133,7 @@ namespace Mixtape.Core
 
             try
             {
-                var (code, gotState, error) = await WaitForCallback(_listener);
+                var (code, gotState, error) = await WaitForCallback(listener);
                 if (error != null)
                 {
                     SetStatus(error == "access_denied" ? L.T("Connexion refusée.") : "Spotify : " + error);
@@ -151,14 +156,19 @@ namespace Mixtape.Core
             }
             catch (Exception e)
             {
+                // Une nouvelle tentative a remplacé celle-ci : on ne touche pas à son état
+                if (_listener != listener) return;
                 SetStatus(L.T("Échec de la connexion : ") + e.Message);
             }
             finally
             {
-                IsConnecting = false;
-                try { _listener?.Stop(); } catch { }
-                _listener = null;
-                StatusChanged?.Invoke();
+                try { listener.Stop(); } catch { }
+                if (_listener == listener)
+                {
+                    IsConnecting = false;
+                    _listener = null;
+                    StatusChanged?.Invoke();
+                }
             }
         }
 
@@ -238,6 +248,14 @@ namespace Mixtape.Core
         {
             if (_accessToken != null && _expiry > DateTime.UtcNow) return _accessToken;
             if (!IsConnected) throw new SpotifyException(401, L.T("Spotify n'est pas connecté."));
+            var task = _refreshing ??= RefreshToken();
+            try { await task; }
+            finally { if (_refreshing == task) _refreshing = null; }
+            return _accessToken;
+        }
+
+        private async Task RefreshToken()
+        {
             try
             {
                 await TokenRequest(new Dictionary<string, string>
@@ -254,7 +272,6 @@ namespace Mixtape.Core
                 SetStatus(L.T("Session Spotify expirée, reconnecte-toi."));
                 throw;
             }
-            return _accessToken;
         }
 
         private async Task<JsonDocument> Send(HttpMethod method, string path, string jsonBody = null)

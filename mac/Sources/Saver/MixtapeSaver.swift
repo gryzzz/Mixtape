@@ -188,7 +188,14 @@ final class SaverModel {
 
         let newColors = s.colors.map(\.nsColor)
         if !newColors.isEmpty, newColors != colors { colors = newColors }
-        loadArtwork(s.artworkHiResURL ?? s.artworkURL)
+        let artURL = s.artworkHiResURL ?? s.artworkURL
+        if artURL == nil, s.running, !artworkKey.isEmpty {
+            // Titre sans pochette : on retire celle du titre précédent
+            artworkKey = ""
+            rawArt = .empty
+            art = .empty
+        }
+        loadArtwork(artURL)
     }
 
     private func showIntro(_ title: String, _ artist: String) {
@@ -219,9 +226,11 @@ final class SaverModel {
     /// Affiche la pochette, en niveaux de gris si le thème noir et blanc est choisi.
     private func applyArt(_ source: ProcessedArtwork) {
         guard mono else { art = source; return }
+        let key = artworkKey
         Task {
             let gray = await Task.detached(priority: .utility) { source.grayscale() }.value
-            if self.mono { self.art = gray }
+            // une pochette plus récente a pu arriver entre-temps : on ne la remplace pas par l'ancienne
+            if self.mono, self.artworkKey == key { self.art = gray }
         }
     }
 }
