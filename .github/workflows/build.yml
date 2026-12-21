@@ -104,3 +104,23 @@ jobs:
             - **Windows** (10 ou 11) : `Mixtape-Windows-Setup.exe`
 
             Marche avec Spotify, Apple Music et les lecteurs web (YouTube Music, Deezer…) ; sur Windows, avec presque toutes les apps de musique. Le guide d'installation est dans le [README](https://github.com/gryzzz/mixtape#install).
+      - name: Mettre à jour Homebrew, Scoop et winget
+        # Le commit ne touche pas VERSION (donc pas de nouvelle version) et un push fait
+        # avec GITHUB_TOKEN ne relance pas de workflow : pas de boucle.
+        if: steps.v.outputs.publish == 'true'
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch origin main
+            git checkout -B main origin/main
+            python3 tools/update_packages.py "$V" dist/Mixtape-Mac.dmg dist/Mixtape-Windows-Setup.exe
+            git add Casks/mixtape.rb bucket/mixtape.json winget/manifests
+            if git diff --cached --quiet; then echo "Déjà à jour."; exit 0; fi
+            git commit -m "Mise à jour Homebrew/Scoop vers v$V [skip ci]"
+            if git push origin main; then exit 0; fi
+            echo "main a bougé, nouvel essai…"; sleep 5
+          done
+          exit 1
