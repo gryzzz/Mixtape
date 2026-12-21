@@ -26,8 +26,8 @@ GROUPS = {
     "⭐": "etoile star stars ster sterren",
     "🌧️": "pluie rain regen orage storm",
     "❄️": "froid cold koud neige snow sneeuw hiver winter",
-    "🌊": "mer sea zee ocean vague wave waves",
-    "🚗": "voiture car auto bolide whip",
+    "🌊": "mer sea zee ocean wave waves",
+    "🚗": "voiture auto bolide whip",
     "🏎️": "vitesse speed fast vite snel",
     "✈️": "avion plane vliegtuig vol fly flying vliegen",
     "🚀": "fusee rocket espace space ruimte",
@@ -40,7 +40,7 @@ GROUPS = {
     "😈": "diable devil duivel demon",
     "😇": "ange angel engel paradis paradise heaven ciel hemel",
     "🙏": "dieu god prie pray priere bidden",
-    "💀": "mort dead dood death mourir die sterven",
+    "💀": "mort dead dood death mourir sterven",
     "🔫": "gun flingue arme",
     "💋": "bisou kiss kus bouche lips",
     "🌹": "rose roses fleur flower bloem",
@@ -74,7 +74,7 @@ RAP = {
     "💸": "moula biff bif thunes maille lovés loves kichta liasse liasses billet flouze fric pognon tune benef racks doekoe poen",
     "🏎️": "lambo lamborghini ferrari porsche bolide gamos mclaren",
     "🚘": "gova bentley mercedes merco audi bmw range waggie",
-    "🏍️": "becane moto tmax bike cross kawasaki yamaha",
+    "🏍️": "becane moto tmax bike kawasaki yamaha",
     "🚨": "keuf keufs condé conde flic flics schmitt police politie gyrophare sirene",
     "⛓️": "zonzon taule cellule mitard prison chaine chaines chains",
     "🔒": "menottes enferme",
@@ -116,8 +116,7 @@ RAP = {
     "😎": "sauce",
     "📸": "insta photo snap",
     "🥀": "seul solo alone",
-    "🔥": "lit",
-}
+    }
 
 for _e, _w in RAP.items():
     GROUPS[_e] = (GROUPS.get(_e, "") + " " + _w).strip()
@@ -127,6 +126,10 @@ import flags as _flags
 for _e, _w in _flags.groups().items():
     GROUPS[_e] = (GROUPS.get(_e, "") + " " + _w).strip()
 
+# Grand lexique (tools/lexicon.py) : ne remplace jamais un mot déjà rangé plus haut
+import lexicon as _lexicon
+_EXTRA_GROUPS = _lexicon.LEXICON
+
 # Mots très courants : un emoji seulement si la ligne n'a aucun mot plus fort.
 WEAK = {
     "💯": "vrai real echt sah wallah wolla",
@@ -134,7 +137,7 @@ WEAK = {
     "👀": "yeux eyes ogen regard look kijk regarde",
     "⏰": "temps time tijd heure",
     "🧠": "tete head hoofd",
-    "📱": "telephone phone telefoon tel bigo portable",
+    "📱": "telephone phone telefoon bigo portable",
     "🌱": "vie life leven",
 }
 
@@ -148,7 +151,10 @@ def key(word):
 
 def entries(groups=None):
     seen = {}
-    for emoji, words in (groups or GROUPS).items():
+    items = list((groups or GROUPS).items())
+    if groups is None:
+        items += list(_EXTRA_GROUPS)
+    for emoji, words in items:
         for w in words.split():
             w = key(w)
             if w and w not in seen:
@@ -158,7 +164,10 @@ def entries(groups=None):
 
 def weak_entries():
     strong = entries()
-    return {w: e for w, e in entries(WEAK).items() if w not in strong}
+    weak = dict(entries(WEAK))
+    for w, e in entries(_lexicon.WEAK_LEX).items():
+        weak.setdefault(w, e)
+    return {w: e for w, e in weak.items() if w not in strong}
 
 
 def swift(m, weak):
@@ -319,7 +328,7 @@ def download_images():
     import subprocess
     out = os.path.join(ROOT, "windows/Mixtape/Emoji")
     os.makedirs(out, exist_ok=True)
-    for e in list(GROUPS) + list(WEAK):
+    for e in sorted(set(list(GROUPS) + list(WEAK) + [e for e, _ in _lexicon.LEXICON] + list(_lexicon.WEAK_LEX))):
         name = twemoji_name(e)
         subprocess.run(["curl", "-sSf", "-o", os.path.join(out, name + ".png"),
                         f"https://raw.githubusercontent.com/jdecked/twemoji/main/assets/72x72/{name}.png"], check=True)

@@ -1,0 +1,328 @@
+"""
+Grand lexique des paroles → emojis (français, anglais, néerlandais, argot et rap compris).
+
+Établi à partir des mots les plus fréquents des chansons pop, rap/drill/trap, R&B/afro
+et nederpop/straattaal : thèmes qui reviennent le plus (amour, nuit, cœur, danse, argent,
+fête, rue, police, drogue, armes…), avec leurs formes courantes (pluriel, féminin, verbes
+conjugués, -ing / -ed, formes néerlandaises).
+
+Règles :
+- mots en minuscules ; les accents sont enlevés automatiquement ;
+- pas de mot raciste, homophobe ou haineux ;
+- pas de mot qui veut dire tout autre chose dans une des trois langues
+  (ex. « car » = parce que, « door » = à travers, « die » = ce/cette en néerlandais).
+Utilisé par tools/emojis.py. Les listes plus anciennes (GROUPS, RAP) passent avant.
+"""
+
+LEXICON = [
+    # ── Amour, cœur, relations ─────────────────────────────────
+    ("❤️", "amour amours aimes aimez aimons aiment aimais aimait aime adore adorer adores adoree "
+           "loving loved loves lovely luv lovin mylove amore amor te quiero "
+           "liefje lieverd schat schatje verliefd hou houdt houden "
+           "bb bae boo babygirl babe chérie cheri cherie mi corazon habibi habibti hayati "
+           "valentine romance romantique romantic passion"),
+    ("💕", "couple couples ensemble together samen relation relationship relatie "
+           "copine copain meuf meufs gadji gow wife wifey husband mari epouse femme vrouw vriendin vriend "
+           "girlfriend boyfriend mijn bae bebou bebou"),
+    ("💔", "rupture breakup brisee brises cassee casse cœurbrise heartbroken "
+           "trahi trahie trahison betrayed betrayal verraad verraden ex exes "
+           "quitte quittee quitter partie parti leave leaving left verlaten "
+           "solitude lonely lonelier eenzaam manque manques miss missing mis gemist"),
+    ("💍", "mariage marier marie bague bagues ring rings wedding married marry trouwen bruiloft fiance fiancee"),
+    ("😍", "beaute belles beau beaux magnifique sublime canon bombe gorgeous beautiful pretty cute baddie "
+ "mooi mooie knap knappe lekker lekkere wow fine shawty mami mamacita bonita linda"),
+    ("💋", "bisous embrasse embrasser embrasses kisses kissing kissed kussen zoen zoenen bouche lèvres levres lippen"),
+    ("🔥", "chaude chauds brulant brulante enflamme enflammer flammes feux incendie fuego caliente "
+ "burns burned burnt hot heat heater fire fires fired blaze blazing brand flame "
+ "heet heter vuur vlammen brandt branden fireee "),
+    ("🥵", "transpire sueur sweat sweating zweet zweten chaleur"),
+    ("😘", "mwah bisou xoxo"),
+    ("🫶", "kiffe kiffer kiffes kiffé kif kiff respect respecte merci thanks thank grateful dankbaar bedankt"),
+
+    # ── Émotions ───────────────────────────────────────────────
+    ("😭", "pleurs pleure pleures pleurent pleurait sanglots chagrin peine tristesse tristes "
+           "cried cries weep weeping tear sad sadness sorrow "
+           "huil huilt huilde verdriet tranen traan"),
+    ("😢", "deprime depression deprimee down blues depressed verdrietig somber"),
+    ("😤", "colere enerve enervé vener venere fache furieux furious angry mad madder pissed "
+           "boos kwaad woest woedend razend seum rage rager raging"),
+    ("😡", "haine haineux hate hated hater haters hating haat haten"),
+    ("😱", "peur peurs effraye flippe flipper scared afraid fear fears frightened bang angst eng"),
+    ("😰", "stress stresse stresser anxiete anxious anxiety nerveus nerves panique panic"),
+    ("😊", "heureux heureuse joie content contente bonheur happy happiness joy smile smiling sourire souris "
+           "blij gelukkig vrolijk lach lachen glimlach"),
+    ("😂", "mdrr mdrrr ptdr lmao lmfao haha hahaha hihi rire rires rigole rigoler laughing laughed "
+           "lachen lacht lachte grappig drole drôle funny"),
+    ("😴", "fatigue fatigué fatigue tired sleepy moe dodo dormir dors dort dormais slaap slapen sleeping"),
+    ("🤯", "fou folle fous crazy insane mental gek gestoord dingue ouf barge malade sick"),
+    ("😈", "mechant mechante mechants mauvais vilain bad wicked evil kwaad slecht naughty"),
+    ("🥺", "please stp svp sil plait alsjeblieft pls desole sorry pardon excuse sorry excuses"),
+    ("🤔", "pourquoi why waarom question questions vraag reflechis think thinking thought denk denken"),
+    ("🙄", "bref whatever ok okay boring ennui saoule soulant"),
+    ("😏", "flirt flirter charme charmer seduire smooth"),
+    ("🫡", "loyal loyaute loyalty fidele fidelite trouw honneur honor eer"),
+
+    # ── Corps ──────────────────────────────────────────────────
+    ("👀", "oeil oeils yeux regarde regardes regarder regardait vois voir voit vu vue "
+           "eyes eye watch watching watched see seeing saw seen "
+           "ogen oog kijk kijken keek zie zien zag"),
+    ("👂", "ecoute ecouter ecoutes entends entendre listen listening hear heard hoor horen luister luisteren"),
+    ("👄", "bouche mouth mond langue tongue tong"),
+    ("✋", "main mains hand hands handen doigt doigts finger fingers vinger vingers"),
+    ("🦶", "pied pieds feet foot voet voeten"),
+    ("💪", "muscle muscles bras forts forte fort strength stronger strongest sterker kracht krachtig power puissance"),
+    ("🧠", "tete tetes cerveau esprit pensee pensees pense penser penses head heads brain thoughts "
+           "hoofd brein gedachten"),
+    ("🩸", "sang saigne saigner sanglant bleed bleeding bloody bloed bloeden"),
+    ("💀", "morts mourir meurt meurs mourrai crever creve tue tuer tues killed kill killing killer kills "
+           "dies died dying death deaths dood doden vermoord skull crane"),
+    ("🦴", "os bone bones bot botten"),
+
+    # ── Temps, nuit, ciel, nature ──────────────────────────────
+    ("🌙", "nuits soir soiree tonight nights evening late latenight avond vannacht nachten vanavond"),
+    ("🌅", "matin aube aurore morning sunrise dawn ochtend morgen ochtends"),
+    ("🌇", "coucher sunset crepuscule zonsondergang"),
+    ("☀️", "soleils sunny sunlight zonnig zonnetje lumiere lumieres light lights licht"),
+    ("⭐", "etoiles starlight starry sterretje"),
+    ("🌌", "galaxie galaxy univers universe heelal cosmos"),
+    ("🌧️", "pleut pleuvoir pluvieux raining rainy regent regenen orages storms onweer"),
+    ("⛈️", "tonnerre thunder donder tempete tempest"),
+    ("🌈", "arcenciel rainbow regenboog couleurs colors colours kleuren"),
+    ("❄️", "neiges froide froids glacial frozen freeze freezing cold colder ijs koude bevroren"),
+    ("🌊", "ocean oceans vagues mers seas golf golven"),
+    ("🌳", "arbre arbres foret forest bos tree trees boom bomen"),
+    ("🌸", "printemps spring lente fleurs flowers bloemen"),
+    ("🍂", "automne autumn fall herfst"),
+    ("🌍", "planete planet globe aarde terre"),
+    ("⏳", "temps time times tijd attendre attends attend wait waiting waited wachten wacht "
+           "minute minutes heures hours uur uren seconde secondes seconds"),
+    ("📅", "jour jours journee day days dag dagen semaine week weekend weekends lundi vendredi friday saturday zaterdag"),
+    ("🔙", "passe souvenir souvenirs memories memory herinnering herinneringen nostalgie nostalgia avant before"),
+    ("♾️", "toujours always forever infinity eternel eternelle eternite eeuwig altijd jamais never nooit"),
+
+    # ── Musique, fête, danse ───────────────────────────────────
+    ("🎵", "musiques chansons song songs track tracks son sons beat beats melodies tune liedje liedjes nummer nummers"),
+    ("🎤", "micros chante chanter chantes chanteur chanteuse sing singing sang singer zing zingen zangeres zanger "
+           "rapper rappeur rappeurs rappe rapper mc mcs bars lyrics paroles teksten"),
+    ("🎧", "casque headphones koptelefoon ecouteurs airpods playlist"),
+    ("🎶", "refrains hook hooks couplets verses vibes vibe vibing groove sound"),
+    ("🎸", "guitare guitar gitaar rock"),
+    ("🥁", "batterie drums drum trommel bass basse"),
+    ("🎹", "piano"),
+    ("🕺", "danses dansez dansons dansent dansait dancefloor dances danced dancer dance danst danste "
+           "bouge bouger bougez move moving moves shake twerk twerking wine whine"),
+    ("💃", "danseuse dancer salsa bachata zouk kizomba"),
+    ("🎉", "fetes party partys parties feestje feesten celebration celebrer celebrate fiesta"),
+    ("🪩", "club clubs boite discotheque disco nightclub dancing"),
+    ("🎂", "anniversaire birthday verjaardag"),
+
+    # ── Alcool, drogues, fumée ─────────────────────────────────
+    ("🍾", "champ champagne moet bouteilles teilles bottles flessen"),
+    ("🍷", "vin vins wine wijn rose rouge"),
+    ("🍺", "biere bieres beer beers bier pinte birri"),
+    ("🥃", "whisky whiskey cognac rhum rum vodka gin tequila hennessy henny jack shots shot liquor alcohol drank "
+           "alcool bourre bourré saoul drunk tipsy dronken zat bezopen"),
+    ("🌿", "weed beuh herbe zeb zebi joint joints oinj spliff blunt blunts kush loud gas pot cannabis marijuana "
+ "jonko jonkoe wiet hasj hash skunk"),
+    ("💨", "fume fumer fumes fumee smoke smoking smoked smoker roken rook rookt rokers vape pipe"),
+    ("💊", "pills pill cachets cachet perc percs percocet xan xanax molly ecstasy ecsta md mdma lsd acide"),
+    ("❄️", "coke cocaine c0ke yayo snow"),
+    ("🥤", "lean drank sprite codeine purple"),
+    ("🚬", "clope clopes cigarette cigarettes cigarette sigaret sigaretten tabak tabakka"),
+
+    # ── Argent, luxe, marques ──────────────────────────────────
+    ("💸", "argent money monnaie cash dollars dollar euros euro thunes moula moulaga biff bif oseille "
+           "billets billet liasses liasse pesos racks rack bands band guap bread cheese paper bag bags "
+           "doekoe doekoes poen geld knaken pegels stack stacks flouze fric pognon blé tunes paye salaire salary"),
+    ("💰", "riche riches richesse fortune millionnaire milliardaire millions million billion billions milliards "
+           "rich richer wealthy loaded rijk rijker miljoen miljonair bank banks banque banco"),
+    ("🤑", "benef benefice profit profits gagner gagne gagnes earn earning verdienen verdien"),
+    ("💳", "carte card cards creditcard pinpas visa amex"),
+    ("💎", "diamants diamonds diams ice iced icy rocks bijoux jewels jewelry chain bling chaines"),
+    ("⌚", "rolex audemars piguet patek richard mille montre montres watch watches horloge"),
+    ("👜", "gucci prada louis vuitton lv dior balenciaga chanel hermes fendi versace givenchy celine burberry moncler"),
+    ("👟", "nike jordan jordans airforce air max tn requin requins yeezy yeezys adidas puma sneakers baskets "
+           "kicks patta pattas schoenen"),
+    ("👕", "sape sapes sapé sapée fringues outfit fit fits drip dripped kleren kleding clothes swag"),
+    ("🧥", "doudoune manteau jacket coat jas canada goose stoneisland stone"),
+    ("🕶️", "lunettes shades sunglasses zonnebril"),
+    ("🏎️", "lambo lamborghini ferrari porsche maserati bugatti mclaren bolides speed vitesse racing race"),
+    ("🚘", "gova bm bmw mercedes merco benz amg audi rs range rover bentley rolls royce tesla whip whips "
+           "waggie wagen auto autos voiture voitures caisse ride riding"),
+    ("🏍️", "moto motos becane bécane bike bikes tmax scooter scoot quad cross wheelie"),
+    ("🛥️", "yacht yachts bateau boat"),
+    ("✈️", "jet jets privejet avion avions planes vliegtuig vol vols voyage voyager travel vacation vakantie"),
+    ("🏨", "hotel hotels palace suite penthouse"),
+    ("🏰", "chateau castle kasteel manoir mansion villa"),
+
+    # ── Rue, quartier, gang ────────────────────────────────────
+    ("🏙️", "ville villes city cities stad steden rue rues street streets straat straten quartier quartiers "
+           "hood hoods tieks tiek cite cites teci banlieue block blocks bloc blocs zone wijk buurt"),
+    ("🏚️", "bendo bando trap traphouse binks four hall halls cage escalier"),
+    ("🤝", "frere freres frérot frerot frero frelo khey kho poto potos pote potes reuf reufs bro bros brother brothers "
+ "bruh broski broer broertje mattie matties gabber homie homies dawg dog fam family amis ami amie "
+ "friends friend vrienden vriend gang team crew squad clan mif equipe"),
+    ("👥", "gens people mensen monde foule crowd"),
+    ("🐀", "balance balances balancer rat rats snitch snitches snitching verklikker"),
+    ("🐍", "serpents traitres traitre fake fakes faux snakes snake slang slangen"),
+    ("🦍", "gorille gorilla gorillas singe"),
+    ("🐺", "loups wolves wolven"),
+    ("🦅", "aigle eagle arend"),
+    ("🐐", "goat goated chevre geit"),
+    ("👑", "rois kings queens reines couronnes boss patron patrons chef baas bigboss leader"),
+
+    # ── Police, prison, justice ────────────────────────────────
+    ("🚨", "police policier policiers keuf keufs flic flics condé condés schmitt bac bleus "
+           "cops cop feds fed popo twelve opps sirene sirenes sirens gyrophare "
+           "politie agent agenten wout smeris scotoe"),
+    ("⛓️", "prison zonzon taule cellule mitard placard barreaux jail jailed prison locked lockup "
+           "bajes cel gevangenis chains chaine chaines"),
+    ("🔒", "menottes cuffs handcuffs handboeien enferme enfermé locked"),
+    ("⚖️", "juge juges tribunal proces avocat avocats judge court lawyer rechter rechtbank advocaat justice"),
+    ("🏃", "cours courir cour courent fuite fuir fuis run running ran runner rennen ren rent vlucht"),
+
+    # ── Violence, armes ────────────────────────────────────────
+    ("🔫", "gun guns glock glocks kalash kalashnikov ak calibre calibres pistolet flingue flingues arme armes "
+           "tirer tire tirs balle balles shoot shooting shooter shot shots bullet bullets strap straps pole "
+           "stick sticks chop mac draco 9mm uzi mitraillette rafale "
+           "wapen wapens blaffer schieten kogel kogels"),
+    ("🔪", "couteau couteaux lame lames knife knives shank skeng blade mes messen"),
+    ("💣", "bombe bombes bomb bombs explose exploser explosion boom"),
+    ("💥", "bang pow boum boom crash"),
+    ("⚔️", "guerre guerres war wars bataille batailles combat combats battle battles oorlog strijd"),
+    ("👊", "bagarre bagarres embrouille embrouilles clash clashs baston bastons frappe frapper coup coups "
+           "fight fights fighting punch punches beef ruzie vechten klap klappen"),
+    ("🎯", "cible cibles target targets viser vise aim doel doelen objectif objectifs"),
+    ("🩹", "blesse blessé blessure blessures hurt hurting wound wounds pijn gewond"),
+
+    # ── Travail, ambition, réussite ────────────────────────────
+    ("⛏️", "charbon charbonne charbonner charbonnes grind grinding grinder hustle hustling hustler hustlers"),
+    ("💼", "taff taffe taffer boulot travail travailler travaille bosser bosse business work working worked "
+           "werk werken werkt job jobs zaken"),
+    ("🏆", "gagne gagner gagnant victoire victoires champion champions win wins winning won winner "
+           "winnen gewonnen kampioen trophee trophy"),
+    ("📈", "monte monter monté reussir reussi reussite succes success successful rise rising grow growing "
+           "level up upgrade top sommet top10 omhoog groei"),
+    ("📉", "chute chuter tomber tombe tombé fall falling fell crash vallen gevallen"),
+    ("🥇", "premier premiere numero first number one eerste nummer"),
+    ("💯", "vrai vraie vrais real realest echt waar sah wallah wollah wolla legit facts"),
+    ("🔝", "best meilleur meilleurs meilleure beste"),
+
+    # ── Rap / studio / scène ───────────────────────────────────
+    ("🎙️", "studio studios freestyle freestyles enregistre enregistrer record recording opname"),
+    ("💿", "album albums disque disques platine platines certif certifié certifie mixtape ep vinyl"),
+    ("📀", "or gold goud double platinum diamond diamant"),
+    ("📺", "tele tv television televisie clip clips video videos"),
+    ("📱", "telephone telephones phone phones iphone tel portable bigo okkie mobiel gsm insta instagram snap snapchat "
+           "tiktok twitter facebook dm dms story stories followers abonnés"),
+    ("📸", "photo photos pic pics picture pictures foto fotos selfie flash flashs camera cameras paparazzi"),
+    ("🌟", "celebre fame famous celebrity star superstar beroemd bekend"),
+
+    # ── Lieux, voyages ─────────────────────────────────────────
+    ("🏠", "maison maisons home house houses huis thuis osso appart appartement apart chambre room kamer"),
+    ("🛏️", "lit lits bed beds draps sheets"),
+    ("🏖️", "plage plages beach beaches strand vacances holiday holidays"),
+    ("🌴", "bled miami marbella palmiers palmier ibiza bali tropic tropical"),
+    ("🏝️", "ile iles island islands eiland"),
+    ("🏔️", "montagne montagnes mountain mountains berg bergen"),
+    ("🗼", "paris"),
+    ("⚓", "marseille"),
+    ("🗽", "newyork nyc brooklyn bronx harlem"),
+    ("🌉", "london londres"),
+
+    # ── Religion, ciel, destin ─────────────────────────────────
+    ("🙏", "dieu dieux allah god lord heer jesus jezus bismillah inchallah inshallah hamdoulah hamdoullah hamdulillah "
+           "mashallah subhanallah amen amin priere prieres prie prier pray prayer prayers praying bid bidden gebed "
+           "blessed blessing blessings beni benie gezegend"),
+    ("😇", "anges paradis heaven hemel saint sainte holy heilig pure innocent"),
+    ("😈", "diables enfer hell hel satan demons demon duivels"),
+    ("⚰️", "cercueil tombe tombes grave graves funeral enterrement begrafenis rip"),
+    ("🍀", "chance lucky luck geluk destin destiny lot karma"),
+
+    # ── Nourriture ─────────────────────────────────────────────
+    ("🍔", "manger mange miam food eat eating eten burger burgers mcdo mcdonalds kfc"),
+    ("🍕", "pizza pizzas"),
+    ("🍫", "chocolat chocolate chocolade"),
+    ("🍒", "cerise cherry cherries kers"),
+    ("🍑", "peche peach booty"),
+    ("🍯", "miel honey honing sweet sucre sugar suiker"),
+    ("🧃", "jus juice sap"),
+
+    # ── Animaux ────────────────────────────────────────────────
+    ("🐶", "chien chiens dog dogs doggy hond honden"),
+    ("🐱", "chat chats kitty kitten poes"),
+    ("🐦", "oiseau oiseaux bird birds vogel vogels"),
+    ("🦋", "papillon papillons butterfly butterflies vlinder vlinders"),
+    ("🦈", "requin shark sharks haai"),
+    ("🐉", "dragon dragons draak"),
+    ("🐎", "cheval chevaux horse horses paard paarden"),
+
+    # ── Insultes et jurons (aucun mot raciste, homophobe ou haineux) ──
+    ("🤬", "putain merde connard connards connasse batard batards enfoire enfoires fdp ntm "
+           "bitch bitches fuck fucking fucked motherfucker damn shit hell bullshit asshole ass "
+           "kut kanker tering klootzak lul eikel godverdomme verdomme shit kak "
+           "hoe hoes salope pute"),
+    ("🖕", "nique niquer niquez ntm fuckoff middle"),
+    ("💩", "caca crap stront poep"),
+    ("🤡", "clown clowns bouffon bouffons tocard tocards guignol guignols joke jokes clownen"),
+
+    # ── Famille, école, sport, divers ─────────────────────────
+    ("🔥", "fire flame heat sauce banger bangers hit hits tube tubes"),
+    ("👋", "wesh salut salam salem hello hey hi yo hola hallo hoi doei bye ciao adios"),
+    ("🤫", "chut shh secret secrets silence geheim stil"),
+    ("🗣️", "parle parler parles parlent dit dire dis disent talk talking talked say saying said praat praten zeg zeggen"),
+    ("🚶", "marche marcher marches walk walking walked loop lopen"),
+    ("⬆️", "haut high higher highest hoog hoger"),
+    ("👶", "bebe bebes enfant enfants petit petits gosse gosses gamin gamins kid kids child children "
+           "kinderen kindje baby babies"),
+    ("👩‍👦", "mere mama maman mamie mom mommy mother mothers moeder moeders mam mama ma"),
+    ("👨", "pere papa daron dad daddy father vader pa"),
+    ("👴", "vieux grandpere grandmere opa oma old older oud ouder"),
+    ("🏫", "ecole ecoles college lycee fac school schools scoro"),
+    ("⚽", "foot football ballon ballons soccer voetbal bal match psg barca real madrid"),
+    ("🏀", "basket basketball nba ballin baller ballers"),
+    ("🥊", "boxe boxeur boxer boxing boksen ring knockout ko"),
+    ("🎰", "casino pari paris jackpot poker gokken"),
+    ("🎁", "cadeau cadeaux present presents cadeautje"),
+    ("💡", "idee idees idea ideas idee"),
+    ("🗝️", "cles keys sleutels"),
+    ("🚪", "porte portes deur deuren"),
+    ("🪞", "miroir mirror spiegel reflet reflection"),
+    ("🧊", "glacon glacons cube cubes"),
+    ("💧", "eau water watertje goutte drops druppel"),
+    ("🌫️", "brouillard fog mist fumée"),
+]
+
+# Mots qui veulent dire autre chose dans une des trois langues, ou trop vagues : jamais d'emoji.
+REMOVE = set("""
+rouge te mi mijn partie parti left mis fine brand down ok okay bref whatever bot fall son sang
+wine whine shot shots loud gas pot pipe c0ke purple bread cheese band tunes mille richard watch watches
+louis celine air max fit fits canada goose stone stoneisland bm rs range rover rolls royce cross suite four
+balance balances balancer faux bac bleus twelve fed cours cour rent pole stick sticks chop mac 9mm lame
+mes up top10 one or double tel story stories apart london bid pure grave graves lot chat chats hoe hoes
+middle petit petits ma pa real madrid paris present presents
+""".split())
+
+# Mots très courants : un emoji seulement s'il reste de la place sur la ligne.
+WEAK_LEX = {
+    "👀": "regarde regardes regarder regardait vois voir voit vu vue see seeing saw seen watch watching watched "
+          "kijk kijken keek zie zien zag look looking looked",
+    "🗣️": "parle parler parles parlent dit dire dis disent talk talking talked say saying said praat praten zeg zeggen",
+    "🚶": "marche marcher marches walk walking walked loop lopen",
+    "⏳": "temps time times tijd attendre attends attend wait waiting waited wachten wacht minute minutes "
+          "heures hours uur uren seconde secondes seconds",
+    "📅": "jour jours journee day days dag dagen semaine week weekend weekends",
+    "🔙": "avant before vroeger",
+    "♾️": "toujours always forever jamais never nooit altijd",
+    "👥": "gens people mensen foule crowd",
+    "🥇": "premier premiere first eerste",
+    "🔝": "best meilleur meilleurs meilleure beste",
+    "⬆️": "haut high higher highest hoog hoger",
+    "👴": "vieux old older oud ouder",
+    "👋": "wesh salut salam salem hello hey hi yo hola hallo hoi doei bye ciao adios",
+    "💪": "fort forte forts",
+    "🏠": "home",
+}
+
+_weak_words = {w for ws in WEAK_LEX.values() for w in ws.split()}
+LEXICON = [(e, " ".join(w for w in ws.split() if w not in REMOVE and w not in _weak_words)) for e, ws in LEXICON]
