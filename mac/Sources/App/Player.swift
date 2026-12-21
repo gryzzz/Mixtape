@@ -123,8 +123,14 @@ enum AppleScriptRunner {
         return (out, code, message)
     }
 
+    /// Toute commande vers une app de musique abandonne au bout de 3 s : si l'app est bloquée,
+    /// Mixtape ne se fige pas (sans ça, macOS attend jusqu'à 2 minutes).
+    static func timed(_ source: String) -> String {
+        "with timeout of 3 seconds\n\(source)\nend timeout"
+    }
+
     static func compile(_ source: String) -> NSAppleScript? {
-        let script = NSAppleScript(source: source)
+        let script = NSAppleScript(source: timed(source))
         var err: NSDictionary?
         script?.compileAndReturnError(&err)
         return err == nil ? script : nil

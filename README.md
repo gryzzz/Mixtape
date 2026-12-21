@@ -87,6 +87,9 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Settings with live preview, 1-click updates | ✅ | ✅ |
 | Battery saver | ✅ | ✅ |
 | Clock behind the artist (subject cut-out) | ✅ | ✅ |
+| Full screen over everything (menu bar, Dock, taskbar) | ⌃⌥⌘ F | Ctrl + Alt + Shift + F |
+| Nudge a song's lyrics (−1.5 to +1.5 s, saved per song) | ⌃⌥⌘ ← / → | Ctrl + Alt + Shift + ← / → |
+| Remove an emoji that doesn't fit (right-click) | ✅ | ✅ |
 | English, Français, Nederlands | ✅ | ✅ |
 
 ## Supported music services
@@ -105,7 +108,7 @@ Pick the source in Settings › Music, by right-clicking the desktop (Mac) or fr
 
 ## Install
 
-You need the **Spotify** desktop app.
+You need a music app: Spotify, Apple Music or a web player (see [Supported music services](#supported-music-services)).
 
 ### macOS (14 Sonoma or later)
 
@@ -123,7 +126,8 @@ curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | ba
 
 ### Windows (10 or 11)
 1. Download **`Mixtape-Windows-Setup.exe`** from the [latest release](https://github.com/gryzzz/mixtape/releases/latest).
-2. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The app isn't signed.
+2. If Edge says the file "isn't commonly downloaded", click **…** then **Keep**.
+3. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The app isn't signed.
 
 The welcome screens guide you through the rest.
 
@@ -137,6 +141,12 @@ From [LRCLIB](https://lrclib.net), a free and open lyrics database. If a song ha
 
 **Does it record my screen or my audio?**
 No. The beat comes from the song's tempo (public [Deezer](https://developers.deezer.com) API), not from listening to your audio.
+
+**The wallpaper doesn't show up on Windows?**
+Double-click the Mixtape icon: the settings open and the wallpaper is put back in place. If that's not enough, open an issue with the file `%APPDATA%\Mixtape\journal.txt` (nothing personal in it).
+
+**The lyrics are a bit early or late on one song?**
+Press ⌃⌥⌘ ← / → (Mac) or Ctrl + Alt + Shift + ← / → (Windows) while it plays: the shift is saved for that song. Bluetooth headphones are compensated automatically.
 
 **Does it slow down my computer?**
 Animations run on the GPU (Core Animation / WPF) and pause automatically when nobody can see them.
@@ -155,7 +165,7 @@ tools/      translations.py, emojis.py, previews.py (README images)
 docs/       previews and icon
 ```
 
-Every push to `main` builds both apps on GitHub Actions. Changing the number in `VERSION` publishes a new release automatically, and installed apps offer the update.
+Every push to `main` runs the automated tests (`mac/test.sh`, `windows/Tests`) and builds both apps on GitHub Actions. Changing the number in `VERSION` publishes a new release automatically, and installed apps offer the update.
 
 ## Credits
 

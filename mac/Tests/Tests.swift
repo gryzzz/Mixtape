@@ -4,6 +4,7 @@ import AppKit
 import Foundation
 
 @main
+@MainActor
 enum MixtapeTests {
     nonisolated(unsafe) static var failures = 0
     nonisolated(unsafe) static var count = 0
@@ -15,7 +16,6 @@ enum MixtapeTests {
 
     static func near(_ a: Double, _ b: Double, _ eps: Double = 0.001) -> Bool { abs(a - b) < eps }
 
-    @MainActor
     static func main() {
         print("Paroles : lecture du format LRC")
         lrc()

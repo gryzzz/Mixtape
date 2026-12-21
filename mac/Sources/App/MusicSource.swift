@@ -136,7 +136,7 @@ final class MusicSource: PlaybackSource {
     private func tell(_ body: String) {
         let source = "tell application \"Music\"\n\(body)\nend tell"
         var err: NSDictionary?
-        NSAppleScript(source: source)?.executeAndReturnError(&err)
+        NSAppleScript(source: AppleScriptRunner.timed(source))?.executeAndReturnError(&err)
     }
 
     func playPause() { tell("playpause") }

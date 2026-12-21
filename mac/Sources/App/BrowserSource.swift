@@ -196,7 +196,7 @@ final class BrowserSource: PlaybackSource {
         end tell
         """
         var err: NSDictionary?
-        NSAppleScript(source: source)?.executeAndReturnError(&err)
+        NSAppleScript(source: AppleScriptRunner.timed(source))?.executeAndReturnError(&err)
     }
 
     func playPause() { send("toggle") }

@@ -293,9 +293,9 @@ namespace Mixtape.Core
                         continue;
                     }
                 }
-                int end = raw.IndexOf('<', i);
+                // « < » sans « > » (ex. « I <3 you ») : gardé comme du texte, collé au mot qui suit
+                int end = raw.IndexOf('<', raw[i] == '<' ? i + 1 : i);
                 if (end < 0) end = raw.Length;
-                if (end == i) end = i + 1;
                 foreach (var w in raw.Substring(i, end - i).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     words.Add(w);

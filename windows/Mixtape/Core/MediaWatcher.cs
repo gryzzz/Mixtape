@@ -280,6 +280,10 @@ namespace Mixtape.Core
                         }
                     }
                     catch { }
+                    // Au changement de morceau, Windows donne parfois encore la pochette du précédent :
+                    // dans ce cas on l'ignore (la pochette HD est cherchée ailleurs).
+                    if (thumb != null && Track?.Thumbnail != null && thumb.AsSpan().SequenceEqual(Track.Thumbnail))
+                        thumb = null;
 
                     Track = new TrackInfo
                     {

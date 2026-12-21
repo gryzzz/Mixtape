@@ -65,10 +65,14 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Emojis qui jaillissent avec les paroles : 2 900 mots, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays (Maroc, marocain, Morocco, Marokkaan → 🇲🇦), jusqu'à deux par ligne | ✅ | ✅ |
 | Thèmes de couleur : pochette, néon, noir et blanc, ta couleur | ✅ | ✅ |
 | Bouton ❤️ pour ajouter le titre à tes Titres likés | ✅ | ✅ |
-| Horloge derrière l'artiste (détourage) | ✅ | — |
+| Horloge derrière l'artiste (détourage) | ✅ | ✅ |
+| Plein écran par-dessus tout (barre des menus, Dock, barre des tâches) | ⌃⌥⌘ F | Ctrl + Alt + Maj + F |
+| Recaler les paroles d'un titre (−1,5 à +1,5 s, gardé par titre) | ⌃⌥⌘ ← / → | Ctrl + Alt + Maj + ← / → |
+| Retirer un emoji qui n'a rien à voir (clic droit) | ✅ | ✅ |
+| Spotify, Apple Music, lecteurs web (YouTube Music, Deezer…) | ✅ | ✅ + presque toutes les apps de musique |
 | Français, English, Nederlands | ✅ | ✅ |
 
-Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Il faut l'app **Spotify** installée.
+Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Ça marche avec Spotify, Apple Music et les lecteurs web ; sur Windows, avec presque toutes les apps de musique. Sur Mac, les lecteurs web demandent d'activer une fois « Autoriser JavaScript depuis les Apple Events » dans le navigateur.
 
 ## Installer
 
@@ -89,8 +93,11 @@ curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | ba
 
 ### Windows (10 ou 11)
 1. Télécharge **`Mixtape-Windows-Setup.exe`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
-2. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.
-3. Les écrans d'accueil te guident pour le reste.
+2. Si Edge dit que le fichier « n'est pas fréquemment téléchargé », clique sur **…** puis **Conserver**.
+3. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.
+4. Les écrans d'accueil te guident pour le reste.
+
+**Le fond d'écran ne s'affiche pas sur Windows ?** Double-clique sur l'icône Mixtape : les réglages s'ouvrent et le fond d'écran est remis en place. Si ça ne suffit pas, ouvre un ticket avec le fichier `%APPDATA%\Mixtape\journal.txt` (il ne contient rien de personnel).
 
 Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
 

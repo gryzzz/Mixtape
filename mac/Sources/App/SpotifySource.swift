@@ -50,7 +50,7 @@ final class SpotifySource: PlaybackSource {
 
     func poll() -> SourceSnapshot {
         if pollScript == nil {
-            let script = NSAppleScript(source: Self.pollSource)
+            let script = NSAppleScript(source: AppleScriptRunner.timed(Self.pollSource))
             var compileError: NSDictionary?
             script?.compileAndReturnError(&compileError)
             if let compileError {
@@ -100,7 +100,7 @@ final class SpotifySource: PlaybackSource {
     private func tell(_ body: String) {
         let source = "tell application \"Spotify\"\n\(body)\nend tell"
         var err: NSDictionary?
-        NSAppleScript(source: source)?.executeAndReturnError(&err)
+        NSAppleScript(source: AppleScriptRunner.timed(source))?.executeAndReturnError(&err)
     }
 
     func playPause() { tell("playpause") }
