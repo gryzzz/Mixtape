@@ -93,6 +93,40 @@ struct ProcessedArtwork: @unchecked Sendable {
 
 /// Flou + couleurs calculés UNE fois par morceau, en arrière-plan.
 enum ArtworkProcessing {
+    /// Part de l'horloge cachée par l'artiste détouré, pour un écran de ce format (largeur / hauteur).
+    /// La pochette carrée remplit la largeur : seule sa bande du milieu est visible.
+    static func clockHiddenFraction(cutout: CGImage, screenAspect: CGFloat) -> CGFloat {
+        let n = 64
+        guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n,
+                                  space: CGColorSpaceCreateDeviceGray(),
+                                  bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+        else { return 0 }
+        ctx.interpolationQuality = .low
+        ctx.draw(cutout, in: CGRect(x: 0, y: 0, width: n, height: n))
+        guard let data = ctx.data else { return 0 }
+        let alpha = data.bindMemory(to: UInt8.self, capacity: n * n)
+        let a = max(1, screenAspect)
+        let offset = (1 - 1 / a) / 2
+        // L'horloge occupe à peu près le haut-milieu de l'écran
+        let y0 = Int((offset + 0.07 / a) * CGFloat(n)), y1 = Int((offset + 0.27 / a) * CGFloat(n))
+        let x0 = Int(0.37 * CGFloat(n)), x1 = Int(0.63 * CGFloat(n))
+        var hidden = 0, total = 0
+        for y in max(0, y0)..<min(n, max(y0 + 1, y1)) {
+            for x in x0..<x1 {
+                total += 1
+                if alpha[y * n + x] > 128 { hidden += 1 }
+            }
+        }
+        return total == 0 ? 0 : CGFloat(hidden) / CGFloat(total)
+    }
+
+    /// L'effet « horloge derrière l'artiste » ne vaut que si l'horloge reste lisible.
+    static func clockStaysReadable(cutout: CGImage?) -> Bool {
+        guard let cutout else { return false }
+        let frame = NSScreen.main?.frame.size ?? CGSize(width: 1512, height: 982)
+        return clockHiddenFraction(cutout: cutout, screenAspect: frame.width / max(1, frame.height)) < 0.35
+    }
+
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
     static func process(_ data: Data) -> ProcessedArtwork {

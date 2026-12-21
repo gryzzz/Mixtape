@@ -26,6 +26,8 @@ struct WallpaperView: View {
 
             // L'artiste passe DEVANT l'horloge
             AmbientBackground(image: depth ? model.shownArt.cutout : nil, colors: [], foreground: true)
+            // Assombrit un peu la photo nette pour que les paroles restent lisibles
+            DepthShade().opacity(depth ? 1 : 0).allowsHitTesting(false)
 
             if let intro = model.intro {
                 TrackIntro(title: intro.name, artist: intro.artist, accent: model.palette[0])
@@ -145,6 +147,7 @@ struct PreviewScene: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, 40 * s)
                 AmbientBackground(image: depth ? model.shownArt.cutout : nil, colors: [], foreground: true)
+                DepthShade().opacity(depth ? 1 : 0)
                 FloatingCover(image: cover ? model.shownArt.sharp : nil)
                     .frame(width: 380 * s, height: 380 * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

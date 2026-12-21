@@ -179,6 +179,7 @@ namespace Mixtape.Core
             ["Spotify n'est pas ouvert"] = ("Spotify isn't open", "Spotify is niet geopend"),
             ["Spotify refuse l'accès (403). Ton compte doit être Premium et autorisé."] = ("Spotify denied access (403). Your account must be Premium and allowed.", "Spotify weigert toegang (403). Je account moet Premium zijn en toegestaan."),
             ["Style des paroles"] = ("Lyrics style", "Stijl songtekst"),
+            ["Sur cette pochette, l'artiste cacherait l'horloge : elle reste devant."] = ("On this artwork the artist would hide the clock, so it stays in front.", "Op deze hoes zou de artiest de klok verbergen, dus die blijft vooraan."),
             ["Terminer"] = ("Finish", "Voltooien"),
             ["Tes playlists"] = ("Your playlists", "Je playlists"),
             ["Thème de couleur"] = ("Color theme", "Kleurthema"),

@@ -69,8 +69,9 @@ final class SaverModel {
     var introArtist = ""
     @ObservationIgnored private var introTask: Task<Void, Never>?
 
-    var depthActive: Bool { depthEnabled && art.cutout != nil }
-    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+    var depthActive: Bool { depthEnabled && art.cutout != nil && clockReadable }
+    var coverActive: Bool { coverEnabled && art.sharp != nil }
+    var clockReadable: Bool { ArtworkProcessing.clockStaysReadable(cutout: art.cutout) }
 
     let glowDriver = GlowDriver()
     @ObservationIgnored private var timer: Timer?
@@ -309,6 +310,7 @@ struct SaverRootView: View {
 
                 // L'artiste passe devant l'horloge
                 AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
+                DepthShade().opacity(depth ? 1 : 0)
 
                 FloatingCover(image: cover ? model.art.sharp : nil, driver: model.glowDriver)
                     .frame(width: 380 * s, height: 380 * s)

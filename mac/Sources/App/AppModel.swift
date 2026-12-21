@@ -34,7 +34,12 @@ final class AppModel {
 
     // Pochette du morceau en cours
     var thumbnail: NSImage?
-    var art: ProcessedArtwork = .empty { didSet { refreshShownArt() } }
+    var art: ProcessedArtwork = .empty {
+        didSet {
+            clockReadable = ArtworkProcessing.clockStaysReadable(cutout: art.cutout)
+            refreshShownArt()
+        }
+    }
     /// Pochette affichée : en niveaux de gris avec le thème noir et blanc
     private(set) var shownArt: ProcessedArtwork = .empty
     /// Couleurs tirées de la pochette
@@ -113,8 +118,10 @@ final class AppModel {
     @ObservationIgnored private var beating = false
 
     /// Vrai quand l'horloge passe derrière l'artiste (sujet détecté sur la pochette).
-    var depthActive: Bool { depthEnabled && art.cutout != nil }
-    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+    /// L'artiste devant l'horloge, seulement si l'horloge reste lisible
+    var depthActive: Bool { depthEnabled && art.cutout != nil && clockReadable }
+    var coverActive: Bool { coverEnabled && art.sharp != nil }
+    private(set) var clockReadable = true
 
     init() {
         player = SpotifyPlayer()

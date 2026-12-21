@@ -159,6 +159,7 @@ T = {
 "Impossible de modifier tes Titres likés": ("Couldn't update your Liked Songs", "Kon je Gelikete nummers niet aanpassen"),
 "Connecte Spotify dans les réglages pour liker des titres": ("Connect Spotify in settings to like songs", "Verbind Spotify in de instellingen om nummers te liken"),
 "Reconnecte Spotify dans les réglages pour liker des titres": ("Reconnect Spotify in settings to like songs", "Verbind Spotify opnieuw in de instellingen om nummers te liken"),
+"Sur cette pochette, l'artiste cacherait l'horloge : elle reste devant.": ("On this artwork the artist would hide the clock, so it stays in front.", "Op deze hoes zou de artiest de klok verbergen, dus die blijft vooraan."),
 }
 
 import os, json, sys

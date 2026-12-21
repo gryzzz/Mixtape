@@ -838,6 +838,26 @@ struct MinimalLyricsView: View, Equatable {
     }
 }
 
+// MARK: - Voile du mode « horloge derrière l'artiste »
+
+/// La pochette nette est souvent claire : un voile sombre garde les paroles et l'horloge lisibles.
+struct DepthShade: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.30), location: 0),
+                .init(color: .black.opacity(0.18), location: 0.35),
+                .init(color: .black.opacity(0.30), location: 0.65),
+                .init(color: .black.opacity(0.62), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [.clear, .black.opacity(0.35)], center: .center,
+                           startRadius: 200, endRadius: 1100)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: - Emojis qui jaillissent avec les paroles
 
 /// Un emoji qui surgit quand son mot est chanté, puis s'envole et disparaît.
