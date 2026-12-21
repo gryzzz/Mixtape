@@ -47,7 +47,7 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Réglages avec aperçu en direct | ✅ | ✅ |
 | Mise à jour en 1 clic | ✅ | ✅ |
 | Mode économie (pause si le bureau est caché, en plein écran ou après 5 min de pause) | ✅ | ✅ |
-| Emojis qui jaillissent avec les paroles : 1 200+ mots, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays (Maroc, marocain, Morocco, Marokkaan → 🇲🇦) | ✅ | ✅ |
+| Emojis qui jaillissent avec les paroles : 1 200+ mots, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays (Maroc, marocain, Morocco, Marokkaan → 🇲🇦), jusqu'à deux par ligne | ✅ | ✅ |
 | Thèmes de couleur : pochette, néon, noir et blanc, ta couleur | ✅ | ✅ |
 | Bouton ❤️ pour ajouter le titre à tes Titres likés | ✅ | ✅ |
 | Horloge derrière l'artiste (détourage) | ✅ | — |

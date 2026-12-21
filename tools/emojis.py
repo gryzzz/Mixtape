@@ -167,6 +167,12 @@ def swift(m, weak):
     return f'''// Fichier généré par tools/emojis.py : ne pas modifier à la main.
 import Foundation
 
+/// Un emoji et l'indice du mot de la ligne qui le fait jaillir.
+struct EmojiPick: Equatable, Hashable {{
+    let index: Int
+    let emoji: String
+}}
+
 /// Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).
 enum EmojiWords {{
     static let map: [String: String] = [
@@ -178,24 +184,35 @@ enum EmojiWords {{
 {wbody}
     ]
 
-    private static var cache: [String: (index: Int, emoji: String)?] = [:]
+    /// Au plus deux emojis par ligne, différents l'un de l'autre.
+    static let maxPerLine = 2
 
-    /// L'emoji de la ligne (au plus un par ligne) et l'indice du mot qui le déclenche.
-    static func pick(_ line: String) -> (index: Int, emoji: String)? {{
+    private static var cache: [String: [EmojiPick]] = [:]
+
+    /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
+    /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
+    static func picks(_ line: String) -> [EmojiPick] {{
         if let hit = cache[line] {{ return hit }}
         let words = line.split(separator: " ").map {{ normalize(String($0)) }}
-        let result = find(words, in: map) ?? find(words, in: weak)
+        var out: [EmojiPick] = []
+        collect(words, from: map, into: &out)
+        if out.count < maxPerLine {{ collect(words, from: weak, into: &out) }}
+        out.sort {{ $0.index < $1.index }}
         if cache.count > 400 {{ cache.removeAll() }}
-        cache[line] = result
-        return result
+        cache[line] = out
+        return out
     }}
 
-    private static func find(_ words: [String], in table: [String: String]) -> (index: Int, emoji: String)? {{
+    private static func collect(_ words: [String], from table: [String: String], into out: inout [EmojiPick]) {{
         for (i, w) in words.enumerated() where w.count >= 2 {{
-            if let e = table[w] {{ return (i, e) }}
-            if w.count > 3, w.hasSuffix("s"), let e = table[String(w.dropLast())] {{ return (i, e) }}
+            if out.count >= maxPerLine {{ return }}
+            if out.contains(where: {{ $0.index == i }}) {{ continue }}
+            var hit = table[w]
+            if hit == nil, w.count > 3, w.hasSuffix("s") {{ hit = table[String(w.dropLast())] }}
+            if let e = hit, !out.contains(where: {{ $0.emoji == e }}) {{
+                out.append(EmojiPick(index: i, emoji: e))
+            }}
         }}
-        return nil
     }}
 
     static func normalize(_ word: String) -> String {{
@@ -234,32 +251,43 @@ namespace Mixtape.Core
 {wbody}
         }};
 
-        private static readonly Dictionary<string, (int Index, string Emoji)?> Cache = new Dictionary<string, (int, string)?>();
+        /// <summary>Au plus deux emojis par ligne, différents l'un de l'autre.</summary>
+        public const int MaxPerLine = 2;
 
-        /// <summary>L'emoji de la ligne (au plus un par ligne) et l'indice du mot qui le déclenche.</summary>
-        public static (int Index, string Emoji)? Pick(string line)
+        private static readonly List<(int Index, string Emoji)> None = new List<(int, string)>();
+        private static readonly Dictionary<string, List<(int Index, string Emoji)>> Cache = new Dictionary<string, List<(int, string)>>();
+
+        /// <summary>
+        /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
+        /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
+        /// </summary>
+        public static IReadOnlyList<(int Index, string Emoji)> Picks(string line)
         {{
-            if (string.IsNullOrEmpty(line)) return null;
+            if (string.IsNullOrEmpty(line)) return None;
             if (Cache.TryGetValue(line, out var hit)) return hit;
             var raw = line.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
             var words = new string[raw.Length];
             for (int i = 0; i < raw.Length; i++) words[i] = Normalize(raw[i]);
-            var result = Find(words, Map) ?? Find(words, Weak);
+            var result = new List<(int Index, string Emoji)>();
+            Collect(words, Map, result);
+            if (result.Count < MaxPerLine) Collect(words, Weak, result);
+            result.Sort((a, b) => a.Index.CompareTo(b.Index));
             if (Cache.Count > 400) Cache.Clear();
             Cache[line] = result;
             return result;
         }}
 
-        private static (int Index, string Emoji)? Find(string[] words, Dictionary<string, string> table)
+        private static void Collect(string[] words, Dictionary<string, string> table, List<(int Index, string Emoji)> result)
         {{
-            for (int i = 0; i < words.Length; i++)
+            for (int i = 0; i < words.Length && result.Count < MaxPerLine; i++)
             {{
                 var w = words[i];
-                if (w.Length < 2) continue;
-                if (table.TryGetValue(w, out var e)) return (i, e);
-                if (w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)) return (i, e);
+                if (w.Length < 2 || result.Exists(r => r.Index == i)) continue;
+                if (!table.TryGetValue(w, out var e)
+                    && !(w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)))
+                    continue;
+                if (!result.Exists(r => r.Emoji == e)) result.Add((i, e));
             }}
-            return null;
         }}
 
         public static string Normalize(string word)

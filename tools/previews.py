@@ -83,7 +83,8 @@ COVER = make_cover()
 COVER_GRAY = COVER.convert("L").convert("RGB")
 MONO = False
 EMOJI_DIR = os.path.join(ROOT, "windows", "Mixtape", "Emoji")
-EMOJI_LINE = "On brûle tout ce soir"
+EMOJI_LINE = "On brûle toute la nuit"
+EMOJIS = [(1, "1f525"), (4, "1f319")]
 
 
 def cover_img():
@@ -243,8 +244,11 @@ def giant_words(img, cx, cy, words, lit, size=104, emoji=None, emoji_t=0.8):
             if i < lit:
                 color = (*ACCENT, 255) if i == lit - 1 else (255, 255, 255, 255)
                 shadowed_text(img, (x + ww / 2, y), w, f, color, blur=12)
-                if emoji and emoji[0] == i:
-                    paste_emoji(img, emoji[1], x + ww + size * 0.06, y - size * 0.5, int(size * 0.8), emoji_t)
+                for idx, code in (emoji or []):
+                    if idx == i:
+                        # chaque emoji part quand son mot est chanté (0,55 s par mot dans l'animation)
+                        t = emoji_t if isinstance(emoji_t, (int, float)) else emoji_t.get(idx, 0.8)
+                        paste_emoji(img, code, x + ww + size * 0.06, y - size * 0.5, int(size * 0.8), t)
             x += ww + 22
         y += line_h
 
@@ -347,7 +351,7 @@ if __name__ == "__main__":
     save(scene(intro=True, bar=False), "apercu-transition.png", 1200)
 
     # Emojis qui jaillissent avec les paroles
-    save(scene("giant", lit=3, line=EMOJI_LINE, emoji=(1, "1f525"), emoji_t=0.9), "apercu-emojis.png", 1200)
+    save(scene("giant", lit=5, line=EMOJI_LINE, emoji=EMOJIS, emoji_t=0.9), "apercu-emojis.png", 1200)
 
     # Les 4 thèmes de couleur côte à côte
     themes = [("Pochette", (255, 60, 110), (255, 120, 190), False),
@@ -407,7 +411,8 @@ if __name__ == "__main__":
         phase = beats - math.floor(beats)
         strength = math.exp(-phase * 5.5) * (1 if int(beats) % 4 == 0 else 0.72)
         frames.append(scene("giant", lit=lit, strength=strength, bar=False, w=800, h=500,
-                            line=EMOJI_LINE, emoji=(1, "1f525"), emoji_t=t - 1 * step).convert("RGB"))
+                            line=EMOJI_LINE, emoji=EMOJIS,
+                            emoji_t={i: t - i * step for i, _ in EMOJIS}).convert("RGB"))
     pal = [fr.quantize(colors=160, method=Image.Quantize.MEDIANCUT) for fr in frames]
     pal[0].save(os.path.join(OUT, "demo.gif"), save_all=True, append_images=pal[1:],
                 duration=int(1000 / fps), loop=0, optimize=True)

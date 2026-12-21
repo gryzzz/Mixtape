@@ -558,7 +558,7 @@ struct StackedLyricsView: View, Equatable {
         VStack(spacing: fontSize * 0.25) {
             WordStack(text: data.current, litWords: data.index < 0 ? 1 : data.litWords,
                       fontSize: fontSize, accent: accent,
-                      emoji: emojis && data.index >= 0 ? EmojiWords.pick(data.current) : nil)
+                      emojis: emojis && data.index >= 0 ? EmojiWords.picks(data.current) : [])
                 .id(data.index)
                 .transition(.asymmetric(
                     insertion: .opacity,
@@ -589,7 +589,7 @@ struct WordStack: View {
     let litWords: Int
     let fontSize: CGFloat
     let accent: Color
-    var emoji: (index: Int, emoji: String)? = nil
+    var emojis: [EmojiPick] = []
 
     /// Range les mots en lignes de ~14 caractères (3 mots maximum).
     private var rows: [[WordItem]] {
@@ -629,7 +629,7 @@ struct WordStack: View {
                             .animation(.spring(response: 0.3, dampingFraction: 0.62), value: lit)
                             .animation(.easeOut(duration: 0.25), value: active)
                             .overlay(alignment: .topTrailing) {
-                                if let emoji, emoji.index == item.index {
+                                if let emoji = emojis.first(where: { $0.index == item.index }) {
                                     EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: lit)
                                         .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
                                 }
@@ -770,9 +770,14 @@ struct KaraokeLyricsView: View, Equatable {
             .lineLimit(2)
             .minimumScaleFactor(0.5)
             .overlay(alignment: .trailing) {
-                if emojis, let pick = EmojiWords.pick(text) {
-                    EmojiBurst(emoji: pick.emoji, size: 50 * scale, active: litWords > pick.index)
-                        .offset(x: 66 * scale, y: -14 * scale)
+                let picks = emojis ? EmojiWords.picks(text) : []
+                if !picks.isEmpty {
+                    HStack(spacing: 6 * scale) {
+                        ForEach(picks, id: \.self) { pick in
+                            EmojiBurst(emoji: pick.emoji, size: 50 * scale, active: litWords > pick.index)
+                        }
+                    }
+                    .offset(x: (CGFloat(picks.count) * 56 + 10) * scale, y: -14 * scale)
                 }
             }
         } else {
@@ -816,9 +821,14 @@ struct MinimalLyricsView: View, Equatable {
         .background(Capsule().fill(Color.black.opacity(0.35)))
         .overlay(Capsule().strokeBorder(accent.opacity(0.5), lineWidth: 1))
         .overlay(alignment: .topTrailing) {
-            if emojis, index >= 0, let pick = EmojiWords.pick(text) {
-                EmojiBurst(emoji: pick.emoji, size: 34 * scale, active: litWords > pick.index)
-                    .offset(x: 14 * scale, y: -22 * scale)
+            let picks = emojis && index >= 0 ? EmojiWords.picks(text) : []
+            if !picks.isEmpty {
+                HStack(spacing: 4 * scale) {
+                    ForEach(picks, id: \.self) { pick in
+                        EmojiBurst(emoji: pick.emoji, size: 34 * scale, active: litWords > pick.index)
+                    }
+                }
+                .offset(x: (CGFloat(picks.count - 1) * 38 + 14) * scale, y: -22 * scale)
             }
         }
         .id(index)

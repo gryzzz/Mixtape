@@ -77,9 +77,9 @@ namespace Mixtape.UI
         private SolidColorBrush _accent = Ui.Solid(ArtworkService.DefaultColors[0]);
 
         // Emoji qui jaillit à côté d'un mot (au plus un par ligne)
-        private FrameworkElement _emoji;
-        private int _emojiIndex = -1;
-        private bool _emojiFired;
+        // Emojis de la ligne en cours (deux au plus), chacun avec l'indice de son mot
+        private sealed class EmojiSlot { public FrameworkElement El; public int Index; public bool Fired; }
+        private readonly List<EmojiSlot> _emojis = new List<EmojiSlot>();
         private TextBlock _karaokeCurrent;
         private readonly Canvas _minimalEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
         private List<TextBlock> _words = new List<TextBlock>();
@@ -551,7 +551,7 @@ namespace Mixtape.UI
             if (newLine) BuildLine(frame);
 
             int lit = frame.Index < 0 ? _words.Count : frame.Lit;
-            if (frame.Index >= 0 && lit > _emojiIndex) FireEmoji();
+            if (frame.Index >= 0) FireEmojis(lit);
             for (int i = 0; i < _words.Count; i++)
             {
                 var w = _words[i];
@@ -572,15 +572,28 @@ namespace Mixtape.UI
 
         // ── Emojis ─────────────────────────────────────────────────
 
-        private void ResetEmoji()
+        private void ResetEmoji() => _emojis.Clear();
+
+        private FrameworkElement NewEmoji(string emoji, double size, int index)
         {
-            _emoji = null;
-            _emojiIndex = int.MaxValue;
-            _emojiFired = false;
+            var el = EmojiImages.Create(emoji, size);
+            _emojis.Add(new EmojiSlot { El = el, Index = index });
+            return el;
+        }
+
+        /// <summary>Fait jaillir chaque emoji dont le mot vient d'être chanté.</summary>
+        private void FireEmojis(int lit)
+        {
+            foreach (var slot in _emojis)
+            {
+                if (slot.Fired || lit <= slot.Index) continue;
+                slot.Fired = true;
+                FireEmoji(slot.El);
+            }
         }
 
         /// <summary>Point d'accroche de taille nulle en haut à droite d'un mot : ne change pas la mise en page.</summary>
-        private Canvas EmojiAnchor(string emoji, double size, double dx, double dy)
+        private Canvas EmojiAnchor(string emoji, int index, double size, double dx, double dy)
         {
             var canvas = new Canvas
             {
@@ -589,19 +602,16 @@ namespace Mixtape.UI
                 VerticalAlignment = VerticalAlignment.Top,
                 IsHitTestVisible = false,
             };
-            _emoji = EmojiImages.Create(emoji, size);
-            Canvas.SetLeft(_emoji, dx);
-            Canvas.SetTop(_emoji, dy);
-            canvas.Children.Add(_emoji);
+            var el = NewEmoji(emoji, size, index);
+            Canvas.SetLeft(el, dx);
+            Canvas.SetTop(el, dy);
+            canvas.Children.Add(el);
             return canvas;
         }
 
         /// <summary>L'emoji surgit quand son mot est chanté, puis s'envole et disparaît.</summary>
-        private void FireEmoji()
+        private void FireEmoji(FrameworkElement e)
         {
-            if (_emoji == null || _emojiFired) return;
-            _emojiFired = true;
-            var e = _emoji;
             double size = e.Width;
             var scale = new ScaleTransform(0.2, 0.2);
             var rotate = new RotateTransform(-30);
@@ -667,13 +677,13 @@ namespace Mixtape.UI
                     if (current)
                     {
                         _karaokeCurrent = tb;
-                        var pick = Settings.Current.EmojisEnabled ? EmojiWords.Pick(text) : null;
-                        if (pick != null)
+                        var picks = Settings.Current.EmojisEnabled ? EmojiWords.Picks(text) : null;
+                        if (picks != null && picks.Count > 0)
                         {
                             var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
                             host.Children.Add(tb);
-                            host.Children.Add(EmojiAnchor(pick.Value.Emoji, 50, 12, -18));
-                            _emojiIndex = pick.Value.Index;
+                            for (int k = 0; k < picks.Count; k++)
+                                host.Children.Add(EmojiAnchor(picks[k].Emoji, picks[k].Index, 50, 12 + k * 56, -18));
                             _karaoke.Children.Add(host);
                             continue;
                         }
@@ -686,7 +696,7 @@ namespace Mixtape.UI
             if (_karaokeCurrent != null)
             {
                 FillRuns(_karaokeCurrent, frame.Current, frame.Lit, _accent, Ui.White());
-                if (frame.Index >= 0 && frame.Lit > _emojiIndex) FireEmoji();
+                if (frame.Index >= 0) FireEmojis(frame.Lit);
             }
         }
 
@@ -698,17 +708,19 @@ namespace Mixtape.UI
             {
                 ResetEmoji();
                 _minimalEmojiHost.Children.Clear();
-                var pick = Settings.Current.EmojisEnabled && frame.Index >= 0 ? EmojiWords.Pick(frame.Current) : null;
-                if (pick != null)
+                if (Settings.Current.EmojisEnabled && frame.Index >= 0)
                 {
-                    _emoji = EmojiImages.Create(pick.Value.Emoji, 34);
-                    Canvas.SetLeft(_emoji, 0);
-                    Canvas.SetTop(_emoji, -26);
-                    _minimalEmojiHost.Children.Add(_emoji);
-                    _emojiIndex = pick.Value.Index;
+                    var picks = EmojiWords.Picks(frame.Current);
+                    for (int k = 0; k < picks.Count; k++)
+                    {
+                        var el = NewEmoji(picks[k].Emoji, 34, picks[k].Index);
+                        Canvas.SetLeft(el, -(picks.Count - 1 - k) * 38);
+                        Canvas.SetTop(el, -26);
+                        _minimalEmojiHost.Children.Add(el);
+                    }
                 }
             }
-            if (frame.Index >= 0 && frame.Lit > _emojiIndex) FireEmoji();
+            if (frame.Index >= 0) FireEmojis(frame.Lit);
             if (newLine && !_introVisible)
             {
                 _minimal.Opacity = 0;
@@ -722,7 +734,8 @@ namespace Mixtape.UI
             _lyrics.Children.Clear();
             _words = new List<TextBlock>();
             ResetEmoji();
-            var pick = Settings.Current.EmojisEnabled && frame.Index >= 0 ? EmojiWords.Pick(frame.Current) : null;
+            var picks = Settings.Current.EmojisEnabled && frame.Index >= 0
+                ? EmojiWords.Picks(frame.Current) : new List<(int Index, string Emoji)>();
             var words = frame.Current.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var rows = new List<List<string>>();
             var current = new List<string>();
@@ -751,12 +764,13 @@ namespace Mixtape.UI
                     tb.Opacity = 0;
                     tb.RenderTransformOrigin = new Point(0.5, 1);
                     tb.RenderTransform = new ScaleTransform(0.55, 0.55);
-                    if (pick != null && pick.Value.Index == _words.Count)
+                    int pickAt = -1;
+                    for (int k = 0; k < picks.Count; k++) if (picks[k].Index == _words.Count) pickAt = k;
+                    if (pickAt >= 0)
                     {
                         var host = new Grid();
                         host.Children.Add(tb);
-                        host.Children.Add(EmojiAnchor(pick.Value.Emoji, 84, -36, -38));
-                        _emojiIndex = pick.Value.Index;
+                        host.Children.Add(EmojiAnchor(picks[pickAt].Emoji, picks[pickAt].Index, 84, -36, -38));
                         panel.Children.Add(host);
                     }
                     else panel.Children.Add(tb);

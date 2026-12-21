@@ -1,6 +1,12 @@
 // Fichier généré par tools/emojis.py : ne pas modifier à la main.
 import Foundation
 
+/// Un emoji et l'indice du mot de la ligne qui le fait jaillir.
+struct EmojiPick: Equatable, Hashable {
+    let index: Int
+    let emoji: String
+}
+
 /// Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).
 enum EmojiWords {
     static let map: [String: String] = [
@@ -1246,24 +1252,35 @@ enum EmojiWords {
         "yo": "👋"
     ]
 
-    private static var cache: [String: (index: Int, emoji: String)?] = [:]
+    /// Au plus deux emojis par ligne, différents l'un de l'autre.
+    static let maxPerLine = 2
 
-    /// L'emoji de la ligne (au plus un par ligne) et l'indice du mot qui le déclenche.
-    static func pick(_ line: String) -> (index: Int, emoji: String)? {
+    private static var cache: [String: [EmojiPick]] = [:]
+
+    /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
+    /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
+    static func picks(_ line: String) -> [EmojiPick] {
         if let hit = cache[line] { return hit }
         let words = line.split(separator: " ").map { normalize(String($0)) }
-        let result = find(words, in: map) ?? find(words, in: weak)
+        var out: [EmojiPick] = []
+        collect(words, from: map, into: &out)
+        if out.count < maxPerLine { collect(words, from: weak, into: &out) }
+        out.sort { $0.index < $1.index }
         if cache.count > 400 { cache.removeAll() }
-        cache[line] = result
-        return result
+        cache[line] = out
+        return out
     }
 
-    private static func find(_ words: [String], in table: [String: String]) -> (index: Int, emoji: String)? {
+    private static func collect(_ words: [String], from table: [String: String], into out: inout [EmojiPick]) {
         for (i, w) in words.enumerated() where w.count >= 2 {
-            if let e = table[w] { return (i, e) }
-            if w.count > 3, w.hasSuffix("s"), let e = table[String(w.dropLast())] { return (i, e) }
+            if out.count >= maxPerLine { return }
+            if out.contains(where: { $0.index == i }) { continue }
+            var hit = table[w]
+            if hit == nil, w.count > 3, w.hasSuffix("s") { hit = table[String(w.dropLast())] }
+            if let e = hit, !out.contains(where: { $0.emoji == e }) {
+                out.append(EmojiPick(index: i, emoji: e))
+            }
         }
-        return nil
     }
 
     static func normalize(_ word: String) -> String {

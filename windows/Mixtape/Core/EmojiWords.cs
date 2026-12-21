@@ -1253,32 +1253,43 @@ namespace Mixtape.Core
             ["yo"] = "👋"
         };
 
-        private static readonly Dictionary<string, (int Index, string Emoji)?> Cache = new Dictionary<string, (int, string)?>();
+        /// <summary>Au plus deux emojis par ligne, différents l'un de l'autre.</summary>
+        public const int MaxPerLine = 2;
 
-        /// <summary>L'emoji de la ligne (au plus un par ligne) et l'indice du mot qui le déclenche.</summary>
-        public static (int Index, string Emoji)? Pick(string line)
+        private static readonly List<(int Index, string Emoji)> None = new List<(int, string)>();
+        private static readonly Dictionary<string, List<(int Index, string Emoji)>> Cache = new Dictionary<string, List<(int, string)>>();
+
+        /// <summary>
+        /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
+        /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
+        /// </summary>
+        public static IReadOnlyList<(int Index, string Emoji)> Picks(string line)
         {
-            if (string.IsNullOrEmpty(line)) return null;
+            if (string.IsNullOrEmpty(line)) return None;
             if (Cache.TryGetValue(line, out var hit)) return hit;
             var raw = line.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
             var words = new string[raw.Length];
             for (int i = 0; i < raw.Length; i++) words[i] = Normalize(raw[i]);
-            var result = Find(words, Map) ?? Find(words, Weak);
+            var result = new List<(int Index, string Emoji)>();
+            Collect(words, Map, result);
+            if (result.Count < MaxPerLine) Collect(words, Weak, result);
+            result.Sort((a, b) => a.Index.CompareTo(b.Index));
             if (Cache.Count > 400) Cache.Clear();
             Cache[line] = result;
             return result;
         }
 
-        private static (int Index, string Emoji)? Find(string[] words, Dictionary<string, string> table)
+        private static void Collect(string[] words, Dictionary<string, string> table, List<(int Index, string Emoji)> result)
         {
-            for (int i = 0; i < words.Length; i++)
+            for (int i = 0; i < words.Length && result.Count < MaxPerLine; i++)
             {
                 var w = words[i];
-                if (w.Length < 2) continue;
-                if (table.TryGetValue(w, out var e)) return (i, e);
-                if (w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)) return (i, e);
+                if (w.Length < 2 || result.Exists(r => r.Index == i)) continue;
+                if (!table.TryGetValue(w, out var e)
+                    && !(w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)))
+                    continue;
+                if (!result.Exists(r => r.Emoji == e)) result.Add((i, e));
             }
-            return null;
         }
 
         public static string Normalize(string word)
