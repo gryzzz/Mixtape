@@ -69,7 +69,7 @@ namespace Mixtape.Core
     /// <summary>
     /// Détourage de l'artiste sur la pochette avec le petit modèle U²-Netp (4,5 Mo, Apache 2.0),
     /// exécuté sur le processeur par ONNX Runtime ; visages et texte avec les API intégrées à Windows
-    /// (global::Windows.Media.FaceAnalysis, global::Windows.Media.Ocr). Le masque (320 × 320) est gardé en cache
+    /// (Windows.Media.FaceAnalysis, Windows.Media.Ocr). Le masque (320 × 320) est gardé en cache
     /// en mémoire et sur le disque : une pochette n'est détourée qu'une seule fois.
     /// Si quoi que ce soit échoue, on renvoie null et la scène reste en affichage classique.
     /// </summary>
@@ -254,7 +254,7 @@ namespace Mixtape.Core
         private static readonly Dictionary<string, (List<Rect>, List<Rect>)> DetectCache = new Dictionary<string, (List<Rect>, List<Rect>)>();
 
         /// <summary>
-        /// Visages (global::Windows.Media.FaceAnalysis) et zones de texte (global::Windows.Media.Ocr) de la pochette,
+        /// Visages (Windows.Media.FaceAnalysis) et zones de texte (Windows.Media.Ocr) de la pochette,
         /// en fraction de la pochette. Listes vides si l'API n'est pas disponible. Gardé en cache.
         /// </summary>
         private static async Task<(List<Rect> faces, List<Rect> texts)> DetectAsync(string key, BitmapSource sharp)
