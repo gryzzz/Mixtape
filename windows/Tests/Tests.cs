@@ -140,6 +140,21 @@ namespace Mixtape.Tests
             }
             Check(EmojiWords.WordAt(1, "Oui chaleur, ah") == "chaleur", "ponctuation retirée du mot");
             Check(EmojiWords.WordAt(9, "deux mots") == null, "index hors de la ligne");
+            // pays : indicatifs, villes, argot, mots écartés
+            string First(string line) { var p = EmojiWords.Picks(line); return p.Count > 0 ? p[0].Emoji : null; }
+            Check(EmojiWords.Normalize("+212") == "212" && EmojiWords.Normalize("(212),") == "212", "les chiffres restent dans le mot");
+            Check(First("212") == "🇲🇦", "212 → Maroc");
+            Check(First("on est +212") == "🇲🇦", "+212 → Maroc");
+            Check(First("212, la famille") == "🇲🇦", "« 212, » → Maroc");
+            Check(First("971 dans la place") == "🇬🇵", "971 → Guadeloupe");
+            Check(First("direction Casablanca") == "🇲🇦", "Casablanca → Maroc");
+            Check(First("Antwerpen centraal") == "🇧🇪", "Antwerpen → Belgique");
+            Check(First("Bruxelles la nuit") == "🇧🇪", "Bruxelles → Belgique");
+            Check(First("j'arrive d'Anvers") == "🇧🇪", "d'Anvers → Belgique");
+            Check(!EmojiWords.Picks("nice car").Any(p => p.Emoji == "🇫🇷"), "« nice car » : pas de drapeau français");
+            Check(EmojiWords.Picks("rebeu").Count == 0 && EmojiWords.Picks("les rebeus").Count == 0, "mot ethnique : aucun emoji");
+            Check(First("no cap") == "🧢", "cap → 🧢");
+            Check(First("ik moet gaan") == null, "néerlandais « moet » : pas de champagne");
         }
 
         static BitmapSource Image(Func<int, int, (byte r, byte g, byte b)> fill)
