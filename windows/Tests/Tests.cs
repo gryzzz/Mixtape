@@ -32,6 +32,8 @@ namespace Mixtape.Tests
             Section("Paroles : lecture du format LRC", Lrc);
             Section("Paroles : mots datés", WordTags);
             Section("Paroles : ligne affichée et mots allumés", Frames);
+            Section("Style « Machine à écrire »", TypewriterStyle);
+            Section("Style « Clip de rap »", RapChunks);
             Section("Paroles : recherche du bon titre", Matching);
             Section("Emojis", Emojis);
             Section("Couleurs de la pochette", Colors);
@@ -100,6 +102,54 @@ namespace Mixtape.Tests
             Check(monotone, "les mots allumés ne reculent jamais pendant une ligne");
             Check(LyricsFrame.Make(lines, 999).Index == 2, "après la dernière ligne");
             Check(LyricsFrame.Make(new List<LyricLine>(), 5).Index == -1, "sans paroles : pas de plantage");
+        }
+
+        static void TypewriterStyle()
+        {
+            var line = new LyricLine { Time = 10, Text = "un  deux trois" };
+            Check(Typewriter.Text(line) == "un deux trois", "espaces en trop retirées", Typewriter.Text(line));
+            Check(Typewriter.Text(new LyricLine { Time = 0, Text = "" }) == "♪", "ligne vide → « ♪ »");
+            Check(Typewriter.Characters(line, 14, 9) == 0, "avant la ligne : rien d'écrit");
+            int start = Typewriter.Characters(line, 14, 10);
+            Check(start >= 1 && start < 3, "au début : la 1re lettre", start.ToString());
+            int full = Typewriter.Length(Typewriter.Text(line));
+            Check(Typewriter.Characters(line, 14, 13.9) == full, "en fin de ligne : tout est écrit");
+            Check(Typewriter.Characters(line, 14, 99) == full, "jamais plus que la ligne");
+            var words = Typewriter.Text(line).Split(' ');
+            int last = 0; bool monotone = true, synced = true;
+            for (int step = 0; step <= 80; step++)
+            {
+                double p = 10 + step * 0.05;
+                int n = Typewriter.Characters(line, 14, p);
+                if (n < last) monotone = false;
+                last = n;
+                // les mots déjà allumés (sauf le dernier) sont entièrement écrits
+                int lit = LyricsFrame.Make(new List<LyricLine> { line }, p).Lit;
+                int needed = words.Take(Math.Max(0, lit - 1)).Sum(w => w.Length) + Math.Max(0, lit - 1);
+                if (n < needed) synced = false;
+            }
+            Check(monotone, "les lettres ne reculent jamais");
+            Check(synced, "synchronisé avec les mots allumés");
+
+            var timed = new LyricLine { Time = 20, Text = "Hello big world", WordTimes = new double[] { 20, 21, 22 } };
+            Check(Typewriter.Characters(timed, 30, 20.95) == 5, "mots datés : 1er mot fini avant le 2e", Typewriter.Characters(timed, 30, 20.95).ToString());
+            Check(Typewriter.Characters(timed, 30, 21.0) == 7, "mots datés : le 2e commence à son heure", Typewriter.Characters(timed, 30, 21.0).ToString());
+            Check(Typewriter.Characters(timed, 30, 23) == 15, "mots datés : ligne complète");
+            Check(Typewriter.Characters(new LyricLine { Time = 5, Text = "" }, null, 6) == 1, "ligne vide : « ♪ » affiché");
+            Check(Typewriter.Prefix("été là", 3) == "été" && Typewriter.Prefix("ab", 9) == "ab" && Typewriter.Prefix("ab", -1) == "",
+                "début de texte sans dépasser");
+        }
+
+        static void RapChunks()
+        {
+            var words = new[] { "un", "deux", "trois", "quatre", "cinq" };
+            Check(RapChunk.Range(words, 1) == (0, 1), "1er mot seul");
+            Check(RapChunk.Range(words, 3) == (0, 3), "3 mots ensemble");
+            Check(RapChunk.Range(words, 4) == (3, 4), "4e mot : nouveau paquet");
+            Check(RapChunk.Range(words, 99) == (3, 5), "jamais au-delà de la ligne");
+            Check(RapChunk.Range(new[] { "anticonstitutionnellement", "oui" }, 2) == (1, 2), "mot très long : seul dans son paquet");
+            Check(RapChunk.Range(new string[0], 3) == (0, 0), "ligne vide : pas de plantage");
+            Check(RapChunk.Range(words, 0) == (0, 1), "0 mot allumé : le 1er quand même");
         }
 
         static void Matching()
@@ -224,6 +274,11 @@ namespace Mixtape.Tests
             Check(!s.EdgeGlow, "halo des bords coupé par défaut");
             Check(s.EmojiBlocked != null && s.EmojiBlocked.Count == 0, "aucun emoji retiré au départ");
             Check(s.ClipEnabled, "clip en fond activé par défaut");
+            Check(s.LyricsStyle == "giant", "style de paroles par défaut : mots géants");
+            Check(Settings.LyricsStyles.Length == 6 && Settings.LyricsStyles.Take(3).SequenceEqual(new[] { "giant", "karaoke", "minimal" }),
+                "anciens styles gardés (réglages déjà enregistrés)");
+            Check(Settings.NextLyricsStyle("minimal") == "wave" && Settings.NextLyricsStyle("rap") == "giant"
+                  && Settings.NextLyricsStyle("inconnu") == "giant", "style suivant (mini-lecteur)");
         }
 
         static string ClipJson(params (string artist, string name, string preview)[] items) => ClipJsonKind("music-video", items);

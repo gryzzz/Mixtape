@@ -148,7 +148,7 @@ namespace Mixtape.UI
             var s = Settings.Current;
             root.Children.Add(CycleRow(L.T("Style des paroles"), () => StyleName(s.LyricsStyle), () =>
             {
-                s.LyricsStyle = s.LyricsStyle == "giant" ? "karaoke" : s.LyricsStyle == "karaoke" ? "minimal" : "giant";
+                s.LyricsStyle = Settings.NextLyricsStyle(s.LyricsStyle);
                 s.Save();
                 _host.ApplyLyricsStyle();
             }));
@@ -246,12 +246,7 @@ namespace Mixtape.UI
             return $"{m.CanShuffle}{m.CanRepeat}{m.Shuffle}{m.Repeat}";
         }
 
-        private static string StyleName(string style) => style switch
-        {
-            "karaoke" => L.T("Karaoké"),
-            "minimal" => L.T("Discret"),
-            _ => L.T("Mots géants"),
-        };
+        private static string StyleName(string style) => Settings.LyricsStyleName(style);
 
         private static FrameworkElement Spacer() => new Border { Width = 18 };
 

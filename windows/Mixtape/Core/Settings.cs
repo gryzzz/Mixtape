@@ -14,7 +14,28 @@ namespace Mixtape.Core
         public bool DepthEnabled { get; set; } = true;       // horloge derrière l'artiste
         public bool BeatEnabled { get; set; } = true;
         public bool EconomyEnabled { get; set; } = true;
-        public string LyricsStyle { get; set; } = "giant";   // giant, karaoke, minimal
+        public string LyricsStyle { get; set; } = "giant";   // giant, karaoke, minimal, wave, typewriter, rap
+
+        /// <summary>Styles de paroles, dans l'ordre des menus (clés enregistrées : ne pas renommer).</summary>
+        public static readonly string[] LyricsStyles = { "giant", "karaoke", "minimal", "wave", "typewriter", "rap" };
+
+        /// <summary>Nom affiché d'un style de paroles.</summary>
+        public static string LyricsStyleName(string key) => key switch
+        {
+            "karaoke" => L.T("Karaoké"),
+            "minimal" => L.T("Discret"),
+            "wave" => L.T("Vague"),
+            "typewriter" => L.T("Machine à écrire"),
+            "rap" => L.T("Clip de rap"),
+            _ => L.T("Mots géants"),
+        };
+
+        /// <summary>Style suivant (bouton du mini-lecteur) ; un style inconnu repart du premier.</summary>
+        public static string NextLyricsStyle(string key)
+        {
+            int i = Array.IndexOf(LyricsStyles, key);
+            return LyricsStyles[(i + 1) % LyricsStyles.Length];
+        }
         public string ColorTheme { get; set; } = "artwork";  // artwork, neon, mono, custom
         public string CustomColor { get; set; } = "#338CFF";
         public bool EmojisEnabled { get; set; } = true;

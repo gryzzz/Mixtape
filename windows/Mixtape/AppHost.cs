@@ -305,10 +305,10 @@ namespace Mixtape
             menu.Items.Add(sources);
 
             var styles = new Forms.ToolStripMenuItem(L.T("Style des paroles"));
-            foreach (var (key, title) in new[] { ("giant", L.T("Mots géants")), ("karaoke", L.T("Karaoké")), ("minimal", L.T("Discret")) })
+            foreach (var key in Settings.LyricsStyles)
             {
                 var k = key;
-                styles.DropDownItems.Add(new Forms.ToolStripMenuItem(title, null, (s, e) =>
+                styles.DropDownItems.Add(new Forms.ToolStripMenuItem(Settings.LyricsStyleName(key), null, (s, e) =>
                 {
                     st.LyricsStyle = k; st.Save(); ApplyLyricsStyle();
                 }) { Checked = st.LyricsStyle == k });

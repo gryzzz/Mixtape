@@ -23,6 +23,10 @@ enum MixtapeTests {
         wordTags()
         print("Paroles : ligne affichée et mots allumés")
         frames()
+        print("Style « Machine à écrire »")
+        typewriter()
+        print("Style « Clip de rap »")
+        rapChunks()
         print("Paroles : recherche du bon titre")
         matching()
         print("Emojis")
@@ -99,6 +103,51 @@ enum MixtapeTests {
         let end = LyricsFrame.make(lines: lines, position: 999)
         check(end.index == 2 && end.next.isEmpty, "après la dernière ligne")
         check(LyricsFrame.make(lines: [], position: 5).index == -1, "sans paroles : pas de plantage")
+    }
+
+    static func typewriter() {
+        let line = LyricLine(id: 0, time: 10, text: "un  deux trois")
+        check(Typewriter.text(line) == "un deux trois", "espaces en trop retirées", Typewriter.text(line))
+        check(Typewriter.text(LyricLine(id: 1, time: 0, text: "")) == "♪", "ligne vide → « ♪ »")
+        check(Typewriter.characters(line, next: 14, position: 9) == 0, "avant la ligne : rien d'écrit")
+        let start = Typewriter.characters(line, next: 14, position: 10)
+        check(start >= 1 && start < 3, "au début : la 1re lettre", "\(start)")
+        let full = Typewriter.text(line).count
+        check(Typewriter.characters(line, next: 14, position: 13.9) == full, "en fin de ligne : tout est écrit")
+        check(Typewriter.characters(line, next: 14, position: 99) == full, "jamais plus que la ligne")
+        var last = 0, monotone = true, synced = true
+        let words = Typewriter.text(line).split(separator: " ")
+        for step in 0...80 {
+            let p = 10 + Double(step) * 0.05
+            let n = Typewriter.characters(line, next: 14, position: p)
+            if n < last { monotone = false }
+            last = n
+            // les mots déjà allumés (sauf le dernier) sont entièrement écrits
+            let lit = LyricsFrame.make(lines: [line], position: p).litWords
+            let needed = words.prefix(max(0, lit - 1)).map(\.count).reduce(0, +) + max(0, lit - 1)
+            if n < needed { synced = false }
+        }
+        check(monotone, "les lettres ne reculent jamais")
+        check(synced, "synchronisé avec les mots allumés")
+
+        let timed = LyricLine(id: 2, time: 20, text: "Hello big world", wordTimes: [20, 21, 22])
+        check(Typewriter.characters(timed, next: 30, position: 20.95) == 5, "mots datés : 1er mot fini avant le 2e",
+              "\(Typewriter.characters(timed, next: 30, position: 20.95))")
+        check(Typewriter.characters(timed, next: 30, position: 21.0) == 7, "mots datés : le 2e commence à son heure",
+              "\(Typewriter.characters(timed, next: 30, position: 21.0))")
+        check(Typewriter.characters(timed, next: 30, position: 23) == 15, "mots datés : ligne complète")
+        check(Typewriter.characters(LyricLine(id: 3, time: 5, text: ""), next: nil, position: 6) == 1, "ligne vide : « ♪ » affiché")
+    }
+
+    static func rapChunks() {
+        let words = ["un", "deux", "trois", "quatre", "cinq"]
+        check(RapChunk.range(words: words, lit: 1) == 0..<1, "1er mot seul")
+        check(RapChunk.range(words: words, lit: 3) == 0..<3, "3 mots ensemble")
+        check(RapChunk.range(words: words, lit: 4) == 3..<4, "4e mot : nouveau paquet")
+        check(RapChunk.range(words: words, lit: 99) == 3..<5, "jamais au-delà de la ligne")
+        check(RapChunk.range(words: ["anticonstitutionnellement", "oui"], lit: 2) == 1..<2, "mot très long : seul dans son paquet")
+        check(RapChunk.range(words: [], lit: 3).isEmpty, "ligne vide : pas de plantage")
+        check(RapChunk.range(words: words, lit: 0) == 0..<1, "0 mot allumé : le 1er quand même")
     }
 
     static func matching() {

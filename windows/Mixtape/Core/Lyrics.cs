@@ -460,4 +460,99 @@ namespace Mixtape.Core
             return Math.Max(1, lit);
         }
     }
+
+    /// <summary>
+    /// Style « Machine à écrire » : combien de lettres de la ligne sont déjà tapées (même logique que sur Mac).
+    /// Chaque mot commence à s'écrire quand il s'allume (heure du mot, ou partage du temps de la ligne par
+    /// syllabes comme <see cref="LyricsFrame"/>), puis ses lettres arrivent vite (≤ 0,4 s, sans déborder).
+    /// Les longueurs sont comptées en caractères affichés (StringInfo), pas en unités UTF-16.
+    /// </summary>
+    public static class Typewriter
+    {
+        private static string[] Words(LyricLine line) =>
+            (line.Text ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+        /// <summary>Texte affiché : mots séparés par une seule espace (« ♪ » pour une ligne vide).</summary>
+        public static string Text(LyricLine line)
+        {
+            var words = Words(line);
+            return words.Length == 0 ? "♪" : string.Join(" ", words);
+        }
+
+        public static int Length(string s) => new StringInfo(s ?? "").LengthInTextElements;
+
+        /// <summary>Les <paramref name="count"/> premiers caractères affichés de <paramref name="s"/>.</summary>
+        public static string Prefix(string s, int count)
+        {
+            var info = new StringInfo(s ?? "");
+            int n = Math.Max(0, Math.Min(count, info.LengthInTextElements));
+            return n == 0 ? "" : info.SubstringByTextElements(0, n);
+        }
+
+        /// <summary>Heure où chaque mot commence à s'écrire, et fin de la ligne chantée.</summary>
+        public static (double[] Starts, double End) WordStarts(LyricLine line, double? next)
+        {
+            var words = Words(line);
+            if (words.Length == 0) return (new double[0], line.Time);
+            if (line.WordTimes != null && line.WordTimes.Length == words.Length)
+            {
+                double last = line.WordTimes[line.WordTimes.Length - 1];
+                double end = Math.Max(last + 0.3, Math.Min(next ?? last + 1, last + 1));
+                return (line.WordTimes, end);
+            }
+            var weights = words.Select(SungWord.Weight).ToArray();
+            double total = Math.Max(0.0001, weights.Sum());
+            double gap = (next ?? line.Time + 5) - line.Time;
+            double span = Math.Min(gap * 0.92, Math.Max(0.8, total * 0.2));
+            var starts = new double[words.Length];
+            double acc = 0;
+            for (int k = 0; k < words.Length; k++) { starts[k] = line.Time + span * acc / total; acc += weights[k]; }
+            return (starts, line.Time + span);
+        }
+
+        /// <summary>Nombre de caractères (espaces comprises) de <see cref="Text"/> à afficher à <paramref name="position"/>.</summary>
+        public static int Characters(LyricLine line, double? next, double position)
+        {
+            var words = Words(line);
+            if (words.Length == 0) return 1;   // « ♪ » tout de suite
+            if (position < line.Time) return 0;
+            var (starts, end) = WordStarts(line, next);
+            int count = 0;
+            for (int k = 0; k < words.Length; k++)
+            {
+                if (position < starts[k]) break;
+                if (k > 0) count++;   // l'espace avant le mot
+                int length = Length(words[k]);
+                double stop = k + 1 < words.Length ? starts[k + 1] : end;
+                double duration = Math.Min(0.4, Math.Max(0.04, (stop - starts[k]) * 0.85));
+                double fraction = Math.Min(1, (position - starts[k]) / duration);
+                int typed = Math.Min(length, Math.Max(1, (int)Math.Ceiling(length * fraction)));
+                count += typed;
+                if (typed < length) break;
+            }
+            return Math.Max(1, count);
+        }
+    }
+
+    /// <summary>
+    /// Style « Clip de rap » : les mots arrivent par paquets (3 mots ou ~14 lettres au plus),
+    /// comme les sous-titres des clips et des vidéos TikTok (même logique que sur Mac).
+    /// </summary>
+    public static class RapChunk
+    {
+        /// <summary>Mots affichés [Start, End[ quand <paramref name="lit"/> mots sont chantés.</summary>
+        public static (int Start, int End) Range(string[] words, int lit)
+        {
+            if (words == null || words.Length == 0) return (0, 0);
+            int last = Math.Min(words.Length, Math.Max(1, lit)) - 1;
+            int start = 0, count = 0, length = 0;
+            for (int i = 0; i <= last; i++)
+            {
+                if (count > 0 && (length + words[i].Length > 14 || count >= 3)) { start = i; count = 0; length = 0; }
+                count++;
+                length += words[i].Length + 1;
+            }
+            return (start, last + 1);
+        }
+    }
 }
