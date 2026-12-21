@@ -926,8 +926,12 @@ struct DepthStage: View {
         let cropW: CGFloat = 0.86
         let cropL = min(1 - cropW, max(0, s.midX - cropW / 2))
         let cardHn = 1 - cropTop
+        let clock = min(0.26 * H, 0.3 * W)
         var F = 0.6 * H / cardHn
         F = min(F, 0.42 * W / cropW)
+        // la tête doit rester assez bas pour que plus de la moitié de l'horloge se voie au-dessus
+        let topRoom = 0.05 * H + clock * 0.62
+        F = min(F, (0.88 * H - topRoom) / max(0.3, 1 - s.minY))
         let cardW = cropW * F, cardH = cardHn * F
         // l'artiste sur la ligne des tiers
         let subjectX = (side == .left ? 0.3 : 0.7) * W
@@ -935,10 +939,9 @@ struct DepthStage: View {
         cardX = min(W - cardW - 0.04 * W, max(0.04 * W, cardX))
         let cardY = 0.88 * H - cardH
         let ox = cardX - cropL * F, oy = cardY - cropTop * F
-        // l'horloge : sa moitié basse passe derrière la tête
-        let clock = min(0.3 * H, 0.32 * W)
+        // l'horloge : seul son bas passe derrière la tête
         let headTop = oy + s.minY * F
-        let clockY = min(cardY - clock * 0.05, max(0.06 * H + clock * 0.55, headTop + clock * 0.1))
+        let clockY = min(cardY, max(0.05 * H + clock * 0.5, headTop - clock * 0.12))
         return Layout(F: F, ox: ox, oy: oy, cropL: cropL, cropTop: cropTop, cropW: cropW,
                       cardX: cardX, cardY: cardY, cardW: cardW, cardH: cardH, clock: clock, clockY: clockY)
     }
