@@ -287,7 +287,7 @@ extension AppModel {
 
         let name = ShareFile.name(title: track.name, artist: track.primaryArtist)
         let fm = FileManager.default
-        let folders = [fm.urls(for: .picturesDirectory, in: .userDomainMask).first?.appendingPathComponent("Mixtape"),
+        let folders: [URL?] = [fm.urls(for: .picturesDirectory, in: .userDomainMask).first?.appendingPathComponent("Mixtape"),
                        fm.urls(for: .desktopDirectory, in: .userDomainMask).first,
                        fm.temporaryDirectory]
         var saved: URL?
