@@ -204,6 +204,12 @@ namespace Mixtape
             _wallpaper?.Scene.RefreshStyle();
         }
 
+        public void ApplyTheme()
+        {
+            _wallpaper?.Scene.RefreshTheme();
+            _mini?.RefreshTheme();
+        }
+
         public void ApplyCover()
         {
             if (_wallpaper != null) _wallpaper.Scene.CoverEnabled = Settings.Current.CoverEnabled;

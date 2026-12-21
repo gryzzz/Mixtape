@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Resource Include="mixtape.ico" />
+    <Resource Include="Emoji\*.png" />
   </ItemGroup>
 
 </Project>

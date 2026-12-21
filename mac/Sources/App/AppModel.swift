@@ -34,9 +34,23 @@ final class AppModel {
 
     // Pochette du morceau en cours
     var thumbnail: NSImage?
-    var art: ProcessedArtwork = .empty
-    var colors: [NSColor]
+    var art: ProcessedArtwork = .empty { didSet { refreshShownArt() } }
+    /// Pochette affichée : en niveaux de gris avec le thème noir et blanc
+    private(set) var shownArt: ProcessedArtwork = .empty
+    /// Couleurs tirées de la pochette
+    var artColors: [NSColor]
+    /// Couleurs utilisées partout (halo, accents), selon le thème choisi
+    var colors: [NSColor] { colorTheme.colors(art: artColors, custom: customColor) }
     var palette: [Color] { colors.map { Color(nsColor: $0) } }
+
+    // Thème de couleur
+    private(set) var colorTheme: ColorTheme = ColorTheme.saved
+    private(set) var customColor: NSColor = ColorTheme.savedCustom
+    // Emojis qui jaillissent avec les paroles
+    private(set) var emojisEnabled: Bool = UserDefaults.standard.object(forKey: "emojisEnabled") as? Bool ?? true
+    // Le titre en cours est-il dans « Titres likés » ? (nil = inconnu)
+    var liked: Bool?
+    @ObservationIgnored private var likedTrackID = ""
 
     // Panneaux
     var queue: [STrack] = []
@@ -106,7 +120,7 @@ final class AppModel {
         player = SpotifyPlayer()
         api = SpotifyAPI()
         lyrics = LyricsStore()
-        colors = Palette.defaultColors
+        artColors = Palette.defaultColors
         player.api = api
     }
 
@@ -163,12 +177,15 @@ final class AppModel {
         updateEconomy()
         ticks += 1
         if ticks % 8 == 0, showQueue, controlsVisible { refreshQueue() }
+        // le titre a pu être liké depuis l'app Spotify
+        if ticks % 15 == 0 { refreshLiked() }
     }
 
     private func trackChanged(_ track: TrackInfo) {
         showIntro(track)
         loadArtwork(track)
         lyrics.load(for: track)
+        refreshLiked()
         bpm = 0
         beatOffset = 0
         let id = track.id
@@ -186,6 +203,76 @@ final class AppModel {
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             refreshQueue()
+        }
+    }
+
+    // MARK: Thèmes de couleur
+
+    func setColorTheme(_ theme: ColorTheme) {
+        colorTheme = theme
+        UserDefaults.standard.set(theme.rawValue, forKey: "colorTheme")
+        refreshShownArt()
+    }
+
+    func setCustomColor(_ color: NSColor) {
+        guard let c = color.usingColorSpace(.sRGB) else { return }
+        customColor = c
+        UserDefaults.standard.set([c.redComponent, c.greenComponent, c.blueComponent], forKey: "customColor")
+        if colorTheme != .custom { setColorTheme(.custom) }
+    }
+
+    @ObservationIgnored private var grayTask: Task<Void, Never>?
+
+    private func refreshShownArt() {
+        grayTask?.cancel()
+        guard colorTheme == .mono else { shownArt = art; return }
+        let source = art
+        grayTask = Task {
+            let gray = await Task.detached(priority: .userInitiated) { source.grayscale() }.value
+            if Task.isCancelled { return }
+            withAnimation(.easeInOut(duration: 0.5)) { self.shownArt = gray }
+        }
+    }
+
+    func setEmojis(_ on: Bool) {
+        emojisEnabled = on
+        UserDefaults.standard.set(on, forKey: "emojisEnabled")
+    }
+
+    // MARK: J'aime
+
+    /// Vérifie si le titre en cours est déjà dans « Titres likés ».
+    func refreshLiked() {
+        guard let id = player.track?.id, id.hasPrefix("spotify:track:") else { liked = nil; return }
+        if id != likedTrackID { liked = nil; likedTrackID = id }
+        guard api.isConnected, api.hasAllPermissions else { return }
+        Task {
+            let saved = try? await api.isSaved(uri: id)
+            guard player.track?.id == id else { return }
+            liked = saved
+        }
+    }
+
+    func toggleLike() {
+        guard let track = player.track, track.id.hasPrefix("spotify:track:") else { return }
+        guard api.isConnected else {
+            showToast(T("Connecte Spotify dans les réglages pour liker des titres"))
+            return
+        }
+        guard api.hasAllPermissions else {
+            showToast(T("Reconnecte Spotify dans les réglages pour liker des titres"))
+            return
+        }
+        let newValue = !(liked ?? false)
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { liked = newValue }
+        Task {
+            do {
+                try await api.setSaved(uri: track.id, saved: newValue)
+                showToast(newValue ? T("Ajouté à tes Titres likés") : T("Retiré de tes Titres likés"))
+            } catch {
+                if player.track?.id == track.id { liked = !newValue }
+                showToast(T("Impossible de modifier tes Titres likés"))
+            }
         }
     }
 
@@ -378,7 +465,7 @@ final class AppModel {
             guard self.artworkKey == key else { return }
             self.thumbnail = NSImage(data: data)
             withAnimation(.easeInOut(duration: 0.8)) { self.art = quick }
-            if !quick.colors.isEmpty { self.colors = quick.colors }
+            if !quick.colors.isEmpty { self.artColors = quick.colors }
 
             // 2. Même pochette en haute définition (3000 px), remplacée en fondu
             guard let hiURL = await HighResArtwork.url(artist: track.primaryArtist, album: track.album),
@@ -415,13 +502,54 @@ final class AppModel {
             lang: L10n.lang,
             bpm: beatEnabled ? bpm : 0,
             beatOffset: beatOffset,
-            lyricsStyle: lyricsStyle.rawValue
+            lyricsStyle: lyricsStyle.rawValue,
+            mono: colorTheme == .mono,
+            emojis: emojisEnabled
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }
 }
 
 /// Vérifie les nouvelles versions publiées sur GitHub.
+/// Thème de couleur du halo et des accents.
+enum ColorTheme: String, CaseIterable {
+    case artwork, neon, mono, custom
+
+    var title: String {
+        switch self {
+        case .artwork: return T("Pochette")
+        case .neon: return T("Néon")
+        case .mono: return T("Noir et blanc")
+        case .custom: return T("Ma couleur")
+        }
+    }
+
+    func colors(art: [NSColor], custom: NSColor) -> [NSColor] {
+        switch self {
+        case .artwork:
+            return art.isEmpty ? Palette.defaultColors : art
+        case .neon:
+            return [NSColor(srgbRed: 0.0, green: 0.92, blue: 1.0, alpha: 1),
+                    NSColor(srgbRed: 1.0, green: 0.18, blue: 0.86, alpha: 1)]
+        case .mono:
+            return [NSColor(srgbRed: 0.96, green: 0.96, blue: 0.96, alpha: 1),
+                    NSColor(srgbRed: 0.62, green: 0.62, blue: 0.62, alpha: 1)]
+        case .custom:
+            return [custom, custom.blended(withFraction: 0.4, of: .white) ?? custom]
+        }
+    }
+
+    static var saved: ColorTheme {
+        ColorTheme(rawValue: UserDefaults.standard.string(forKey: "colorTheme") ?? "") ?? .artwork
+    }
+
+    static var savedCustom: NSColor {
+        let c = UserDefaults.standard.array(forKey: "customColor") as? [Double] ?? [0.2, 0.55, 1.0]
+        guard c.count == 3 else { return .systemBlue }
+        return NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
+    }
+}
+
 enum Updater {
     static let repo = "gryzzz/mixtape"
     static var releasesPage: URL { URL(string: "https://github.com/\(repo)/releases/latest")! }

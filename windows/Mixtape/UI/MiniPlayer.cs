@@ -24,6 +24,10 @@ namespace Mixtape.UI
         private readonly StackPanel _updateBox = new StackPanel { Visibility = Visibility.Collapsed };
         private readonly StackPanel _controlsRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        private readonly TextBlock _heart = Ui.Icon("\uEB51", 18, Ui.White(0.75));
+        private readonly ScaleTransform _heartScale = new ScaleTransform(1, 1);
+        private readonly TextBlock _likeMessage = Ui.Text("", 11, FontWeights.SemiBold, Ui.White(0.75));
+        private readonly DispatcherTimer _messageTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
 
         public MiniPlayer(AppHost host)
         {
@@ -45,6 +49,7 @@ namespace Mixtape.UI
             var head = new Grid();
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(_art);
             var names = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             _title.TextWrapping = TextWrapping.Wrap;
@@ -53,7 +58,32 @@ namespace Mixtape.UI
             names.Children.Add(_artist);
             Grid.SetColumn(names, 1);
             head.Children.Add(names);
+
+            // Cœur « J'aime »
+            _heart.RenderTransformOrigin = new Point(0.5, 0.5);
+            _heart.RenderTransform = _heartScale;
+            var heartButton = Ui.Clickable(_heart, async () =>
+            {
+                var ease = new System.Windows.Media.Animation.BackEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut, Amplitude = 0.8 };
+                var pop = new System.Windows.Media.Animation.DoubleAnimation(1.35, 1, TimeSpan.FromSeconds(0.35)) { EasingFunction = ease };
+                _heartScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+                _heartScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
+                var msg = await _np.ToggleLikeAsync();
+                if (!string.IsNullOrEmpty(msg)) ShowMessage(msg);
+            }, 16, null, Ui.White(0.08), new Thickness(7));
+            heartButton.VerticalAlignment = VerticalAlignment.Center;
+            heartButton.Margin = new Thickness(8, 0, 0, 0);
+            heartButton.ToolTip = L.T("Ajouter à tes Titres likés");
+            Grid.SetColumn(heartButton, 2);
+            head.Children.Add(heartButton);
             root.Children.Add(head);
+
+            _likeMessage.Margin = new Thickness(2, 8, 0, 0);
+            _likeMessage.TextWrapping = TextWrapping.Wrap;
+            _likeMessage.Visibility = Visibility.Collapsed;
+            root.Children.Add(_likeMessage);
+            _messageTimer.Tick += (s3, e3) => { _messageTimer.Stop(); _likeMessage.Visibility = Visibility.Collapsed; };
+            _np.LikedChanged += UpdateHeart;
 
             // Barre de progression
             var barBack = new Border { CornerRadius = new CornerRadius(2), Height = 4, Background = Ui.White(0.18) };
@@ -156,6 +186,29 @@ namespace Mixtape.UI
             _np.ArtworkChanged += () => { if (IsVisible) Refresh(); };
         }
 
+        private void ShowMessage(string text)
+        {
+            _likeMessage.Text = text;
+            _likeMessage.Visibility = Visibility.Visible;
+            _messageTimer.Stop();
+            _messageTimer.Start();
+        }
+
+        private void UpdateHeart()
+        {
+            bool on = _np.Liked == true;
+            _heart.Text = on ? "\uEB52" : "\uEB51";
+            _heart.Foreground = on ? Ui.Solid(Accent) : Ui.White(0.75);
+        }
+
+        private Color Accent => Themes.Current(_np.Art?.Colors)[0];
+
+        public void RefreshTheme()
+        {
+            UpdateHeart();
+            Refresh();
+        }
+
         private void BuildControls()
         {
             _controlsRow.Children.Clear();
@@ -245,8 +298,8 @@ namespace Mixtape.UI
             _total.Text = Format(dur);
             double width = Math.Max(0, _bar.ActualWidth - 12);
             _barFill.Width = dur > 0 ? Math.Max(4, width * Math.Clamp(pos / dur, 0, 1)) : 4;
-            var c = _np.Art?.Colors?.Length > 0 ? _np.Art.Colors[0] : ArtworkService.DefaultColors[0];
-            _barFill.Background = Ui.Solid(c);
+            _barFill.Background = Ui.Solid(Accent);
+            UpdateHeart();
         }
 
         private static string Format(double s)

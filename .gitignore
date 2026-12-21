@@ -6,3 +6,4 @@ windows/**/obj/
 windows/publish/
 windows/dist/
 *.user
+__pycache__/

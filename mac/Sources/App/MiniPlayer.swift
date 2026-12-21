@@ -31,6 +31,7 @@ struct MiniPlayerView: View {
                         .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                HeartButton(size: 17)
             }
 
             TimelineView(.periodic(from: .now, by: 0.5)) { context in

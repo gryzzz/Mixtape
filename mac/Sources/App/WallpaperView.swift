@@ -16,7 +16,7 @@ struct WallpaperView: View {
 
         ZStack {
             // Pochette nette en mode « profondeur », floutée sinon
-            AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
+            AmbientBackground(image: depth ? model.shownArt.sharp : model.shownArt.blurred, colors: model.colors)
             EdgeGlow(colors: model.colors, driver: model.glowDriver)
 
             ClockView(size: depth ? 210 : 170)
@@ -25,7 +25,7 @@ struct WallpaperView: View {
                 .allowsHitTesting(false)
 
             // L'artiste passe DEVANT l'horloge
-            AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
+            AmbientBackground(image: depth ? model.shownArt.cutout : nil, colors: [], foreground: true)
 
             if let intro = model.intro {
                 TrackIntro(title: intro.name, artist: intro.artist, accent: model.palette[0])
@@ -41,7 +41,8 @@ struct WallpaperView: View {
 
             if model.showLyrics && model.lyricsStyle == .minimal, case .synced(let lines) = model.lyrics.state {
                 StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
-                             style: .minimal, accent: model.palette[0], paused: model.economy)
+                             style: .minimal, accent: model.palette[0], paused: model.economy,
+                             emojis: model.emojisEnabled)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.horizontal, 160)
                     .padding(.bottom, insets.bottom + (model.controlsVisible ? 110 : 50))
@@ -61,7 +62,7 @@ struct WallpaperView: View {
                     .transition(.opacity)
             }
 
-            FloatingCover(image: cover ? model.art.sharp : nil, driver: model.glowDriver)
+            FloatingCover(image: cover ? model.shownArt.sharp : nil, driver: model.glowDriver)
                 .frame(width: 380, height: 380)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 .padding(.trailing, insets.trailing + 70)
@@ -112,7 +113,8 @@ struct WallpaperView: View {
                          position: { model.player.currentPosition(at: $0) },
                          style: model.lyricsStyle,
                          accent: model.palette[0],
-                         paused: model.economy)
+                         paused: model.economy,
+                         emojis: model.emojisEnabled)
         case .loading:
             NowPlayingTitle(title: title, artist: artist, subtitle: T("Recherche des paroles…"))
         case .instrumental:
@@ -137,13 +139,13 @@ struct PreviewScene: View {
             let depth = model.depthActive
             let cover = model.coverActive
             ZStack {
-                AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
+                AmbientBackground(image: depth ? model.shownArt.sharp : model.shownArt.blurred, colors: model.colors)
                 EdgeGlow(colors: model.colors, thickness: 120 * s)
                 ClockView(size: (depth ? 210 : 170) * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, 40 * s)
-                AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
-                FloatingCover(image: cover ? model.art.sharp : nil)
+                AmbientBackground(image: depth ? model.shownArt.cutout : nil, colors: [], foreground: true)
+                FloatingCover(image: cover ? model.shownArt.sharp : nil)
                     .frame(width: 380 * s, height: 380 * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .padding(.trailing, 70 * s)
@@ -151,7 +153,8 @@ struct PreviewScene: View {
                 Group {
                     if case .synced(let lines) = model.lyrics.state {
                         StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
-                                     style: model.lyricsStyle, scale: s, accent: model.palette[0])
+                                     style: model.lyricsStyle, scale: s, accent: model.palette[0],
+                                     emojis: model.emojisEnabled)
                     } else {
                         NowPlayingTitle(title: model.player.track?.name ?? "Mixtape",
                                         artist: model.player.track?.artist ?? "Spotify", fontSize: 80 * s)

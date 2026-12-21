@@ -116,6 +116,24 @@ struct PreferencesView: View {
                    { model.coverEnabled }, { model.setCover($0) })
             toggle(T("Halo au rythme du son"), "waveform",
                    { model.beatEnabled }, { model.setBeat($0) })
+            toggle(T("Emojis avec les paroles"), "face.smiling",
+                   { model.emojisEnabled }, { model.setEmojis($0) })
+        }
+
+        card {
+            Text(T("Thème de couleur")).font(.system(size: 13, weight: .semibold))
+            HStack(spacing: 10) {
+                ForEach(ColorTheme.allCases, id: \.self) { theme in
+                    ThemeChip(theme: theme, colors: theme.colors(art: model.artColors, custom: model.customColor),
+                              selected: model.colorTheme == theme) { model.setColorTheme(theme) }
+                }
+            }
+            if model.colorTheme == .custom {
+                ColorPicker(T("Ma couleur"), selection: Binding(
+                    get: { Color(nsColor: model.customColor) },
+                    set: { model.setCustomColor(NSColor($0)) }), supportsOpacity: false)
+                    .font(.system(size: 13))
+            }
         }
 
         card {
@@ -254,6 +272,34 @@ struct PreferencesView: View {
 }
 
 /// Encadré « nouvelle version » avec le bouton Installer (réglages et mini-lecteur).
+/// Pastille cliquable qui montre les deux couleurs d'un thème.
+struct ThemeChip: View {
+    let theme: ColorTheme
+    let colors: [NSColor]
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Circle()
+                    .fill(LinearGradient(colors: colors.map { Color(nsColor: $0) },
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 34, height: 34)
+                    .overlay(Circle().strokeBorder(.white.opacity(selected ? 0.95 : 0.15), lineWidth: selected ? 2.5 : 1))
+                    .shadow(color: Color(nsColor: colors.first ?? .white).opacity(selected ? 0.6 : 0), radius: 8)
+                Text(theme.title)
+                    .font(.system(size: 11, weight: selected ? .bold : .medium))
+                    .foregroundStyle(.white.opacity(selected ? 1 : 0.7))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct UpdateBox: View {
     @Environment(AppModel.self) var model
 

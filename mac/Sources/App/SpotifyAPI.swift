@@ -164,7 +164,7 @@ enum APIError: LocalizedError {
 final class SpotifyAPI {
     static let port: UInt16 = 8898
     static let redirectURI = "http://127.0.0.1:8898/callback"
-    static let scopes = "user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative"
+    static let scopes = "user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read user-library-modify"
 
     private static let clientKey = "spotifyClientID"
     private static let refreshKey = "spotifyRefreshToken"
@@ -470,6 +470,17 @@ final class SpotifyAPI {
             }
             return
         }
+    }
+
+    // MARK: Titres likés (endpoint « bibliothèque » de 2026)
+
+    func isSaved(uri: String) async throws -> Bool {
+        let res: [Bool]? = try await get("/me/library/contains", ["uris": uri])
+        return res?.first ?? false
+    }
+
+    func setSaved(uri: String, saved: Bool) async throws {
+        try await send(saved ? "PUT" : "DELETE", "/me/library", ["uris": uri])
     }
 
     func addToQueue(uri: String) async throws {

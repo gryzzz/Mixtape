@@ -52,6 +52,10 @@ struct SharedState: Codable, Equatable {
     var bpm: Double?
     var beatOffset: Double?
     var lyricsStyle: String?
+    /// Thème noir et blanc : fond et pochette en niveaux de gris
+    var mono: Bool?
+    /// Emojis qui jaillissent avec les paroles
+    var emojis: Bool?
 }
 
 enum Palette {
@@ -69,6 +73,22 @@ struct ProcessedArtwork: @unchecked Sendable {
     let colors: [NSColor]
 
     static let empty = ProcessedArtwork(blurred: nil, sharp: nil, cutout: nil, colors: [])
+
+    /// Même pochette en niveaux de gris (thème noir et blanc). La transparence est gardée.
+    func grayscale() -> ProcessedArtwork {
+        ProcessedArtwork(blurred: blurred.flatMap(Self.gray), sharp: sharp.flatMap(Self.gray),
+                         cutout: cutout.flatMap(Self.gray), colors: colors)
+    }
+
+    private static func gray(_ image: CGImage) -> CGImage? {
+        let w = image.width, h = image.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceGray(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return image }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage() ?? image
+    }
 }
 
 /// Flou + couleurs calculés UNE fois par morceau, en arrière-plan.

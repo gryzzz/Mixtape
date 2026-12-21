@@ -31,6 +31,8 @@ struct ControlBar: View {
                         .lineLimit(1)
                 }
                 .frame(width: 165, alignment: .leading)
+
+                HeartButton(size: 15)
             }
 
             // Lecture
@@ -239,5 +241,34 @@ struct GlassPanel: ViewModifier {
 extension View {
     func glassPanel(corner: CGFloat = 22) -> some View {
         modifier(GlassPanel(corner: corner))
+    }
+}
+
+
+/// Cœur « J'aime » : ajoute ou retire le titre en cours de « Titres likés ».
+struct HeartButton: View {
+    @Environment(AppModel.self) var model
+    var size: CGFloat = 15
+
+    @State private var bump = false
+
+    var body: some View {
+        let on = model.liked == true
+        Button {
+            model.toggleLike()
+            bump = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { bump = false }
+        } label: {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(on ? model.palette[0] : Color.white.opacity(0.75))
+                .scaleEffect(bump ? 1.35 : 1)
+                .animation(.spring(response: 0.25, dampingFraction: 0.45), value: bump)
+                .frame(width: size * 2, height: size * 2)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.player.track == nil)
+        .help(on ? T("Retirer de tes Titres likés") : T("Ajouter à tes Titres likés"))
     }
 }

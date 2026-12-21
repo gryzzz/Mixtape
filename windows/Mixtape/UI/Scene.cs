@@ -71,6 +71,13 @@ namespace Mixtape.UI
             = new List<(DependencyObject, DependencyProperty, double, double, double)>();
 
         private SolidColorBrush _accent = Ui.Solid(ArtworkService.DefaultColors[0]);
+
+        // Emoji qui jaillit à côté d'un mot (au plus un par ligne)
+        private FrameworkElement _emoji;
+        private int _emojiIndex = -1;
+        private bool _emojiFired;
+        private TextBlock _karaokeCurrent;
+        private readonly Canvas _minimalEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
         private List<TextBlock> _words = new List<TextBlock>();
         private LyricsFrame _frame = new LyricsFrame(-2, "", "", 0);
         private bool _coverEnabled = true;
@@ -172,9 +179,12 @@ namespace Mixtape.UI
             // ── Style « Discret » : une ligne en bas ───────────────
             _minimalText = Ui.Text("", 34, FontWeights.Bold, Ui.White(), Ui.Condensed);
             _minimalText.TextTrimming = TextTrimming.CharacterEllipsis;
+            var minimalGrid = new Grid();
+            minimalGrid.Children.Add(_minimalText);
+            minimalGrid.Children.Add(_minimalEmojiHost);
             _minimal = new Border
             {
-                Child = _minimalText,
+                Child = minimalGrid,
                 CornerRadius = new CornerRadius(30),
                 Background = Ui.Black(0.35),
                 BorderThickness = new Thickness(1),
@@ -252,7 +262,7 @@ namespace Mixtape.UI
             };
             Children.Add(_badge);
 
-            SetColors(ArtworkService.DefaultColors);
+            SetColors(Themes.Current(null));
             ApplyLayout();
 
             _np.TrackChanged += OnTrack;
@@ -423,7 +433,7 @@ namespace Mixtape.UI
             {
                 var target = _useA ? _bgB : _bgA;
                 var old = _useA ? _bgA : _bgB;
-                target.Source = art.Blurred;
+                target.Source = Themes.Mono ? Gray(art.Blurred) : art.Blurred;
                 var punch = new ScaleTransform(1.12, 1.12);
                 target.RenderTransformOrigin = new Point(0.5, 0.5);
                 target.RenderTransform = punch;
@@ -434,11 +444,29 @@ namespace Mixtape.UI
                 Ui.FadeTo(old, 0, 1.0);
                 _useA = !_useA;
 
-                if (art.Sharp != null) _cover.Background = new ImageBrush(art.Sharp) { Stretch = Stretch.UniformToFill };
-                SetColors(art.Colors.Length > 0 ? art.Colors : ArtworkService.DefaultColors);
+                if (art.Sharp != null)
+                    _cover.Background = new ImageBrush(Themes.Mono ? Gray(art.Sharp) : art.Sharp) { Stretch = Stretch.UniformToFill };
+                SetColors(Themes.Current(art.Colors));
             }
+            else SetColors(Themes.Current(null));
             Ui.FadeTo(_cover, CoverVisible ? 1 : 0, 0.6);
             ApplyLayout();
+        }
+
+        /// <summary>Le thème de couleur a changé dans les réglages.</summary>
+        public void RefreshTheme() => OnArtwork();
+
+        /// <summary>Thème noir et blanc : la pochette en niveaux de gris.</summary>
+        private static BitmapSource Gray(BitmapSource src)
+        {
+            if (src == null) return null;
+            try
+            {
+                var g = new FormatConvertedBitmap(src, PixelFormats.Gray8, null, 0);
+                g.Freeze();
+                return g;
+            }
+            catch { return src; }
         }
 
         private void SetColors(Color[] colors)
@@ -515,6 +543,7 @@ namespace Mixtape.UI
             if (newLine) BuildLine(frame);
 
             int lit = frame.Index < 0 ? _words.Count : frame.Lit;
+            if (frame.Index >= 0 && lit > _emojiIndex) FireEmoji();
             for (int i = 0; i < _words.Count; i++)
             {
                 var w = _words[i];
@@ -531,6 +560,69 @@ namespace Mixtape.UI
                     w.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.25)));
                 }
             }
+        }
+
+        // ── Emojis ─────────────────────────────────────────────────
+
+        private void ResetEmoji()
+        {
+            _emoji = null;
+            _emojiIndex = int.MaxValue;
+            _emojiFired = false;
+        }
+
+        /// <summary>Point d'accroche de taille nulle en haut à droite d'un mot : ne change pas la mise en page.</summary>
+        private Canvas EmojiAnchor(string emoji, double size, double dx, double dy)
+        {
+            var canvas = new Canvas
+            {
+                Width = 0, Height = 0,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+            };
+            _emoji = EmojiImages.Create(emoji, size);
+            Canvas.SetLeft(_emoji, dx);
+            Canvas.SetTop(_emoji, dy);
+            canvas.Children.Add(_emoji);
+            return canvas;
+        }
+
+        /// <summary>L'emoji surgit quand son mot est chanté, puis s'envole et disparaît.</summary>
+        private void FireEmoji()
+        {
+            if (_emoji == null || _emojiFired) return;
+            _emojiFired = true;
+            var e = _emoji;
+            double size = e.Width;
+            var scale = new ScaleTransform(0.2, 0.2);
+            var rotate = new RotateTransform(-30);
+            var move = new TranslateTransform();
+            e.RenderTransformOrigin = new Point(0.5, 0.5);
+            e.RenderTransform = new TransformGroup { Children = { scale, rotate, move } };
+
+            var pop = new ElasticEase { EasingMode = EasingMode.EaseOut, Oscillations = 1, Springiness = 4 };
+            var d = TimeSpan.FromSeconds(0.45);
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.2, 1, d) { EasingFunction = pop });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.2, 1, d) { EasingFunction = pop });
+
+            // puis il s'envole en s'effaçant
+            var later = TimeSpan.FromSeconds(1.4);
+            var fly = TimeSpan.FromSeconds(0.9);
+            var easeIn = new QuadraticEase { EasingMode = EasingMode.EaseIn };
+            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -size * 1.3, fly) { BeginTime = later, EasingFunction = easeIn });
+            var turn = new DoubleAnimationUsingKeyFrames();
+            turn.KeyFrames.Add(new LinearDoubleKeyFrame(-30, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            turn.KeyFrames.Add(new EasingDoubleKeyFrame(10, KeyTime.FromTimeSpan(d), pop));
+            turn.KeyFrames.Add(new LinearDoubleKeyFrame(10, KeyTime.FromTimeSpan(later)));
+            turn.KeyFrames.Add(new LinearDoubleKeyFrame(22, KeyTime.FromTimeSpan(later + fly)));
+            rotate.BeginAnimation(RotateTransform.AngleProperty, turn);
+            var appear = new DoubleAnimationUsingKeyFrames();
+            appear.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            appear.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.15))));
+            appear.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(later)));
+            appear.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(later + fly), easeIn));
+            e.BeginAnimation(OpacityProperty, appear);
         }
 
         /// <summary>Ligne en cours : mots allumés en couleur, les autres en blanc.</summary>
@@ -552,6 +644,8 @@ namespace Mixtape.UI
             if (newLine)
             {
                 _karaoke.Children.Clear();
+                _karaokeCurrent = null;
+                ResetEmoji();
                 for (int i = Math.Max(0, index - 2); i <= Math.Min(lines.Count - 1, index + 2); i++)
                 {
                     var text = string.IsNullOrWhiteSpace(lines[i].Text) ? "♪" : lines[i].Text;
@@ -562,21 +656,51 @@ namespace Mixtape.UI
                     tb.TextAlignment = TextAlignment.Center;
                     tb.TextTrimming = TextTrimming.None;
                     tb.Margin = new Thickness(0, 10, 0, 10);
-                    tb.Tag = current ? "current" : null;
+                    if (current)
+                    {
+                        _karaokeCurrent = tb;
+                        var pick = Settings.Current.EmojisEnabled ? EmojiWords.Pick(text) : null;
+                        if (pick != null)
+                        {
+                            var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+                            host.Children.Add(tb);
+                            host.Children.Add(EmojiAnchor(pick.Value.Emoji, 50, 12, -18));
+                            _emojiIndex = pick.Value.Index;
+                            _karaoke.Children.Add(host);
+                            continue;
+                        }
+                    }
                     _karaoke.Children.Add(tb);
                 }
                 var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
                 _karaokeShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(40, 0, TimeSpan.FromSeconds(0.45)) { EasingFunction = ease });
             }
-            foreach (var child in _karaoke.Children)
-                if (child is TextBlock tb && tb.Tag as string == "current")
-                    FillRuns(tb, frame.Current, frame.Lit, _accent, Ui.White());
+            if (_karaokeCurrent != null)
+            {
+                FillRuns(_karaokeCurrent, frame.Current, frame.Lit, _accent, Ui.White());
+                if (frame.Index >= 0 && frame.Lit > _emojiIndex) FireEmoji();
+            }
         }
 
         /// <summary>Discret : une seule ligne en bas.</summary>
         private void UpdateMinimal(LyricsFrame frame, bool newLine)
         {
             FillRuns(_minimalText, frame.Current, frame.Index < 0 ? 99 : frame.Lit, Ui.White(), Ui.White(0.4));
+            if (newLine)
+            {
+                ResetEmoji();
+                _minimalEmojiHost.Children.Clear();
+                var pick = Settings.Current.EmojisEnabled && frame.Index >= 0 ? EmojiWords.Pick(frame.Current) : null;
+                if (pick != null)
+                {
+                    _emoji = EmojiImages.Create(pick.Value.Emoji, 34);
+                    Canvas.SetLeft(_emoji, 0);
+                    Canvas.SetTop(_emoji, -26);
+                    _minimalEmojiHost.Children.Add(_emoji);
+                    _emojiIndex = pick.Value.Index;
+                }
+            }
+            if (frame.Index >= 0 && frame.Lit > _emojiIndex) FireEmoji();
             if (newLine && !_introVisible)
             {
                 _minimal.Opacity = 0;
@@ -589,6 +713,8 @@ namespace Mixtape.UI
         {
             _lyrics.Children.Clear();
             _words = new List<TextBlock>();
+            ResetEmoji();
+            var pick = Settings.Current.EmojisEnabled && frame.Index >= 0 ? EmojiWords.Pick(frame.Current) : null;
             var words = frame.Current.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var rows = new List<List<string>>();
             var current = new List<string>();
@@ -617,7 +743,15 @@ namespace Mixtape.UI
                     tb.Opacity = 0;
                     tb.RenderTransformOrigin = new Point(0.5, 1);
                     tb.RenderTransform = new ScaleTransform(0.55, 0.55);
-                    panel.Children.Add(tb);
+                    if (pick != null && pick.Value.Index == _words.Count)
+                    {
+                        var host = new Grid();
+                        host.Children.Add(tb);
+                        host.Children.Add(EmojiAnchor(pick.Value.Emoji, 64, -4, -30));
+                        _emojiIndex = pick.Value.Index;
+                        panel.Children.Add(host);
+                    }
+                    else panel.Children.Add(tb);
                     _words.Add(tb);
                 }
                 _lyrics.Children.Add(panel);

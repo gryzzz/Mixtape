@@ -59,7 +59,7 @@ namespace Mixtape.Core
     {
         public const int Port = 8898;
         public const string RedirectUri = "http://127.0.0.1:8898/callback";
-        public const string Scopes = "user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative";
+        public const string Scopes = "user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read user-library-modify";
 
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         private string _accessToken;
@@ -367,6 +367,30 @@ namespace Mixtape.Core
                 body = JsonSerializer.Serialize(new { context_uri = uri });
             return Send(HttpMethod.Put, "/me/player/play", body);
         }
+
+        // ── Titres likés (endpoint « bibliothèque » de 2026) ─────────
+
+        /// <summary>Lien spotify:track:… du titre en cours et son nom (Windows ne le donne pas).</summary>
+        public async Task<(string uri, string name)?> CurrentTrack()
+        {
+            using var doc = await Send(HttpMethod.Get, "/me/player/currently-playing");
+            if (doc == null) return null;
+            if (!doc.RootElement.TryGetProperty("item", out var item) || item.ValueKind != JsonValueKind.Object) return null;
+            var uri = item.TryGetProperty("uri", out var u) ? u.GetString() : null;
+            var name = item.TryGetProperty("name", out var n) ? n.GetString() : "";
+            if (uri == null || !uri.StartsWith("spotify:track:")) return null;
+            return (uri, name);
+        }
+
+        public async Task<bool> IsSaved(string uri)
+        {
+            using var doc = await Send(HttpMethod.Get, "/me/library/contains?uris=" + Uri.EscapeDataString(uri));
+            if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0) return false;
+            return doc.RootElement[0].ValueKind == JsonValueKind.True;
+        }
+
+        public Task SetSaved(string uri, bool saved) =>
+            Send(saved ? HttpMethod.Put : HttpMethod.Delete, "/me/library?uris=" + Uri.EscapeDataString(uri));
 
         public Task SetShuffle(bool on) => Send(HttpMethod.Put, "/me/player/shuffle?state=" + (on ? "true" : "false"));
 

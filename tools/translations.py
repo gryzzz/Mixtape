@@ -146,6 +146,19 @@ T = {
 "Économiseur": ("Screen saver", "Schermbeveiliging"),
 "Économiseur d'écran": ("Screen saver", "Schermbeveiliging"),
 "Écran": ("Screen", "Scherm"),
+"Pochette": ("Artwork", "Hoes"),
+"Néon": ("Neon", "Neon"),
+"Noir et blanc": ("Black & white", "Zwart-wit"),
+"Ma couleur": ("My color", "Mijn kleur"),
+"Thème de couleur": ("Color theme", "Kleurthema"),
+"Emojis avec les paroles": ("Emojis with lyrics", "Emoji's bij de songtekst"),
+"Ajouté à tes Titres likés": ("Added to your Liked Songs", "Toegevoegd aan je Gelikete nummers"),
+"Retiré de tes Titres likés": ("Removed from your Liked Songs", "Verwijderd uit je Gelikete nummers"),
+"Ajouter à tes Titres likés": ("Add to your Liked Songs", "Toevoegen aan je Gelikete nummers"),
+"Retirer de tes Titres likés": ("Remove from your Liked Songs", "Verwijderen uit je Gelikete nummers"),
+"Impossible de modifier tes Titres likés": ("Couldn't update your Liked Songs", "Kon je Gelikete nummers niet aanpassen"),
+"Connecte Spotify dans les réglages pour liker des titres": ("Connect Spotify in settings to like songs", "Verbind Spotify in de instellingen om nummers te liken"),
+"Reconnecte Spotify dans les réglages pour liker des titres": ("Reconnect Spotify in settings to like songs", "Verbind Spotify opnieuw in de instellingen om nummers te liken"),
 }
 
 import os, json, sys

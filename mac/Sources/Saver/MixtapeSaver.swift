@@ -58,6 +58,9 @@ final class SaverModel {
     var state: SharedState?
     var connected = true
     var art: ProcessedArtwork = .empty
+    var emojisEnabled = true
+    @ObservationIgnored private var rawArt: ProcessedArtwork = .empty
+    @ObservationIgnored private var mono = false
     var colors: [NSColor] = Palette.defaultColors
     var depthEnabled = true
     var coverEnabled = true
@@ -166,6 +169,12 @@ final class SaverModel {
 
         if let d = s.depth, d != depthEnabled { depthEnabled = d }
         if let c = s.cover, c != coverEnabled { coverEnabled = c }
+        if let e = s.emojis, e != emojisEnabled { emojisEnabled = e }
+        let wantMono = s.mono ?? false
+        if wantMono != mono {
+            mono = wantMono
+            applyArt(rawArt)
+        }
 
         let newColors = s.colors.map(\.nsColor)
         if !newColors.isEmpty, newColors != colors { colors = newColors }
@@ -192,7 +201,17 @@ final class SaverModel {
                 ArtworkProcessing.process(data)
             }.value
             guard self.artworkKey == urlString else { return }
-            self.art = processed
+            self.rawArt = processed
+            self.applyArt(processed)
+        }
+    }
+
+    /// Affiche la pochette, en niveaux de gris si le thème noir et blanc est choisi.
+    private func applyArt(_ source: ProcessedArtwork) {
+        guard mono else { art = source; return }
+        Task {
+            let gray = await Task.detached(priority: .utility) { source.grayscale() }.value
+            if self.mono { self.art = gray }
         }
     }
 }
@@ -341,7 +360,8 @@ struct SaverRootView: View {
             if let lines = state.lyrics, !lines.isEmpty {
                 StyledLyrics(lines: lines, position: { model.position(at: $0) },
                              style: model.lyricsStyle == .minimal ? .karaoke : model.lyricsStyle,
-                             scale: s, accent: Color(nsColor: model.colors[0]))
+                             scale: s, accent: Color(nsColor: model.colors[0]),
+                             emojis: model.emojisEnabled)
             } else {
                 NowPlayingTitle(title: state.title, artist: state.artist, fontSize: 80 * s)
             }

@@ -535,12 +535,13 @@ struct LyricsDisplay: View {
     var fontSize: CGFloat = 104
     var accent: Color = .white
     var paused = false
+    var emojis = true
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.08)) { context in
             // Léger décalage en avance : le mot apparaît pile avec la voix
             let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
-            StackedLyricsView(data: frame, fontSize: fontSize, accent: accent)
+            StackedLyricsView(data: frame, fontSize: fontSize, accent: accent, emojis: emojis)
                 .equatable()
         }
     }
@@ -551,11 +552,13 @@ struct StackedLyricsView: View, Equatable {
     let data: LyricsFrame
     let fontSize: CGFloat
     let accent: Color
+    var emojis = true
 
     var body: some View {
         VStack(spacing: fontSize * 0.25) {
             WordStack(text: data.current, litWords: data.index < 0 ? 1 : data.litWords,
-                      fontSize: fontSize, accent: accent)
+                      fontSize: fontSize, accent: accent,
+                      emoji: emojis && data.index >= 0 ? EmojiWords.pick(data.current) : nil)
                 .id(data.index)
                 .transition(.asymmetric(
                     insertion: .opacity,
@@ -586,6 +589,7 @@ struct WordStack: View {
     let litWords: Int
     let fontSize: CGFloat
     let accent: Color
+    var emoji: (index: Int, emoji: String)? = nil
 
     /// Range les mots en lignes de ~14 caractères (3 mots maximum).
     private var rows: [[WordItem]] {
@@ -624,6 +628,12 @@ struct WordStack: View {
                             .blur(radius: lit ? 0 : 10)
                             .animation(.spring(response: 0.3, dampingFraction: 0.62), value: lit)
                             .animation(.easeOut(duration: 0.25), value: active)
+                            .overlay(alignment: .topTrailing) {
+                                if let emoji, emoji.index == item.index {
+                                    EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.62, active: lit)
+                                        .offset(x: fontSize * 0.55, y: -fontSize * 0.28)
+                                }
+                            }
                     }
                 }
             }
@@ -692,21 +702,24 @@ struct StyledLyrics: View {
     var accent: Color = .white
     /// Mode économie : plus de mise à jour tant que personne ne regarde
     var paused = false
+    /// Emojis qui jaillissent à côté de certains mots
+    var emojis = true
 
     var body: some View {
         switch style {
         case .giant:
-            LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent, paused: paused)
+            LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent,
+                          paused: paused, emojis: emojis)
         case .karaoke, .minimal:
             TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.08)) { context in
                 let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
                 if style == .karaoke {
                     KaraokeLyricsView(lines: lines, index: frame.index, litWords: frame.litWords,
-                                      scale: scale, accent: accent)
+                                      scale: scale, accent: accent, emojis: emojis)
                         .equatable()
                 } else {
                     MinimalLyricsView(text: frame.current, index: frame.index, litWords: frame.litWords,
-                                      scale: scale, accent: accent)
+                                      scale: scale, accent: accent, emojis: emojis)
                         .equatable()
                 }
             }
@@ -721,9 +734,11 @@ struct KaraokeLyricsView: View, Equatable {
     let litWords: Int
     let scale: CGFloat
     let accent: Color
+    var emojis = true
 
     static func == (a: Self, b: Self) -> Bool {
-        a.index == b.index && a.litWords == b.litWords && a.scale == b.scale && a.accent == b.accent && a.lines.count == b.lines.count
+        a.index == b.index && a.litWords == b.litWords && a.scale == b.scale && a.accent == b.accent
+            && a.lines.count == b.lines.count && a.emojis == b.emojis
     }
 
     var body: some View {
@@ -754,6 +769,12 @@ struct KaraokeLyricsView: View, Equatable {
             .font(.system(size: 58 * scale, weight: .black).width(.condensed))
             .lineLimit(2)
             .minimumScaleFactor(0.5)
+            .overlay(alignment: .trailing) {
+                if emojis, let pick = EmojiWords.pick(text) {
+                    EmojiBurst(emoji: pick.emoji, size: 50 * scale, active: litWords > pick.index)
+                        .offset(x: 66 * scale, y: -14 * scale)
+                }
+            }
         } else {
             Text(verbatim: text)
                 .font(.system(size: 36 * scale, weight: .bold).width(.condensed))
@@ -783,6 +804,7 @@ struct MinimalLyricsView: View, Equatable {
     let litWords: Int
     let scale: CGFloat
     let accent: Color
+    var emojis = true
 
     var body: some View {
         litText(text, lit: index < 0 ? Int.max : litWords, on: .white, off: Color.white.opacity(0.4))
@@ -793,10 +815,50 @@ struct MinimalLyricsView: View, Equatable {
         .padding(.vertical, 12 * scale)
         .background(Capsule().fill(Color.black.opacity(0.35)))
         .overlay(Capsule().strokeBorder(accent.opacity(0.5), lineWidth: 1))
+        .overlay(alignment: .topTrailing) {
+            if emojis, index >= 0, let pick = EmojiWords.pick(text) {
+                EmojiBurst(emoji: pick.emoji, size: 34 * scale, active: litWords > pick.index)
+                    .offset(x: 14 * scale, y: -22 * scale)
+            }
+        }
         .id(index)
         .transition(.opacity.combined(with: .offset(y: 10 * scale)))
         .animation(.easeOut(duration: 0.3), value: index)
         .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
+    }
+}
+
+// MARK: - Emojis qui jaillissent avec les paroles
+
+/// Un emoji qui surgit quand son mot est chanté, puis s'envole et disparaît.
+struct EmojiBurst: View {
+    let emoji: String
+    let size: CGFloat
+    let active: Bool
+
+    /// 0 caché, 1 sorti, 2 envolé
+    @State private var phase = 0
+
+    var body: some View {
+        Text(verbatim: emoji)
+            .font(.system(size: size))
+            .fixedSize()
+            .scaleEffect(phase == 0 ? 0.2 : (phase == 1 ? 1.0 : 0.8))
+            .rotationEffect(.degrees(phase == 0 ? -30 : (phase == 1 ? 10 : 22)))
+            .offset(y: phase == 2 ? -size * 1.3 : 0)
+            .opacity(phase == 1 ? 1 : 0)
+            .shadow(color: .black.opacity(0.35), radius: size * 0.12, y: size * 0.05)
+            .allowsHitTesting(false)
+            .onAppear { if active { fire() } }
+            .onChange(of: active) { _, on in if on { fire() } }
+    }
+
+    private func fire() {
+        guard phase == 0 else { return }
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.45)) { phase = 1 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            withAnimation(.easeIn(duration: 0.9)) { phase = 2 }
+        }
     }
 }
 

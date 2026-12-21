@@ -128,6 +128,33 @@ namespace Mixtape.UI
 
         // ── Apparence ──────────────────────────────────────────────
 
+        /// <summary>Pastille cliquable avec les deux couleurs d'un thème.</summary>
+        private static Border ThemeChip(string theme, bool selected, Action onClick)
+        {
+            var colors = Themes.ColorsFor(theme, null);
+            var grad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            grad.GradientStops.Add(new GradientStop(colors[0], 0));
+            grad.GradientStops.Add(new GradientStop(colors.Length > 1 ? colors[1] : colors[0], 1));
+            var dot = new Border
+            {
+                Width = 34, Height = 34,
+                CornerRadius = new CornerRadius(17),
+                Background = grad,
+                BorderBrush = Ui.White(selected ? 0.95 : 0.15),
+                BorderThickness = new Thickness(selected ? 2.5 : 1),
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            var label = Ui.Text(Themes.Title(theme), 11, selected ? FontWeights.Bold : FontWeights.Medium, Ui.White(selected ? 1 : 0.7));
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.Margin = new Thickness(0, 6, 0, 0);
+            var stack = new StackPanel { Width = 92 };
+            stack.Children.Add(dot);
+            stack.Children.Add(label);
+            var b = Ui.Clickable(stack, onClick, 10, null, Ui.White(0.06), new Thickness(4, 6, 4, 6));
+            b.Margin = new Thickness(0, 0, 6, 0);
+            return b;
+        }
+
         private UIElement Appearance()
         {
             var s = Settings.Current;
@@ -157,7 +184,45 @@ namespace Mixtape.UI
             root.Children.Add(Card(
                 Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }),
                 Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); if (_preview != null) _preview.CoverEnabled = v; }),
-                Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); })));
+                Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
+                Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); })));
+
+            // Thème de couleur
+            var themes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            foreach (var key in Themes.All)
+            {
+                var k = key;
+                themes.Children.Add(ThemeChip(k, s.ColorTheme == k, () =>
+                {
+                    s.ColorTheme = k;
+                    s.Save();
+                    _host.ApplyTheme();
+                    ShowTab(0);
+                }));
+            }
+            var themeCard = Card(Ui.Text(L.T("Thème de couleur"), 13, FontWeights.SemiBold), themes);
+            if (s.ColorTheme == "custom")
+            {
+                var presets = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+                foreach (var hex in Themes.Presets)
+                {
+                    var h = hex;
+                    bool on = string.Equals(s.CustomColor, h, StringComparison.OrdinalIgnoreCase);
+                    var dot = new Border
+                    {
+                        Width = 26, Height = 26,
+                        CornerRadius = new CornerRadius(13),
+                        Background = Ui.Solid(Themes.Parse(h)),
+                        BorderBrush = Ui.White(on ? 0.95 : 0.2),
+                        BorderThickness = new Thickness(on ? 2.5 : 1),
+                    };
+                    var b = Ui.Clickable(dot, () => { s.CustomColor = h; s.Save(); _host.ApplyTheme(); ShowTab(0); }, 15, null, Ui.White(0.08), new Thickness(3));
+                    b.Margin = new Thickness(0, 0, 6, 0);
+                    presets.Children.Add(b);
+                }
+                ((StackPanel)themeCard.Child).Children.Add(presets);
+            }
+            root.Children.Add(themeCard);
 
             var styles = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
             foreach (var (key, label) in new[] { ("giant", L.T("Mots géants")), ("karaoke", L.T("Karaoké")), ("minimal", L.T("Discret")) })
