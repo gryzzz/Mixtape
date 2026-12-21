@@ -984,22 +984,27 @@ struct TypewriterLyricsView: View, Equatable {
     let accent: Color
     var emojis = true
 
-    var body: some View {
+    /// La ligne en 4 morceaux : mots finis (blanc), mot en cours (accent), curseur, reste invisible.
+    private var typedText: Text {
         let chars = Array(text)
         let n = max(0, min(typed, chars.count))
         let shown = String(chars[..<n])
         let rest = String(chars[n...])
-        // le mot en cours de frappe en couleur d'accent, les mots finis en blanc
-        let cut = shown.lastIndex(of: " ").map { shown.index(after: $0) } ?? shown.startIndex
-        let done = String(shown[..<cut])
-        let typing = String(shown[cut...])
-        let finished = n >= chars.count
-        let picks = emojis && index >= 0 ? EmojiWords.picks(text) : []
+        let cut: String.Index = shown.lastIndex(of: " ").map { shown.index(after: $0) } ?? shown.startIndex
+        let done = Text(verbatim: String(shown[..<cut])).foregroundColor(.white)
+        let typingColor: Color = n >= chars.count ? .white : accent
+        let typing = Text(verbatim: String(shown[cut...])).foregroundColor(typingColor)
+        let cursor = Text(verbatim: "▏").foregroundColor(cursorOn ? accent : .clear)
+        let hidden = Text(verbatim: rest).foregroundColor(.clear)
+        let head: Text = done + typing
+        let tail: Text = cursor + hidden
+        return head + tail
+    }
 
-        (Text(verbatim: done).foregroundColor(.white)
-            + Text(verbatim: typing).foregroundColor(finished ? .white : accent)
-            + Text(verbatim: "▏").foregroundColor(cursorOn ? accent : .clear)
-            + Text(verbatim: rest).foregroundColor(.clear))
+    var body: some View {
+        let picks: [EmojiPick] = emojis && index >= 0 ? EmojiWords.picks(text) : []
+
+        typedText
             .font(.system(size: 56 * scale, weight: .bold, design: .monospaced))
             .multilineTextAlignment(.center)
             .lineLimit(3)
