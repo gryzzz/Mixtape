@@ -1,98 +1,138 @@
-<p align="center"><img src="docs/icon.png" width="140" alt="Mixtape"></p>
+<p align="center"><img src="docs/icon.png" width="130" alt="Mixtape"></p>
 
 <h1 align="center">Mixtape</h1>
 
 <p align="center">
-Ton bureau devient un écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur,<br>
-grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Windows</b>.
+<b>Your desktop becomes a live lyrics wallpaper for Spotify.</b><br>
+Blurred artwork that drifts, a glow that pulses to the beat, a giant clock,<br>
+and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> and <b>Windows</b>.
 </p>
 
 <p align="center">
-<a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
+<a href="https://github.com/gryzzz/mixtape/releases/latest"><img src="https://img.shields.io/github/v/release/gryzzz/mixtape?style=for-the-badge&color=ff3c6e&label=download" alt="Download"></a>
+<a href="https://github.com/gryzzz/mixtape/releases"><img src="https://img.shields.io/github/downloads/gryzzz/mixtape/total?style=for-the-badge&color=222" alt="Downloads"></a>
+<a href="https://github.com/gryzzz/mixtape/stargazers"><img src="https://img.shields.io/github/stars/gryzzz/mixtape?style=for-the-badge&color=222" alt="Stars"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-222?style=for-the-badge" alt="MIT license"></a>
 </p>
 
-<p align="center"><img src="docs/demo.gif" width="800" alt="Les mots apparaissent un par un et le halo bat au rythme"></p>
+<p align="center">
+<a href="#install"><b>Install</b></a> ·
+<a href="#features"><b>Features</b></a> ·
+<a href="#faq"><b>FAQ</b></a> ·
+<a href="README.fr.md"><b>Français</b></a>
+</p>
 
-<p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Fond d'écran Mixtape : horloge, paroles géantes, pochette 3D et barre de lecture"></p>
+<p align="center"><img src="docs/demo.gif" width="800" alt="Lyrics appear word by word, the glow pulses to the beat and an emoji pops out"></p>
+
+<p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Mixtape wallpaper: clock, giant lyrics, 3D artwork and glass player bar"></p>
 
 <table>
 <tr>
-<td align="center"><img src="docs/apercu-karaoke.png" width="260"><br><b>Karaoké</b></td>
-<td align="center"><img src="docs/apercu-discret.png" width="260"><br><b>Discret</b></td>
-<td align="center"><img src="docs/apercu-transition.png" width="260"><br><b>Transition entre morceaux</b></td>
+<td align="center"><img src="docs/apercu-karaoke.png" width="260"><br><b>Karaoke</b></td>
+<td align="center"><img src="docs/apercu-discret.png" width="260"><br><b>Minimal</b></td>
+<td align="center"><img src="docs/apercu-emojis.png" width="260"><br><b>Emojis 🔥</b></td>
 </tr>
 </table>
 
-<p align="center"><sub>Aperçus réalisés avec une pochette et des paroles inventées.</sub></p>
+<p align="center"><img src="docs/apercu-themes.png" width="800" alt="Four color themes: artwork, neon, black and white, your color"></p>
+
+<p align="center"><sub>Previews made with an invented album cover and invented lyrics.</sub></p>
 
 ---
 
-## Ce que ça fait
+## Why Mixtape?
+
+Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on your wallpaper**, behind your windows, like a music video playing on your desk. Glance away from your work and you know exactly where you are in the song.
+
+- 🎤 **Lyrics as a show**: giant words that pop in one by one, a karaoke mode, or a minimal line at the bottom.
+- 🔥 **Emojis that react to the lyrics**: sing "fire", "love", "night" or "money" and a 🔥 ❤️ 🌙 💸 jumps out next to the word (French, English and Dutch).
+- 💓 **Moves to the beat**: the glow and the floating 3D cover pulse to the tempo, without any screen recording permission.
+- 🎨 **Color themes**: colors from the artwork, neon, black & white, or your own color.
+- 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows. Play songs, albums, artists, playlists or add to the queue.
+- ❤️ **Like button**: add the current song to your Liked Songs in one click.
+- 🌙 **Screen saver** with the same look, **mini player** in the menu bar / system tray.
+- 🔋 **Battery friendly**: animations pause when the desktop is hidden, an app is full screen, or Spotify has been paused for 5 minutes.
+
+## Features
 
 | | Mac | Windows |
 |---|:-:|:-:|
-| Fond d'écran animé (pochette, halo, horloge, paroles mot par mot) | ✅ | ✅ |
-| Pochette 3D qui flotte | ✅ | ✅ |
-| Pochettes en haute définition (3000 px) | ✅ | ✅ |
-| Économiseur d'écran | ✅ | ✅ |
-| Mini-lecteur (barre des menus / près de l'horloge) | ✅ | ✅ |
-| Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
-| Ajouter à la file d'attente | ✅ | ✅ |
-| Halo et pochette 3D au rythme du son (sans autorisation) | ✅ | ✅ |
-| 3 styles de paroles : mots géants, karaoké, discret | ✅ | ✅ |
-| Transitions entre morceaux | ✅ | ✅ |
-| Réglages avec aperçu en direct | ✅ | ✅ |
-| Mise à jour en 1 clic | ✅ | ✅ |
-| Mode économie (pause si le bureau est caché, en plein écran ou après 5 min de pause) | ✅ | ✅ |
-| Horloge derrière l'artiste (détourage) | ✅ | — |
-| Français, English, Nederlands | ✅ | ✅ |
+| Animated wallpaper (artwork, glow, clock, word-by-word lyrics) | ✅ | ✅ |
+| 3 lyric styles: giant words, karaoke, minimal | ✅ | ✅ |
+| Emojis popping out with the lyrics | ✅ | ✅ |
+| Color themes: artwork, neon, black & white, your color | ✅ | ✅ |
+| Glow and 3D cover on the beat (no permission needed) | ✅ | ✅ |
+| Floating 3D cover, HD artwork (3000 px) | ✅ | ✅ |
+| Song title shown big when the track changes | ✅ | ✅ |
+| Screen saver | ✅ | ✅ |
+| Mini player (menu bar / next to the clock) | ✅ | ✅ |
+| Search over everything: songs, artists, albums, playlists | ⌥ Space | Alt + Space |
+| Add to queue, ❤️ Like | ✅ | ✅ |
+| Settings with live preview, 1-click updates | ✅ | ✅ |
+| Battery saver | ✅ | ✅ |
+| Clock behind the artist (subject cut-out) | ✅ | — |
+| English, Français, Nederlands | ✅ | ✅ |
 
-Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Il faut l'app **Spotify** installée.
+## Install
 
-## Installer
+You need the **Spotify** desktop app.
 
-### Mac (macOS 14 Sonoma ou plus récent)
+### macOS (14 Sonoma or later)
 
-**Le plus simple** : ouvre le Terminal, colle cette ligne puis appuie sur Entrée. Pas de blocage « Apple n'a pas pu vérifier… », et ça sert aussi pour les mises à jour.
+**Easiest**: open Terminal, paste this line and press Enter. No "Apple could not verify…" warning, and it also works for updates.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
 ```
 
-**Ou à la main :**
-1. Télécharge **`Mixtape-Mac.dmg`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
-2. Glisse **Mixtape Mac** dans **Applications**.
-3. Double-clique sur **Économiseur Mixtape.saver** pour installer l'économiseur d'écran.
-4. Ouvre l'app. Si macOS dit qu'elle ne peut pas être vérifiée, va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même**. À faire une seule fois : l'app n'est pas signée par Apple.
-5. Les écrans d'accueil te guident pour le reste.
+**Or by hand:**
+1. Download **`Mixtape-Mac.dmg`** from the [latest release](https://github.com/gryzzz/mixtape/releases/latest).
+2. Drag **Mixtape Mac** into **Applications**.
+3. Double-click **Économiseur Mixtape.saver** to install the screen saver.
+4. Open the app. If macOS says it can't be verified, go to **System Settings › Privacy & Security** and click **Open Anyway**. Only once: the app isn't signed by Apple.
 
-### Windows (10 ou 11)
-1. Télécharge **`Mixtape-Windows-Setup.exe`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
-2. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.
-3. Les écrans d'accueil te guident pour le reste.
+### Windows (10 or 11)
+1. Download **`Mixtape-Windows-Setup.exe`** from the [latest release](https://github.com/gryzzz/mixtape/releases/latest).
+2. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The app isn't signed.
 
-Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
+The welcome screens guide you through the rest.
 
-## La recherche (facultatif)
+## FAQ
 
-La recherche, les playlists et « Ajouter à la file » passent par l'API de Spotify. Il faut donc :
+**Do I need Spotify Premium?**
+No for the wallpaper, lyrics, glow, controls and screen saver. Search, playlists, queue and the ❤️ button use the Spotify Web API, which needs **Premium** and a free **Client ID** that you create once on [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard). The welcome screens show you how.
 
-- un compte **Spotify Premium** ;
-- un **Client ID** gratuit, créé une seule fois sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard). Les écrans d'accueil expliquent comment faire.
+**Where do the lyrics come from?**
+From [LRCLIB](https://lrclib.net), a free and open lyrics database. If a song has no synced lyrics, Mixtape shows the title in big letters instead.
 
-Sans ça, tout le reste marche : fond d'écran, paroles, horloge, contrôles et économiseur.
+**Does it record my screen or my audio?**
+No. The beat comes from the song's tempo (public [Deezer](https://developers.deezer.com) API), not from listening to your audio.
 
-> Spotify limite chaque Client ID à 5 comptes en mode développement. Chacun peut donc créer le sien, ou le propriétaire d'un Client ID peut ajouter jusqu'à 5 amis dans son tableau de bord Spotify (onglet *User Management*).
+**Does it slow down my computer?**
+Animations run on the GPU (Core Animation / WPF) and pause automatically when nobody can see them.
 
-## Pour les développeurs
+**Can my friends use my Client ID?**
+Spotify limits each Client ID to 5 accounts in development mode. Add friends in your Spotify dashboard (*User Management*), or let each person create their own.
+
+## Contributing
+
+Ideas, bugs and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Good first ideas: new emoji words in [`tools/emojis.py`](tools/emojis.py), new languages in [`tools/translations.py`](tools/translations.py).
 
 ```
-mac/        App Mac (Swift / SwiftUI) + économiseur d'écran
-windows/    App Windows (C# / WPF, .NET 8) + installateur Inno Setup
-tools/      translations.py (traductions FR / EN / NL), previews.py (images du README)
-docs/       aperçus et icône
+mac/        macOS app (Swift / SwiftUI) + screen saver
+windows/    Windows app (C# / WPF, .NET 8) + Inno Setup installer
+tools/      translations.py, emojis.py, previews.py (README images)
+docs/       previews and icon
 ```
 
-- Chaque envoi sur `main` compile les deux versions sur GitHub Actions (onglet **Actions**).
-- Pour publier une version : change le numéro dans le fichier `VERSION` (par exemple `3.3.0`) et envoie-le sur `main`. GitHub fabrique le `.dmg` et l'installateur Windows, puis les met en ligne tout seul. Les apps installées proposent alors la mise à jour.
-- Sur Mac, en local : `bash mac/build.sh` (il faut Xcode).
+Every push to `main` builds both apps on GitHub Actions. Changing the number in `VERSION` publishes a new release automatically, and installed apps offer the update.
+
+## Credits
+
+- Lyrics: [LRCLIB](https://lrclib.net) · Tempo: [Deezer](https://developers.deezer.com) · HD artwork: iTunes Search
+- Emoji images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Mixtape is not affiliated with Spotify. Spotify is a trademark of Spotify AB.
+
+<p align="center"><b>If you like Mixtape, give it a ⭐</b>: it helps other people find it.</p>
+
+<p align="center"><a href="LICENSE">MIT License</a></p>

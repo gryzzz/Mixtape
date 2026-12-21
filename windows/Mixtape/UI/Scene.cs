@@ -747,7 +747,7 @@ namespace Mixtape.UI
                     {
                         var host = new Grid();
                         host.Children.Add(tb);
-                        host.Children.Add(EmojiAnchor(pick.Value.Emoji, 64, -4, -30));
+                        host.Children.Add(EmojiAnchor(pick.Value.Emoji, 84, -36, -38));
                         _emojiIndex = pick.Value.Index;
                         panel.Children.Add(host);
                     }

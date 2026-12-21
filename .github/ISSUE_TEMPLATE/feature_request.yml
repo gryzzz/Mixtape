@@ -1,0 +1,11 @@
+name: Feature idea
+description: Suggest something new for Mixtape
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should Mixtape do, and why would it be cool?
+    validations:
+      required: true

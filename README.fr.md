@@ -1,0 +1,112 @@
+<p align="center"><img src="docs/icon.png" width="140" alt="Mixtape"></p>
+
+<h1 align="center">Mixtape</h1>
+
+<p align="center">
+Ton bureau devient un écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur,<br>
+grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Windows</b>.
+</p>
+
+<p align="center">
+<a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
+&nbsp;·&nbsp; <a href="README.md">English</a>
+</p>
+
+<p align="center"><img src="docs/demo.gif" width="800" alt="Les mots apparaissent un par un et le halo bat au rythme"></p>
+
+<p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Fond d'écran Mixtape : horloge, paroles géantes, pochette 3D et barre de lecture"></p>
+
+<table>
+<tr>
+<td align="center"><img src="docs/apercu-karaoke.png" width="260"><br><b>Karaoké</b></td>
+<td align="center"><img src="docs/apercu-discret.png" width="260"><br><b>Discret</b></td>
+<td align="center"><img src="docs/apercu-transition.png" width="260"><br><b>Transition entre morceaux</b></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/apercu-themes.png" width="800" alt="Les 4 thèmes de couleur : pochette, néon, noir et blanc, ta couleur"></p>
+
+<p align="center"><sub>Aperçus réalisés avec une pochette et des paroles inventées.</sub></p>
+
+---
+
+## Ce que ça fait
+
+| | Mac | Windows |
+|---|:-:|:-:|
+| Fond d'écran animé (pochette, halo, horloge, paroles mot par mot) | ✅ | ✅ |
+| Pochette 3D qui flotte | ✅ | ✅ |
+| Pochettes en haute définition (3000 px) | ✅ | ✅ |
+| Économiseur d'écran | ✅ | ✅ |
+| Mini-lecteur (barre des menus / près de l'horloge) | ✅ | ✅ |
+| Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
+| Ajouter à la file d'attente | ✅ | ✅ |
+| Halo et pochette 3D au rythme du son (sans autorisation) | ✅ | ✅ |
+| 3 styles de paroles : mots géants, karaoké, discret | ✅ | ✅ |
+| Transitions entre morceaux | ✅ | ✅ |
+| Réglages avec aperçu en direct | ✅ | ✅ |
+| Mise à jour en 1 clic | ✅ | ✅ |
+| Mode économie (pause si le bureau est caché, en plein écran ou après 5 min de pause) | ✅ | ✅ |
+| Emojis qui jaillissent avec les paroles (🔥 ❤️ 🌙 💸…) | ✅ | ✅ |
+| Thèmes de couleur : pochette, néon, noir et blanc, ta couleur | ✅ | ✅ |
+| Bouton ❤️ pour ajouter le titre à tes Titres likés | ✅ | ✅ |
+| Horloge derrière l'artiste (détourage) | ✅ | — |
+| Français, English, Nederlands | ✅ | ✅ |
+
+Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Il faut l'app **Spotify** installée.
+
+## Installer
+
+### Mac (macOS 14 Sonoma ou plus récent)
+
+**Le plus simple** : ouvre le Terminal, colle cette ligne puis appuie sur Entrée. Pas de blocage « Apple n'a pas pu vérifier… », et ça sert aussi pour les mises à jour.
+
+```
+curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
+```
+
+**Ou à la main :**
+1. Télécharge **`Mixtape-Mac.dmg`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
+2. Glisse **Mixtape Mac** dans **Applications**.
+3. Double-clique sur **Économiseur Mixtape.saver** pour installer l'économiseur d'écran.
+4. Ouvre l'app. Si macOS dit qu'elle ne peut pas être vérifiée, va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même**. À faire une seule fois : l'app n'est pas signée par Apple.
+5. Les écrans d'accueil te guident pour le reste.
+
+### Windows (10 ou 11)
+1. Télécharge **`Mixtape-Windows-Setup.exe`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
+2. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.
+3. Les écrans d'accueil te guident pour le reste.
+
+Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
+
+## La recherche (facultatif)
+
+La recherche, les playlists, « Ajouter à la file » et le bouton ❤️ passent par l'API de Spotify. Il faut donc :
+
+- un compte **Spotify Premium** ;
+- un **Client ID** gratuit, créé une seule fois sur [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard). Les écrans d'accueil expliquent comment faire.
+
+Sans ça, tout le reste marche : fond d'écran, paroles, horloge, contrôles et économiseur.
+
+> Spotify limite chaque Client ID à 5 comptes en mode développement. Chacun peut donc créer le sien, ou le propriétaire d'un Client ID peut ajouter jusqu'à 5 amis dans son tableau de bord Spotify (onglet *User Management*).
+
+## Pour les développeurs
+
+```
+mac/        App Mac (Swift / SwiftUI) + économiseur d'écran
+windows/    App Windows (C# / WPF, .NET 8) + installateur Inno Setup
+tools/      translations.py (traductions FR / EN / NL), emojis.py (mots → emojis), previews.py (images du README)
+docs/       aperçus et icône
+```
+
+- Chaque envoi sur `main` compile les deux versions sur GitHub Actions (onglet **Actions**).
+- Pour publier une version : change le numéro dans le fichier `VERSION` (par exemple `3.3.0`) et envoie-le sur `main`. GitHub fabrique le `.dmg` et l'installateur Windows, puis les met en ligne tout seul. Les apps installées proposent alors la mise à jour.
+- Sur Mac, en local : `bash mac/build.sh` (il faut Xcode).
+
+## Merci
+
+- Paroles : [LRCLIB](https://lrclib.net) · Tempo : [Deezer](https://developers.deezer.com) · Pochettes HD : iTunes Search
+- Emojis sur Windows : [Twemoji](https://github.com/jdecked/twemoji), © Twitter et les contributeurs, licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Mixtape n'est pas affilié à Spotify. Spotify est une marque de Spotify AB.
+
+Licence [MIT](LICENSE). Si Mixtape te plaît, laisse une ⭐ au dépôt : ça aide d'autres gens à le trouver.

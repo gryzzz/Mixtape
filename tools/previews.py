@@ -80,12 +80,54 @@ def make_cover(size=900):
 
 
 COVER = make_cover()
+COVER_GRAY = COVER.convert("L").convert("RGB")
+MONO = False
+EMOJI_DIR = os.path.join(ROOT, "windows", "Mixtape", "Emoji")
+EMOJI_LINE = "On brûle tout ce soir"
+
+
+def cover_img():
+    return COVER_GRAY if MONO else COVER
+
+
+def theme(a, b, mono=False):
+    """Change les couleurs du halo et des accents (thèmes de l'app)."""
+    global ACCENT, ACCENT2, MONO
+    ACCENT, ACCENT2, MONO = a, b, mono
+
+
+def emoji_png(code, size):
+    im = Image.open(os.path.join(EMOJI_DIR, code + ".png")).convert("RGBA")
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def paste_emoji(img, code, cx, cy, size, t):
+    """Emoji qui surgit (t en secondes depuis le mot chanté), puis s'envole."""
+    if t < 0:
+        return
+    if t < 0.45:
+        k = t / 0.45
+        scale = 0.2 + 0.8 * (1 - math.exp(-6 * k) * math.cos(9 * k))
+        rot, dy, alpha = -30 + 40 * min(1, k * 1.4), 0, min(1, t / 0.15)
+    elif t < 1.4:
+        scale, rot, dy, alpha = 1, 10, 0, 1
+    else:
+        k = min(1, (t - 1.4) / 0.9)
+        scale, rot, dy, alpha = 1 - 0.2 * k, 10 + 12 * k, -size * 1.3 * k * k, 1 - k * k
+    if alpha <= 0.01:
+        return
+    sz = max(4, int(size * scale))
+    em = emoji_png(code, sz).rotate(-rot, resample=Image.BICUBIC, expand=True)
+    if alpha < 1:
+        a = em.getchannel("A").point(lambda v: int(v * alpha))
+        em.putalpha(a)
+    img.alpha_composite(em, (int(cx - em.width / 2), int(cy + dy - em.height / 2)))
 
 
 # ── Briques de la scène ────────────────────────────────────────────
 
 def background(w, h, zoom=1.15):
-    bg = COVER.resize((int(w * zoom), int(w * zoom)))
+    bg = cover_img().resize((int(w * zoom), int(w * zoom)))
     top = (bg.height - h) // 2
     left = (bg.width - w) // 2
     bg = bg.crop((left, top, left + w, top + h))
@@ -150,7 +192,7 @@ def clock(img, cx, top, scale=1.0, time="21:17"):
 
 def cover_3d(img, cx, cy, size, tilt=0.12, bounce=1.0):
     s = int(size * bounce)
-    c = COVER.resize((s, s)).convert("RGBA")
+    c = cover_img().resize((s, s)).convert("RGBA")
     # coins arrondis
     mask = Image.new("L", (s, s), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.05), fill=255)
@@ -181,7 +223,7 @@ def find_coeffs(pa, pb):
     return res.tolist()
 
 
-def giant_words(img, cx, cy, words, lit, size=104):
+def giant_words(img, cx, cy, words, lit, size=104, emoji=None, emoji_t=0.8):
     f = font(ANTON, size)
     rows, cur, length = [], [], 0
     for i, w in enumerate(words):
@@ -201,6 +243,8 @@ def giant_words(img, cx, cy, words, lit, size=104):
             if i < lit:
                 color = (*ACCENT, 255) if i == lit - 1 else (255, 255, 255, 255)
                 shadowed_text(img, (x + ww / 2, y), w, f, color, blur=12)
+                if emoji and emoji[0] == i:
+                    paste_emoji(img, emoji[1], x + ww + size * 0.06, y - size * 0.5, int(size * 0.8), emoji_t)
             x += ww + 22
         y += line_h
 
@@ -237,19 +281,20 @@ def glass_bar(img, cx, bottom, width=1000):
     d.text((px1 + 10, y0 + 25), "3:18", font=font(INTER_REG, 11), fill=(200, 200, 205))
 
 
-def scene(style="giant", lit=3, strength=0.8, intro=False, bar=True, w=W, h=H):
+def scene(style="giant", lit=3, strength=0.8, intro=False, bar=True, w=W, h=H,
+          line=None, emoji=None, emoji_t=0.8):
     img = background(w, h)
     img = glow(img, strength)
     s = w / 1600
     clock(img, w / 2, 95 * s, s)
     cover_3d(img, w - 300 * s, h / 2 + 50 * s, int(330 * s), bounce=1 + 0.04 * strength)
-    words = LINES[CURRENT].split()
+    words = (line or LINES[CURRENT]).split()
     if intro:
         shadowed_text(img, (650 * s, 470 * s), spaced("EN COURS"), font(INTER, int(14 * s)), (*ACCENT, 255))
         shadowed_text(img, (650 * s, 570 * s), TITLE, font(ANTON, int(120 * s)), (255, 255, 255, 255), blur=14)
         shadowed_text(img, (650 * s, 670 * s), ARTIST, font(INTER, int(32 * s)), (255, 255, 255, 210))
     elif style == "giant":
-        giant_words(img, 650 * s, 560 * s, words, lit, int(110 * s))
+        giant_words(img, 650 * s, 560 * s, words, lit, int(110 * s), emoji, emoji_t)
         shadowed_text(img, (650 * s, 760 * s), LINES[CURRENT + 1], font(ANTON, int(28 * s)), (255, 255, 255, 100))
     elif style == "karaoke":
         for k, i in enumerate(range(CURRENT - 2, CURRENT + 3)):
@@ -301,18 +346,69 @@ if __name__ == "__main__":
     save(scene("minimal", lit=4, bar=False), "apercu-discret.png", 1200)
     save(scene(intro=True, bar=False), "apercu-transition.png", 1200)
 
-    # Animation : les mots apparaissent un par un et le halo bat au tempo
+    # Emojis qui jaillissent avec les paroles
+    save(scene("giant", lit=3, line=EMOJI_LINE, emoji=(1, "1f525"), emoji_t=0.9), "apercu-emojis.png", 1200)
+
+    # Les 4 thèmes de couleur côte à côte
+    themes = [("Pochette", (255, 60, 110), (255, 120, 190), False),
+              ("Néon", (0, 235, 255), (255, 46, 219), False),
+              ("Noir et blanc", (245, 245, 245), (158, 158, 158), True),
+              ("Ma couleur", (51, 140, 255), (133, 186, 255), False)]
+    tiles = []
+    for name, a, b, mono in themes:
+        theme(a, b, mono)
+        tile = scene("giant", lit=6, bar=False, w=800, h=500)
+        shadowed_text(tile, (400, 470), name.upper(), font(INTER, 18), (255, 255, 255, 235), blur=6)
+        tiles.append(tile)
+    theme((255, 60, 110), (255, 120, 190), False)
+    grid = Image.new("RGBA", (1610, 1010), (0, 0, 0, 0))
+    for k, tile in enumerate(tiles):
+        grid.alpha_composite(tile, ((k % 2) * 810, (k // 2) * 510))
+    grid.save(os.path.join(OUT, "apercu-themes.png"))
+    print("✓ apercu-themes.png")
+
+    # Image de partage (aperçu des liens GitHub, Discord, X…) : 1280 × 640
+    card = Image.new("RGBA", (1280, 640), (12, 8, 14, 255))
+    cd = ImageDraw.Draw(card)
+    for y in range(640):
+        t = y / 640
+        cd.line([(0, y), (1280, y)], fill=(int(24 + 30 * t), int(10 + 4 * t), int(22 + 10 * t), 255))
+    halo = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    ImageDraw.Draw(halo).ellipse([600, 40, 1300, 640], fill=(*ACCENT, 110))
+    card.alpha_composite(halo.filter(ImageFilter.GaussianBlur(120)))
+    shot = scene("giant", lit=6, bar=False, w=736, h=460)
+    mask = Image.new("L", shot.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, shot.width - 1, shot.height - 1], radius=22, fill=255)
+    shadow = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([500, 120, 500 + 736, 120 + 460], radius=22, fill=(0, 0, 0, 200))
+    card.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(28)))
+    shot.putalpha(mask)
+    card.alpha_composite(shot, (496, 90))
+    icon = Image.open(os.path.join(OUT, "icon.png")).convert("RGBA").resize((84, 84), Image.LANCZOS)
+    card.alpha_composite(icon, (60, 120))
+    d = ImageDraw.Draw(card)
+    d.text((56, 222), "Mixtape", font=font(ANTON, 96), fill=(255, 255, 255))
+    d.text((62, 360), "Your desktop becomes a", font=font(INTER_SEMI, 25), fill=(255, 255, 255, 235))
+    d.text((62, 394), "live lyrics wallpaper", font=font(INTER_SEMI, 25), fill=(255, 255, 255, 235))
+    d.text((62, 428), "for Spotify.", font=font(INTER_SEMI, 25), fill=(255, 255, 255, 235))
+    d.text((62, 492), "macOS · Windows · free & open source", font=font(INTER, 17), fill=(*ACCENT, 255))
+    card.convert("RGB").save(os.path.join(OUT, "social-preview.png"))
+    print("✓ social-preview.png")
+
+    # Animation : les mots apparaissent un par un, le halo bat au tempo, l'emoji jaillit
     frames = []
-    words = LINES[CURRENT].split()
+    words = EMOJI_LINE.split()
     fps, seconds, bpm = 12, 5, 96
+    step = 0.55
     for f in range(fps * seconds):
         t = f / fps
-        lit = min(len(words), 1 + int(t / 0.55)) if t < 4.2 else len(words)
+        lit = min(len(words), 1 + int(t / step)) if t < 4.2 else len(words)
         beats = t * bpm / 60
         phase = beats - math.floor(beats)
         strength = math.exp(-phase * 5.5) * (1 if int(beats) % 4 == 0 else 0.72)
-        frames.append(scene("giant", lit=lit, strength=strength, bar=False, w=800, h=500).convert("RGB"))
-    pal = [fr.quantize(colors=128, method=Image.Quantize.MEDIANCUT) for fr in frames]
+        frames.append(scene("giant", lit=lit, strength=strength, bar=False, w=800, h=500,
+                            line=EMOJI_LINE, emoji=(1, "1f525"), emoji_t=t - 1 * step).convert("RGB"))
+    pal = [fr.quantize(colors=160, method=Image.Quantize.MEDIANCUT) for fr in frames]
     pal[0].save(os.path.join(OUT, "demo.gif"), save_all=True, append_images=pal[1:],
                 duration=int(1000 / fps), loop=0, optimize=True)
     print("✓ demo.gif")

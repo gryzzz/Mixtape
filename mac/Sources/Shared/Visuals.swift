@@ -630,8 +630,8 @@ struct WordStack: View {
                             .animation(.easeOut(duration: 0.25), value: active)
                             .overlay(alignment: .topTrailing) {
                                 if let emoji, emoji.index == item.index {
-                                    EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.62, active: lit)
-                                        .offset(x: fontSize * 0.55, y: -fontSize * 0.28)
+                                    EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: lit)
+                                        .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
                                 }
                             }
                     }
