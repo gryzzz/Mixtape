@@ -840,8 +840,8 @@ struct MinimalLyricsView: View, Equatable {
 
 // MARK: - Scène « horloge derrière l'artiste »
 
-/// La pochette devient une scène : une carte posée au sol, l'artiste qui sort du cadre,
-/// et la grande horloge derrière sa tête.
+/// Façon écran verrouillé de l'iPhone : la pochette nette se fond dans sa version floutée,
+/// l'artiste est placé sur un tiers de l'écran, et sa tête passe devant le bas de la grande horloge.
 struct DepthStage: View {
     enum Side { case left, right }
 
@@ -852,98 +852,109 @@ struct DepthStage: View {
     var side: Side = .left
     var accent: Color = .white
 
-    @State private var float = false
+    @State private var breathe = false
 
     var body: some View {
         GeometryReader { geo in
             let W = geo.size.width, H = geo.size.height
             let l = Self.layout(W: W, H: H, subject: subject, side: side)
-            let crop = CGRect(x: l.cropL * CGFloat(sharp.width), y: l.cropTop * CGFloat(sharp.height),
-                              width: l.cropW * CGFloat(sharp.width), height: (1 - l.cropTop) * CGFloat(sharp.height))
-            let card = sharp.cropping(to: crop.integral) ?? sharp
 
             ZStack(alignment: .topLeading) {
-                // lumière derrière la carte et ombre au sol
-                Ellipse()
-                    .fill(RadialGradient(colors: [accent.opacity(0.55), .clear], center: .center,
-                                         startRadius: 0, endRadius: l.cardW * 0.9))
-                    .frame(width: l.cardW * 1.9, height: l.cardH * 1.5)
-                    .position(x: l.cardX + l.cardW / 2, y: l.cardY + l.cardH * 0.45)
-                    .blendMode(.plusLighter)
-                Ellipse()
-                    .fill(Color.black.opacity(0.55))
-                    .frame(width: l.cardW * 1.1, height: l.cardH * 0.09)
-                    .blur(radius: 22)
-                    .position(x: l.cardX + l.cardW / 2, y: l.cardY + l.cardH + l.cardH * 0.03)
+                // 1. la pochette nette, qui se fond dans le fond flou (comme une profondeur de champ)
+                Image(decorative: sharp, scale: 1)
+                    .resizable()
+                    .frame(width: l.size, height: l.size)
+                    .mask(Self.feather)
+                    .position(x: l.x + l.size / 2, y: l.y + l.size / 2)
+                    .scaleEffect(breathe ? 1.025 : 1, anchor: UnitPoint(x: l.anchorX, y: 0.9))
 
-                // l'horloge, derrière l'artiste
+                // 2. un léger voile pour que l'horloge blanche se lise sur une pochette claire
+                LinearGradient(colors: [.black.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
+
+                // 3. la grande horloge
                 ClockView(size: l.clock)
                     .fixedSize()
-                    .position(x: l.cardX + l.cardW / 2, y: l.clockY)
+                    .position(x: l.clockX, y: l.clockY)
 
-                Group {
-                    // la carte : la pochette sous le haut de la tête
-                    Image(decorative: card, scale: 1)
-                        .resizable()
-                        .frame(width: l.cardW, height: l.cardH)
-                        .clipShape(RoundedRectangle(cornerRadius: l.cardW * 0.035, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: l.cardW * 0.035, style: .continuous)
-                            .strokeBorder(.white.opacity(0.22), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.55), radius: 40, y: 24)
-                        .position(x: l.cardX + l.cardW / 2, y: l.cardY + l.cardH / 2)
+                // 4. l'artiste, à la même place, passe devant l'horloge
+                Image(decorative: cutout, scale: 1)
+                    .resizable()
+                    .frame(width: l.size, height: l.size)
+                    .mask(Self.cutoutFeather)
+                    .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
+                    .position(x: l.x + l.size / 2, y: l.y + l.size / 2)
+                    .scaleEffect(breathe ? 1.025 : 1, anchor: UnitPoint(x: l.anchorX, y: 0.9))
 
-                    // l'artiste, à la même échelle : tout ce qui dépasse sort du cadre
-                    Image(decorative: cutout, scale: 1)
-                        .resizable()
-                        .frame(width: l.F, height: l.F)
-                        .mask(alignment: .top) {
-                            Rectangle().frame(height: max(0, l.cardY + l.cardH - l.oy))
-                        }
-                        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
-                        .position(x: l.ox + l.F / 2, y: l.oy + l.F / 2)
-                }
-                .offset(y: float ? -6 : 6)
+                // 5. côté paroles : on assombrit pour qu'elles restent lisibles
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.45), location: 1),
+                ], startPoint: side == .left ? UnitPoint(x: 0.42, y: 0.5) : UnitPoint(x: 0.58, y: 0.5),
+                   endPoint: side == .left ? .trailing : .leading)
+                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
             }
             .frame(width: W, height: H)
+            .clipped()
             .onAppear {
-                withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) { float = true }
+                withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) { breathe = true }
             }
         }
         .allowsHitTesting(false)
     }
 
-    struct Layout {
-        var F: CGFloat, ox: CGFloat, oy: CGFloat
-        var cropL: CGFloat, cropTop: CGFloat, cropW: CGFloat
-        var cardX: CGFloat, cardY: CGFloat, cardW: CGFloat, cardH: CGFloat
-        var clock: CGFloat, clockY: CGFloat
+    /// Bords adoucis : la pochette nette disparaît dans le flou
+    private static var feather: some View {
+        LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .white, location: 0.2),
+            .init(color: .white, location: 0.8), .init(color: .clear, location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
+        .mask(LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .white, location: 0.14),
+            .init(color: .white, location: 0.86), .init(color: .clear, location: 1),
+        ], startPoint: .top, endPoint: .bottom))
     }
 
-    /// Place la carte et l'artiste sur un tiers de l'écran, l'horloge derrière la tête.
+    /// L'artiste garde le haut de sa tête net (c'est lui qui passe devant l'horloge) ;
+    /// seuls les bords coupés de la pochette (côtés, bas) se fondent.
+    private static var cutoutFeather: some View {
+        LinearGradient(stops: [
+            .init(color: .clear, location: 0), .init(color: .white, location: 0.06),
+            .init(color: .white, location: 0.94), .init(color: .clear, location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
+        .mask(LinearGradient(stops: [
+            .init(color: .white, location: 0), .init(color: .white, location: 0.88),
+            .init(color: .clear, location: 1),
+        ], startPoint: .top, endPoint: .bottom))
+    }
+
+    struct Layout {
+        var size: CGFloat, x: CGFloat, y: CGFloat
+        var clock: CGFloat, clockX: CGFloat, clockY: CGFloat
+        var anchorX: CGFloat
+    }
+
+    /// Place l'artiste sur un tiers de l'écran et sa tête juste sous le haut de l'horloge.
     static func layout(W: CGFloat, H: CGFloat, subject s: CGRect, side: Side) -> Layout {
-        // la carte commence un peu sous le haut de la tête : la tête dépasse
-        let cropTop = min(0.5, max(0.1, s.minY + s.height * 0.3))
-        let cropW: CGFloat = 0.86
-        let cropL = min(1 - cropW, max(0, s.midX - cropW / 2))
-        let cardHn = 1 - cropTop
-        let clock = min(0.26 * H, 0.3 * W)
-        var F = 0.6 * H / cardHn
-        F = min(F, 0.42 * W / cropW)
-        // la tête doit rester assez bas pour que plus de la moitié de l'horloge se voie au-dessus
-        let topRoom = 0.05 * H + clock * 0.62
-        F = min(F, (0.88 * H - topRoom) / max(0.3, 1 - s.minY))
-        let cardW = cropW * F, cardH = cardHn * F
-        // l'artiste sur la ligne des tiers
-        let subjectX = (side == .left ? 0.3 : 0.7) * W
-        var cardX = subjectX - (s.midX - cropL) * F
-        cardX = min(W - cardW - 0.04 * W, max(0.04 * W, cardX))
-        let cardY = 0.88 * H - cardH
-        let ox = cardX - cropL * F, oy = cardY - cropTop * F
-        // l'horloge : seul son bas passe derrière la tête
-        let headTop = oy + s.minY * F
-        let clockY = min(cardY, max(0.05 * H + clock * 0.5, headTop - clock * 0.12))
-        return Layout(F: F, ox: ox, oy: oy, cropL: cropL, cropTop: cropTop, cropW: cropW,
-                      cardX: cardX, cardY: cardY, cardW: cardW, cardH: cardH, clock: clock, clockY: clockY)
+        let clock = min(0.24 * H, 0.28 * W)
+        // taille selon le cadrage de la pochette : l'artiste occupe ~80 % de la hauteur
+        // (un gros plan est réduit, un plan large est agrandi), sans prendre plus de la moitié de la largeur
+        var size = 0.8 * H / max(0.25, s.height)
+        size = min(size, 0.5 * W / max(0.2, s.width))
+        size = min(max(size, 0.75 * H), 1.7 * H)
+        let anchor: CGFloat = side == .left ? 0.3 : 0.7
+        let x = anchor * W - s.midX * size
+        // l'horloge en haut, la tête passe devant son tiers bas
+        let clockY = 0.05 * H + clock * 0.55
+        let headTarget = clockY + clock * 0.12
+        var y = headTarget - s.minY * size
+        // jamais de vide sous l'artiste : la pochette touche le bas de l'écran
+        y = max(y, H - size)
+        y = min(y, H * 0.35)
+        let headTop = y + s.minY * size
+        let finalClockY = min(clockY, headTop - clock * 0.05 + clock * 0.4)
+        return Layout(size: size, x: x, y: y, clock: clock,
+                      clockX: anchor * W, clockY: max(0.05 * H + clock * 0.5, finalClockY),
+                      anchorX: s.midX)
     }
 }
 
