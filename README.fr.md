@@ -14,6 +14,21 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 
 <p align="center"><img src="docs/demo.gif" width="800" alt="Les mots apparaissent un par un et le halo bat au rythme"></p>
 
+<h3 align="center">Vraies captures</h3>
+
+<p align="center"><img src="docs/vraies/horloge-drake.jpg" width="800" alt="Horloge derrière l'artiste sur un vrai Mac"></p>
+
+<table>
+<tr>
+<td align="center"><img src="docs/vraies/horloge-jackboys.jpg" width="400"><br><b>Horloge derrière l'artiste</b></td>
+<td align="center"><img src="docs/vraies/horloge-alicia-keys.jpg" width="400"><br><b>Mini-lecteur dans la barre des menus</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/vraies/emoji-werenoi.jpg" width="400"><br><b>Emojis avec les paroles</b></td>
+<td align="center"><img src="docs/vraies/file-mary-j-blige.jpg" width="400"><br><b>File « À suivre »</b></td>
+</tr>
+</table>
+
 <p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Fond d'écran Mixtape : horloge, paroles géantes, pochette 3D et barre de lecture"></p>
 
 <table>
@@ -26,7 +41,7 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 
 <p align="center"><img src="docs/apercu-themes.png" width="800" alt="Les 4 thèmes de couleur : pochette, néon, noir et blanc, ta couleur"></p>
 
-<p align="center"><sub>Aperçus réalisés avec une pochette et des paroles inventées.</sub></p>
+<p align="center"><sub>Vraies captures prises sur un Mac. Les aperçus plus bas utilisent une pochette et des paroles inventées.</sub></p>
 
 ---
 

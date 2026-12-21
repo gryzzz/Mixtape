@@ -24,6 +24,21 @@ and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> 
 
 <p align="center"><img src="docs/demo.gif" width="800" alt="Lyrics appear word by word, the glow pulses to the beat and an emoji pops out"></p>
 
+<h3 align="center">Real screenshots</h3>
+
+<p align="center"><img src="docs/vraies/horloge-drake.jpg" width="800" alt="Clock behind the artist on a real Mac"></p>
+
+<table>
+<tr>
+<td align="center"><img src="docs/vraies/horloge-jackboys.jpg" width="400"><br><b>Clock behind the artist</b></td>
+<td align="center"><img src="docs/vraies/horloge-alicia-keys.jpg" width="400"><br><b>Menu bar mini player</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/vraies/emoji-werenoi.jpg" width="400"><br><b>Emojis with the lyrics</b></td>
+<td align="center"><img src="docs/vraies/file-mary-j-blige.jpg" width="400"><br><b>Up next queue</b></td>
+</tr>
+</table>
+
 <p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Mixtape wallpaper: clock, giant lyrics, 3D artwork and glass player bar"></p>
 
 <table>
@@ -36,7 +51,7 @@ and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> 
 
 <p align="center"><img src="docs/apercu-themes.png" width="800" alt="Four color themes: artwork, neon, black and white, your color"></p>
 
-<p align="center"><sub>Previews made with an invented album cover and invented lyrics.</sub></p>
+<p align="center"><sub>Real screenshots taken on a Mac. The previews below use an invented album cover and invented lyrics.</sub></p>
 
 ---
 
