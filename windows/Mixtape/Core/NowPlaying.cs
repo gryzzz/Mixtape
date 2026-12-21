@@ -141,7 +141,7 @@ namespace Mixtape.Core
             if (!Settings.Current.DepthEnabled || Mixtape.UI.Perf.Light) return;
             art.DepthPending = true;
             DepthArt depth = null;
-            try { depth = await Task.Run(() => SubjectCutout.Prepare(art)); } catch { }
+            try { depth = await Task.Run(() => SubjectCutout.PrepareAsync(art)); } catch { }
             art.Depth = depth;
             art.DepthDone = true;
             art.DepthPending = false;

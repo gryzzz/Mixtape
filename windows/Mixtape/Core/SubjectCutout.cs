@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,36 +13,70 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 namespace Mixtape.Core
 {
     /// <summary>
-    /// Images prêtes pour la scène « horloge derrière l'artiste ».
-    /// Tout est calculé une fois par pochette, en arrière-plan : la scène n'a plus qu'à les afficher.
+    /// Tout ce qu'il faut savoir sur l'artiste d'une pochette pour la mettre en scène
+    /// (équivalent de DepthAnalysis côté Mac). Calculé une fois par pochette, en arrière-plan.
+    /// Toutes les mesures sont en fraction de la pochette (0…1, origine en haut à gauche).
     /// </summary>
     public sealed class DepthArt
     {
-        /// <summary>Cadre de l'artiste dans la pochette (0…1, origine en haut à gauche).</summary>
-        public Rect Subject;
-        /// <summary>Pochette nette, bords fondus, nette seulement autour de l'artiste.</summary>
-        public BitmapSource Backdrop;
-        /// <summary>L'artiste détouré, là où la pochette le coupe le bord est fondu.</summary>
+        /// <summary>L'artiste détouré, débarrassé du texte et des taches (pleine résolution).</summary>
         public BitmapSource Cutout;
         /// <summary>Ombre douce de l'artiste (petite image noire, étirée à l'affichage).</summary>
         public BitmapSource Shadow;
+        /// <summary>Halo 96 × 96 (0…1) un peu plus large que l'artiste : la pochette nette ne se voit que là.</summary>
+        public float[] Halo;
+        public const int HaloSize = 96;
+        /// <summary>Cadre de l'artiste gardé.</summary>
+        public Rect Subject;
+        /// <summary>Haut visible de la tête, et la tête touche-t-elle le haut de la pochette.</summary>
+        public double HeadTop;
+        public bool HeadCut;
+        /// <summary>Centre horizontal et largeur de la tête (ou du groupe de visages).</summary>
+        public double FocusX, HeadWidth;
+        /// <summary>Hauteur du plus grand visage (0 sans visage).</summary>
+        public double FaceHeight;
+        /// <summary>L'artiste touche ces bords de la pochette (la pochette le coupe).</summary>
+        public bool TouchesLeft, TouchesRight, TouchesTop, TouchesBottom;
+        /// <summary>Masque grossier 32 × 32 (ligne 0 en haut).</summary>
+        public bool[] Grid;
+        public const int GridSize = 32;
+        /// <summary>Luminosité 16 × 16 de la pochette (0…1) et sa moyenne.</summary>
+        public double[] Lum;
+        public const int LumSize = 16;
+        public double MeanLum;
 
-        private BitmapSource _grayBackdrop, _grayCutout;
-        /// <summary>Versions noir et blanc (thème « Noir et blanc »), calculées à la première demande.</summary>
-        public BitmapSource GrayBackdrop => _grayBackdrop ??= SubjectCutout.GrayKeepAlpha(Backdrop);
+        private BitmapSource _grayCutout;
+        /// <summary>Version noir et blanc (thème « Noir et blanc »), calculée à la première demande.</summary>
         public BitmapSource GrayCutout => _grayCutout ??= SubjectCutout.GrayKeepAlpha(Cutout);
+
+        /// <summary>L'artiste est-il à ce point de la pochette ?</summary>
+        public bool Covers(double u, double v)
+        {
+            if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+            int n = GridSize;
+            return Grid[Math.Min(n - 1, (int)(v * n)) * n + Math.Min(n - 1, (int)(u * n))];
+        }
+
+        /// <summary>Luminosité de la pochette à ce point (null hors de la pochette).</summary>
+        public double? Luminance(double u, double v)
+        {
+            if (u < 0 || u >= 1 || v < 0 || v >= 1) return null;
+            int n = LumSize;
+            return Lum[Math.Min(n - 1, (int)(v * n)) * n + Math.Min(n - 1, (int)(u * n))];
+        }
     }
 
     /// <summary>
     /// Détourage de l'artiste sur la pochette avec le petit modèle U²-Netp (4,5 Mo, Apache 2.0),
-    /// exécuté sur le processeur par ONNX Runtime. Le masque (320 × 320) est gardé en cache
+    /// exécuté sur le processeur par ONNX Runtime ; visages et texte avec les API intégrées à Windows
+    /// (global::Windows.Media.FaceAnalysis, global::Windows.Media.Ocr). Le masque (320 × 320) est gardé en cache
     /// en mémoire et sur le disque : une pochette n'est détourée qu'une seule fois.
     /// Si quoi que ce soit échoue, on renvoie null et la scène reste en affichage classique.
     /// </summary>
     public static class SubjectCutout
     {
         public const int ModelSize = 320;
-        private const string CacheVersion = "u2netp1";
+        private const string CacheVersion = "u2netp2";
 
         private static readonly object Gate = new object();
         private static InferenceSession _session;
@@ -53,18 +88,16 @@ namespace Mixtape.Core
 
         private static string CacheFolder => Path.Combine(Settings.Folder, "Cutouts");
 
-        /// <summary>Détoure l'artiste et prépare les images de la scène. À appeler hors du fil de l'interface.</summary>
-        public static DepthArt Prepare(ArtworkResult art)
+        /// <summary>Détoure l'artiste et prépare la scène. À appeler hors du fil de l'interface.</summary>
+        public static async Task<DepthArt> PrepareAsync(ArtworkResult art)
         {
             if (art?.Sharp == null || art.MaskInput == null) return null;
             try
             {
-                var raw = Mask(art.Key, art.MaskInput);
-                if (raw == null) return null;
-                var mask = Clean(raw);
-                var subject = Analyze(mask);
-                if (subject == null) return null;
-                return Build(art.Sharp, mask, subject.Value);
+                var mask = Mask(art.Key, art.MaskInput);
+                if (mask == null) return null;
+                var (faces, texts) = await DetectAsync(art.Key, art.Sharp);
+                return Analyze(art.Sharp, mask, faces, texts);
             }
             catch { return null; }
         }
@@ -216,179 +249,365 @@ namespace Mixtape.Core
             return mask;
         }
 
-        // ── Analyse du masque ───────────────────────────────────────
+        // ── Visages et texte (API Windows intégrées) ────────────────
+
+        private static readonly Dictionary<string, (List<Rect>, List<Rect>)> DetectCache = new Dictionary<string, (List<Rect>, List<Rect>)>();
 
         /// <summary>
-        /// Garde les grandes zones (un ou plusieurs artistes) et enlève les petits morceaux
-        /// (lettres du titre, logos) qui passeraient sinon devant l'horloge.
+        /// Visages (global::Windows.Media.FaceAnalysis) et zones de texte (global::Windows.Media.Ocr) de la pochette,
+        /// en fraction de la pochette. Listes vides si l'API n'est pas disponible. Gardé en cache.
         /// </summary>
-        private static byte[] Clean(byte[] raw)
+        private static async Task<(List<Rect> faces, List<Rect> texts)> DetectAsync(string key, BitmapSource sharp)
         {
-            int n = ModelSize;
-            var label = new int[n * n];
-            var areas = new List<int> { 0 };
-            var stack = new Stack<int>();
-            for (int start = 0; start < raw.Length; start++)
+            string file = string.IsNullOrEmpty(key) ? null : Path.Combine(CacheFolder, CacheVersion + "-" + key + ".txt");
+            if (key != null)
             {
-                if (raw[start] <= 128 || label[start] != 0) continue;
-                int id = areas.Count, area = 0;
+                lock (DetectCache)
+                    if (DetectCache.TryGetValue(key, out var hit)) return hit;
+                var disk = ReadRects(file);
+                if (disk != null) { lock (DetectCache) DetectCache[key] = disk.Value; return disk.Value; }
+            }
+
+            // Image grise d'au plus 1024 px de côté
+            var px = Bgra(sharp, out int w, out int h);
+            int gw = Math.Min(w, 1024), gh = Math.Max(1, h * gw / w);
+            var gray = new byte[gw * gh];
+            for (int y = 0; y < gh; y++)
+                for (int x = 0; x < gw; x++)
+                {
+                    int i = ((y * h / gh) * w + x * w / gw) * 4;
+                    gray[y * gw + x] = (byte)(0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]);
+                }
+
+            var faces = new List<Rect>();
+            var texts = new List<Rect>();
+            global::Windows.Graphics.Imaging.SoftwareBitmap bitmap = null;
+            try
+            {
+                bitmap = global::Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(
+                    global::Windows.Security.Cryptography.CryptographicBuffer.CreateFromByteArray(gray),
+                    global::Windows.Graphics.Imaging.BitmapPixelFormat.Gray8, gw, gh);
+            }
+            catch { }
+            if (bitmap != null)
+            {
+                try
+                {
+                    if (global::Windows.Media.FaceAnalysis.FaceDetector.IsSupported)
+                    {
+                        var detector = await global::Windows.Media.FaceAnalysis.FaceDetector.CreateAsync();
+                        foreach (var f in await detector.DetectFacesAsync(bitmap))
+                            faces.Add(new Rect(f.FaceBox.X / (double)gw, f.FaceBox.Y / (double)gh,
+                                               f.FaceBox.Width / (double)gw, f.FaceBox.Height / (double)gh));
+                    }
+                }
+                catch { }
+                try
+                {
+                    var ocr = global::Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages()
+                              ?? global::Windows.Media.Ocr.OcrEngine.TryCreateFromLanguage(new global::Windows.Globalization.Language("en-US"));
+                    if (ocr != null)
+                    {
+                        var result = await ocr.RecognizeAsync(bitmap);
+                        foreach (var line in result.Lines)
+                            foreach (var word in line.Words)
+                            {
+                                var r = word.BoundingRect;
+                                texts.Add(new Rect(r.X / gw, r.Y / gh, r.Width / gw, r.Height / gh));
+                            }
+                    }
+                }
+                catch { }
+                bitmap.Dispose();
+            }
+
+            var found = (faces, texts);
+            if (key != null)
+            {
+                lock (DetectCache) DetectCache[key] = found;
+                WriteRects(file, faces, texts);
+            }
+            return found;
+        }
+
+        private static (List<Rect>, List<Rect>)? ReadRects(string file)
+        {
+            try
+            {
+                if (file == null || !File.Exists(file)) return null;
+                var faces = new List<Rect>();
+                var texts = new List<Rect>();
+                foreach (var line in File.ReadAllLines(file))
+                {
+                    var p = line.Split(' ');
+                    if (p.Length != 5) continue;
+                    var v = p.Skip(1).Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    (p[0] == "f" ? faces : texts).Add(new Rect(v[0], v[1], v[2], v[3]));
+                }
+                return (faces, texts);
+            }
+            catch { return null; }
+        }
+
+        private static void WriteRects(string file, List<Rect> faces, List<Rect> texts)
+        {
+            try
+            {
+                Directory.CreateDirectory(CacheFolder);
+                string F(Rect r) => string.Join(" ", new[] { r.X, r.Y, r.Width, r.Height }
+                    .Select(x => x.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)));
+                File.WriteAllLines(file, faces.Select(r => "f " + F(r)).Concat(texts.Select(r => "t " + F(r))));
+            }
+            catch { }
+        }
+
+        // ── Analyse (mêmes règles et seuils que DepthAnalysis.make côté Mac) ──
+
+        /// <summary>
+        /// 1. Le masque est réduit à une grille 96 × 96 et découpé en zones connexes (8 voisins).
+        /// 2. On jette les petites taches (&lt; 0,3 %) et les zones qui sont surtout du texte, sauf si elles
+        ///    portent un visage ; on garde la plus grande zone, celles d'au moins 12 % de sa taille, et celles
+        ///    qui portent un visage.
+        /// 3. Retour au mode classique si : sujet &lt; 3,5 % ou &gt; 62 %, moins de 22 % de haut, visage &gt; 55 %,
+        ///    ou, sans visage, une forme de logo / texte.
+        /// 4. La tête : au-dessus des visages principaux, sinon le sommet du masque.
+        /// 5. L'artiste nettoyé, le halo, les grilles de masque et de luminosité.
+        /// </summary>
+        private static DepthArt Analyze(BitmapSource sharp, byte[] mask320, List<Rect> allFaces, List<Rect> texts)
+        {
+            const int n = DepthArt.HaloSize;
+            const double N = n;
+            int m = ModelSize;
+            // grille 96 × 96 (moyenne des pixels de chaque case)
+            var on = new bool[n * n];
+            for (int gy = 0; gy < n; gy++)
+                for (int gx = 0; gx < n; gx++)
+                {
+                    int x0 = gx * m / n, x1 = Math.Max(x0 + 1, (gx + 1) * m / n);
+                    int y0 = gy * m / n, y1 = Math.Max(y0 + 1, (gy + 1) * m / n);
+                    int sum = 0, c = 0;
+                    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { sum += mask320[y * m + x]; c++; }
+                    on[gy * n + gx] = sum / c > 110;
+                }
+
+            List<int> Cells(Rect r, int pad)
+            {
+                int x0 = Math.Max(0, (int)(r.Left * N) - pad), x1 = Math.Min(n - 1, (int)(r.Right * N) + pad);
+                int y0 = Math.Max(0, (int)(r.Top * N) - pad), y1 = Math.Min(n - 1, (int)(r.Bottom * N) + pad);
+                var o = new List<int>();
+                for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) o.Add(y * n + x);
+                return o;
+            }
+            var isText = new bool[n * n];
+            foreach (var t in texts) foreach (var i in Cells(t, 1)) isText[i] = true;
+            var faceCells = allFaces.Select(f => Cells(f, 0)).ToList();
+
+            // 1. zones connexes (8 voisins)
+            var label = Enumerable.Repeat(-1, n * n).ToArray();
+            var areas = new List<int>();
+            var textFrac = new List<double>();
+            var hasFace = new List<bool>();
+            var stack = new Stack<int>();
+            for (int start = 0; start < n * n; start++)
+            {
+                if (!on[start] || label[start] >= 0) continue;
+                int id = areas.Count, area = 0, inText = 0;
                 label[start] = id;
                 stack.Push(start);
                 while (stack.Count > 0)
                 {
-                    int p = stack.Pop();
+                    int i = stack.Pop();
                     area++;
-                    int x = p % n, y = p / n;
-                    void Visit(int q) { if (raw[q] > 128 && label[q] == 0) { label[q] = id; stack.Push(q); } }
-                    if (x > 0) Visit(p - 1);
-                    if (x < n - 1) Visit(p + 1);
-                    if (y > 0) Visit(p - n);
-                    if (y < n - 1) Visit(p + n);
+                    if (isText[i]) inText++;
+                    int x = i % n, y = i / n;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = x + dx, ny = y + dy;
+                            if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+                            int j = ny * n + nx;
+                            if (on[j] && label[j] < 0) { label[j] = id; stack.Push(j); }
+                        }
                 }
                 areas.Add(area);
+                textFrac.Add(inText / (double)area);
+                bool face = false;
+                foreach (var fc in faceCells)
+                    if (fc.Count > 0 && fc.Count(k => label[k] == id) >= 0.3 * fc.Count) face = true;
+                hasFace.Add(face);
             }
-            if (areas.Count <= 1) return raw;
-            int biggest = areas.Max();
-            var keep = new bool[n * n];
-            for (int i = 0; i < keep.Length; i++)
-                keep[i] = label[i] != 0 && areas[label[i]] >= biggest * 0.15;
+            if (areas.Count == 0) return null;
 
-            // un peu de marge autour des zones gardées : le bord doux du masque reste
-            for (int pass = 0; pass < 3; pass++)
+            // 2. on jette les taches et le texte détouré
+            var candidates = Enumerable.Range(0, areas.Count)
+                .Where(i => hasFace[i] || (areas[i] >= 0.003 * N * N && textFrac[i] < 0.5)).ToList();
+            if (candidates.Count == 0) return null;
+            int biggest = candidates.Max(i => areas[i]);
+            var kept = new HashSet<int>(candidates.Where(i => hasFace[i] || areas[i] >= 0.12 * biggest));
+            var keep = label.Select(l => l >= 0 && kept.Contains(l)).ToArray();
+            int keptArea = kept.Sum(i => areas[i]);
+
+            int minX = n, minY = n, maxX = -1, maxY = -1;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    if (keep[y * n + x]) { minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); }
+            if (maxX < minX) return null;
+            var subject = new Rect(minX / N, minY / N, (maxX - minX + 1) / N, (maxY - minY + 1) / N);
+            double coverage = keptArea / (N * N);
+
+            // visages posés sur l'artiste gardé ; seulement les principaux
+            var faces = new List<Rect>();
+            for (int k = 0; k < allFaces.Count; k++)
             {
-                var grown = (bool[])keep.Clone();
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                    {
-                        if (keep[y * n + x]) continue;
-                        if ((x > 0 && keep[y * n + x - 1]) || (x < n - 1 && keep[y * n + x + 1]) ||
-                            (y > 0 && keep[(y - 1) * n + x]) || (y < n - 1 && keep[(y + 1) * n + x]))
-                            grown[y * n + x] = true;
-                    }
-                keep = grown;
+                var fc = faceCells[k];
+                int onArtist = fc.Count(i => keep[i]);
+                if (allFaces[k].Height >= 0.035 && fc.Count > 0 && onArtist >= 0.3 * fc.Count) faces.Add(allFaces[k]);
             }
-            var clean = new byte[raw.Length];
-            for (int i = 0; i < raw.Length; i++) clean[i] = keep[i] ? raw[i] : (byte)0;
-            return clean;
-        }
+            double bigFace = faces.Count > 0 ? faces.Max(f => f.Height) : 0;
+            faces = faces.Where(f => f.Height >= 0.5 * bigFace).ToList();
 
-        /// <summary>
-        /// Cadre de l'artiste (mêmes règles que ArtworkProcessing.subjectBounds côté Mac) :
-        /// nil si le sujet est minuscule ou remplit toute la pochette.
-        /// </summary>
-        private static Rect? Analyze(byte[] mask)
-        {
-            int n = ModelSize;
-            int opaque = 0;
-            foreach (var v in mask) if (v > 128) opaque++;
-            double coverage = opaque / (double)mask.Length;
-            if (coverage <= 0.06 || coverage >= 0.8) return null;
+            // 3. la scène vaut-elle le coup ?
+            if (coverage < 0.035 || coverage > 0.62 || subject.Height < 0.22 || bigFace > 0.55) return null;
+            if (faces.Count == 0)
+            {
+                double fill = coverage / Math.Max(0.001, subject.Width * subject.Height);
+                double largest = biggest / (double)Math.Max(1, keptArea);
+                if (fill < 0.22 || subject.Width / subject.Height > 2.4 || largest < 0.6) return null;
+            }
 
-            const int g = 64;
-            int cell = n / g;
-            int minX = g, minY = g, maxX = -1, maxY = -1;
+            // 4. la tête
+            int ColumnTop(int x0, int x1)
+            {
+                int top = n;
+                int a = Math.Max(0, Math.Min(n - 1, x0)), b = Math.Max(a + 1, Math.Min(n, x1));
+                for (int x = a; x < b; x++)
+                    for (int y = 0; y < n; y++)
+                        if (keep[y * n + x]) { top = Math.Min(top, y); break; }
+                return top;
+            }
+            double headTop, focusX, headWidth;
+            if (faces.Count > 0)
+            {
+                double fx0 = faces.Min(f => f.Left), fx1 = faces.Max(f => f.Right);
+                int top = faces.Min(f => ColumnTop((int)((f.Left + 0.2 * f.Width) * N), (int)((f.Left + 0.8 * f.Width) * N) + 1));
+                headTop = Math.Min(top, maxY) / N;
+                focusX = (fx0 + fx1) / 2;
+                headWidth = (fx1 - fx0) * 1.2;
+            }
+            else
+            {
+                headTop = subject.Top;
+                int y1 = minY + Math.Max(1, (int)(0.12 * (maxY - minY + 1)));
+                int sum = 0, count = 0, lo = n, hi = -1;
+                for (int y = minY; y < Math.Min(n, y1); y++)
+                    for (int x = 0; x < n; x++)
+                        if (keep[y * n + x]) { sum += x; count++; lo = Math.Min(lo, x); hi = Math.Max(hi, x); }
+                focusX = count > 0 ? (sum / (double)count + 0.5) / N : subject.X + subject.Width / 2;
+                headWidth = hi >= lo ? (hi - lo + 1) / N : subject.Width;
+            }
+
+            // 5. l'artiste nettoyé, le halo, les grilles
+            var clip = Dilate(keep, n, 1);
+            var cleaned = new byte[mask320.Length];
+            for (int y = 0; y < m; y++)
+                for (int x = 0; x < m; x++)
+                    cleaned[y * m + x] = clip[(y * n / m) * n + x * n / m] ? mask320[y * m + x] : (byte)0;
+
+            var halo = Dilate(keep, n, 2).Select(b => b ? 1f : 0f).ToArray();
+            for (int pass = 0; pass < 3; pass++) halo = BoxBlur(halo, n, 2);
+
+            const int g = DepthArt.GridSize;
+            int step = n / g;
+            var grid = new bool[g * g];
             for (int gy = 0; gy < g; gy++)
                 for (int gx = 0; gx < g; gx++)
                 {
-                    int sum = 0;
-                    for (int y = 0; y < cell; y++)
-                        for (int x = 0; x < cell; x++)
-                            sum += mask[(gy * cell + y) * n + gx * cell + x];
-                    if (sum / (cell * cell) <= 110) continue;
-                    minX = Math.Min(minX, gx); maxX = Math.Max(maxX, gx);
-                    minY = Math.Min(minY, gy); maxY = Math.Max(maxY, gy);
+                    int c = 0;
+                    for (int y = 0; y < step; y++) for (int x = 0; x < step; x++) if (keep[(gy * step + y) * n + gx * step + x]) c++;
+                    grid[gy * g + gx] = c * 2 >= step * step;
                 }
-            if (maxX < minX || maxY < minY) return null;
-            var r = new Rect(minX / (double)g, minY / (double)g, (maxX - minX + 1) / (double)g, (maxY - minY + 1) / (double)g);
-            return r.Height > 0.25 && r.Width > 0.12 ? r : (Rect?)null;
+
+            var src = Bgra(sharp, out int w, out int h);
+            var lum = LuminanceGrid(src, w, h, DepthArt.LumSize);
+            var (cutout, shadow) = MakeCutout(src, w, h, cleaned);
+
+            return new DepthArt
+            {
+                Cutout = cutout, Shadow = shadow, Halo = halo, Subject = subject,
+                HeadTop = headTop, HeadCut = headTop <= 0.02, FocusX = focusX, HeadWidth = Math.Max(0.05, headWidth),
+                FaceHeight = bigFace,
+                TouchesLeft = subject.Left <= 0.02, TouchesRight = subject.Right >= 0.98,
+                TouchesTop = subject.Top <= 0.02, TouchesBottom = subject.Bottom >= 0.98,
+                Grid = grid, Lum = lum, MeanLum = lum.Average(),
+            };
+        }
+
+        private static bool[] Dilate(bool[] mask, int n, int r)
+        {
+            var o = (bool[])mask.Clone();
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    if (!mask[y * n + x]) continue;
+                    for (int yy = Math.Max(0, y - r); yy <= Math.Min(n - 1, y + r); yy++)
+                        for (int xx = Math.Max(0, x - r); xx <= Math.Min(n - 1, x + r); xx++)
+                            o[yy * n + xx] = true;
+                }
+            return o;
+        }
+
+        private static double[] LuminanceGrid(byte[] px, int w, int h, int n)
+        {
+            var o = new double[n * n];
+            for (int gy = 0; gy < n; gy++)
+                for (int gx = 0; gx < n; gx++)
+                {
+                    int x0 = gx * w / n, x1 = Math.Max(x0 + 1, (gx + 1) * w / n);
+                    int y0 = gy * h / n, y1 = Math.Max(y0 + 1, (gy + 1) * h / n);
+                    double sum = 0; int c = 0;
+                    for (int y = y0; y < y1; y += 2)
+                        for (int x = x0; x < x1; x += 2)
+                        {
+                            int i = (y * w + x) * 4;
+                            sum += (0.0722 * px[i] + 0.7152 * px[i + 1] + 0.2126 * px[i + 2]) / 255; c++;
+                        }
+                    o[gy * n + gx] = c == 0 ? 0.3 : sum / c;
+                }
+            return o;
         }
 
         // ── Images de la scène ──────────────────────────────────────
 
-        /// <summary>Dégradé linéaire défini par des arrêts (position, valeur), comme un LinearGradient.</summary>
-        private static float Stops(double u, params (double at, double v)[] stops)
+        /// <summary>L'artiste détouré en pleine résolution, et son ombre floutée pré-calculée.</summary>
+        private static (BitmapSource cutout, BitmapSource shadow) MakeCutout(byte[] src, int w, int h, byte[] mask)
         {
-            if (u <= stops[0].at) return (float)stops[0].v;
-            for (int k = 1; k < stops.Length; k++)
-            {
-                if (u <= stops[k].at)
-                {
-                    double span = stops[k].at - stops[k - 1].at;
-                    double t = span <= 0 ? 1 : (u - stops[k - 1].at) / span;
-                    return (float)(stops[k - 1].v + (stops[k].v - stops[k - 1].v) * t);
-                }
-            }
-            return (float)stops[stops.Length - 1].v;
-        }
-
-        private static DepthArt Build(BitmapSource sharp, byte[] mask, Rect s)
-        {
-            var src = Bgra(sharp, out int w, out int h);
             int n = ModelSize;
-
-            // Bords de la pochette nette qui se fondent dans le flou (DepthStage.feather)
-            var fx = new float[w]; var fy = new float[h];
-            // Coupes de la pochette sur l'artiste, fondues (DepthStage.cutoutFeather)
-            double left = s.Left < 0.03 ? 0.16 : 0.02;
-            double right = s.Right > 0.97 ? 0.16 : 0.02;
-            double top = s.Top < 0.03 ? 0.12 : 0.0;
-            var cx = new float[w]; var cy = new float[h];
-            // Échantillonnage bilinéaire du masque 320 × 320
             var mx0 = new int[w]; var mx1 = new int[w]; var mwx = new float[w];
             var my0 = new int[h]; var my1 = new int[h]; var mwy = new float[h];
             for (int x = 0; x < w; x++)
             {
-                double u = (x + 0.5) / w;
-                fx[x] = Stops(u, (0, 0), (0.2, 1), (0.8, 1), (1, 0));
-                cx[x] = Stops(u, (0, 0), (left, 1), (1 - right, 1), (1, 0));
-                double m = Math.Max(0, Math.Min(n - 1, u * n - 0.5));
-                mx0[x] = (int)m; mx1[x] = Math.Min(n - 1, mx0[x] + 1); mwx[x] = (float)(m - mx0[x]);
+                double mm = Math.Max(0, Math.Min(n - 1, (x + 0.5) / w * n - 0.5));
+                mx0[x] = (int)mm; mx1[x] = Math.Min(n - 1, mx0[x] + 1); mwx[x] = (float)(mm - mx0[x]);
             }
             for (int y = 0; y < h; y++)
             {
-                double v = (y + 0.5) / h;
-                fy[y] = Stops(v, (0, 0), (0.14, 1), (0.86, 1), (1, 0));
-                cy[y] = Stops(v, (0, top > 0 ? 0 : 1), (Math.Max(0.001, top), 1), (0.86, 1), (1, 0));
-                double m = Math.Max(0, Math.Min(n - 1, v * n - 0.5));
-                my0[y] = (int)m; my1[y] = Math.Min(n - 1, my0[y] + 1); mwy[y] = (float)(m - my0[y]);
+                double mm = Math.Max(0, Math.Min(n - 1, (y + 0.5) / h * n - 0.5));
+                my0[y] = (int)mm; my1[y] = Math.Min(n - 1, my0[y] + 1); mwy[y] = (float)(mm - my0[y]);
             }
-
-            // Nette seulement autour de l'artiste : dégradé radial centré sur lui
-            double radius = 0.62 * Math.Max(s.Width, s.Height);
-            double centerX = s.X + s.Width / 2, centerY = s.Y + s.Height / 2;
-
-            var back = new byte[w * h * 4];
             var cut = new byte[w * h * 4];
             for (int y = 0; y < h; y++)
-            {
-                double v = (y + 0.5) / h;
                 for (int x = 0; x < w; x++)
                 {
                     int i = (y * w + x) * 4;
-                    double u = (x + 0.5) / w;
-                    double d = Math.Sqrt((u - centerX) * (u - centerX) + (v - centerY) * (v - centerY)) / radius;
-                    float radial = d <= 0.45 ? 1f : d >= 1 ? 0f : (float)(1 - (d - 0.45) / 0.55);
-                    float a1 = fx[x] * fy[y] * radial;
-
-                    float top0 = mask[my0[y] * n + mx0[x]] + (mask[my0[y] * n + mx1[x]] - mask[my0[y] * n + mx0[x]]) * mwx[x];
-                    float bot0 = mask[my1[y] * n + mx0[x]] + (mask[my1[y] * n + mx1[x]] - mask[my1[y] * n + mx0[x]]) * mwx[x];
-                    float m = top0 + (bot0 - top0) * mwy[y];
+                    float t0 = mask[my0[y] * n + mx0[x]] + (mask[my0[y] * n + mx1[x]] - mask[my0[y] * n + mx0[x]]) * mwx[x];
+                    float b0 = mask[my1[y] * n + mx0[x]] + (mask[my1[y] * n + mx1[x]] - mask[my1[y] * n + mx0[x]]) * mwx[x];
+                    float v = t0 + (b0 - t0) * mwy[y];
                     // bord un peu plus franc, comme le détourage de Vision
-                    float a2 = Math.Max(0f, Math.Min(1f, (m - 40f) / 175f)) * cx[x] * cy[y];
-
-                    byte b = src[i], g = src[i + 1], r = src[i + 2];
-                    back[i] = (byte)(b * a1); back[i + 1] = (byte)(g * a1); back[i + 2] = (byte)(r * a1); back[i + 3] = (byte)(255 * a1);
-                    cut[i] = (byte)(b * a2); cut[i + 1] = (byte)(g * a2); cut[i + 2] = (byte)(r * a2); cut[i + 3] = (byte)(255 * a2);
+                    float a = Math.Max(0f, Math.Min(1f, (v - 40f) / 175f));
+                    cut[i] = (byte)(src[i] * a); cut[i + 1] = (byte)(src[i + 1] * a); cut[i + 2] = (byte)(src[i + 2] * a); cut[i + 3] = (byte)(255 * a);
                 }
-            }
-
-            return new DepthArt
-            {
-                Subject = s,
-                Backdrop = Freeze(BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, back, w * 4)),
-                Cutout = Freeze(BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, cut, w * 4)),
-                Shadow = MakeShadow(cut, w, h),
-            };
+            var cutout = Freeze(BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, cut, w * 4));
+            return (cutout, MakeShadow(cut, w, h));
         }
 
         /// <summary>Ombre de l'artiste pré-calculée (noir à 35 %, floutée) : aucun effet à recalculer à l'écran.</summary>
@@ -406,7 +625,7 @@ namespace Mixtape.Core
                         for (int xx = x0; xx < x1; xx += 2) { sum += cut[(yy * w + xx) * 4 + 3]; count++; }
                     a[y * S + x] = count == 0 ? 0 : sum / (float)count;
                 }
-            for (int pass = 0; pass < 3; pass++) a = BoxBlur(a, S, 2);
+            for (int pass = 0; pass < 3; pass++) a = BoxBlur(a, S, 3);
             var px = new byte[S * S * 4];
             for (int i = 0; i < a.Length; i++) px[i * 4 + 3] = (byte)Math.Min(255, a[i] * 0.35f);
             return Freeze(BitmapSource.Create(S, S, 96, 96, PixelFormats.Pbgra32, null, px, S * 4));

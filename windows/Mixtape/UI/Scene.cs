@@ -40,18 +40,25 @@ namespace Mixtape.UI
         private readonly TextBlock _time;
         private readonly StackPanel _clock;
 
-        // ── Scène « horloge derrière l'artiste » (images pré-calculées dans SubjectCutout) ──
+        // ── Scène « horloge derrière l'artiste » (analyse pré-calculée dans SubjectCutout) ──
         private readonly Grid _depth = new Grid { IsHitTestVisible = false, Opacity = 0, Visibility = Visibility.Collapsed };
         private readonly Canvas _depthBack = new Canvas();
         private readonly Canvas _depthFront = new Canvas();
         private readonly Canvas _depthClockHost = new Canvas();
-        private readonly Image _depthBackdrop = new Image { Stretch = Stretch.Fill };
+        private readonly Grid _depthBlurred = new Grid();
+        private readonly Image _depthBlurredImage = new Image { Stretch = Stretch.Fill };
+        private readonly Rectangle _depthDim = new Rectangle { Fill = Brushes.Black, Opacity = 0 };
+        private readonly Image _depthSharp = new Image { Stretch = Stretch.Fill };
         private readonly Image _depthShadow = new Image { Stretch = Stretch.Fill };
         private readonly Image _depthCutout = new Image { Stretch = Stretch.Fill };
+        private readonly Ellipse _depthVeil = new Ellipse { Opacity = 0 };
+        private readonly Rectangle _depthSide = new Rectangle();
         private readonly StackPanel _depthClock = new StackPanel();
         private readonly TextBlock _depthDate, _depthTime;
         private readonly ScaleTransform _breathe = new ScaleTransform(1, 1);
         private DepthLayout.Result _depthLayout;
+        private DepthLayout.Edges? _cutMaskEdges, _softMaskEdges;
+        private DepthArt _sharpMaskFor;
         private DepthArt _shownDepth;
         private string _shownDepthTrack;
         private bool _shownMono;
@@ -414,21 +421,42 @@ namespace Mixtape.UI
         // ── Horloge derrière l'artiste ─────────────────────────────
 
         /// <summary>
-        /// Couches, du fond vers l'avant (comme DepthStage sur Mac) : pochette nette fondue,
-        /// voile du haut, grande horloge, ombre + artiste détouré, voiles côté paroles et en bas.
-        /// Aucun effet calculé à l'écran : masques, fondus et ombre sont déjà dans les images.
+        /// Couches, du fond vers l'avant (comme DepthStage sur Mac) :
+        /// 1. la pochette floue, alignée sur la nette, bords largement fondus (assombrie si elle est claire) ;
+        /// 2. la pochette nette, seulement dans le halo autour de l'artiste ;
+        /// 3. un voile sombre derrière l'horloge si la pochette est claire à cet endroit ;
+        /// 4. l'horloge ;
+        /// 5. l'artiste détouré, avec son ombre, qui passe devant l'horloge ;
+        /// 6. côté paroles et bas de l'écran assombris.
+        /// Rien n'est recalculé à chaque image : masques et ombre sont de petites images pré-calculées,
+        /// et chaque couche est gardée en cache sur la carte graphique (la « respiration » ne fait que l'agrandir).
         /// </summary>
         private void BuildDepthStage()
         {
-            RenderOptions.SetBitmapScalingMode(_depthBackdrop, BitmapScalingMode.HighQuality);
-            RenderOptions.SetBitmapScalingMode(_depthCutout, BitmapScalingMode.HighQuality);
+            foreach (var img in new[] { _depthBlurredImage, _depthSharp, _depthCutout })
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             RenderOptions.SetBitmapScalingMode(_depthShadow, BitmapScalingMode.Linear);
-            _depthBack.Children.Add(_depthBackdrop);
+
+            _depthBlurred.Children.Add(_depthBlurredImage);
+            _depthBlurred.Children.Add(_depthDim);
+            _depthBlurred.Opacity = 0.95;
+            foreach (var el in new FrameworkElement[] { _depthBlurred, _depthSharp, _depthShadow, _depthCutout })
+                el.CacheMode = new BitmapCache { RenderAtScale = 1, SnapsToDevicePixels = false };
+            _depthBack.Children.Add(_depthBlurred);
+            _depthBack.Children.Add(_depthSharp);
             _depthFront.Children.Add(_depthShadow);
             _depthFront.Children.Add(_depthCutout);
-            // la pochette et l'artiste « respirent » ensemble (centre réglé dans LayoutDepth)
+            // la pochette et l'artiste « respirent » ensemble, ancrés sous la tête (centre réglé dans LayoutDepth)
             _depthBack.RenderTransform = _breathe;
             _depthFront.RenderTransform = _breathe;
+
+            // voile flou derrière l'horloge (son opacité suit la luminosité de la pochette)
+            var veil = new RadialGradientBrush();
+            veil.GradientStops.Add(new GradientStop(Color.FromArgb(255, 0, 0, 0), 0));
+            veil.GradientStops.Add(new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.45));
+            veil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1));
+            veil.Freeze();
+            _depthVeil.Fill = veil;
 
             _depthDate.HorizontalAlignment = HorizontalAlignment.Center;
             _depthTime.HorizontalAlignment = HorizontalAlignment.Center;
@@ -438,35 +466,25 @@ namespace Mixtape.UI
             _depthClock.Children.Add(_depthTime);
             _depthClock.Effect = Perf.Shadow(16, 4, 0.3, 270);
             _depthClock.SizeChanged += (s, e) => PlaceDepthClock();
+            _depthClockHost.Children.Add(_depthVeil);
             _depthClockHost.Children.Add(_depthClock);
 
-            // léger voile pour que l'horloge blanche se lise sur une pochette claire
-            var topVeil = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 0.5) };
-            topVeil.GradientStops.Add(new GradientStop(Color.FromArgb(71, 0, 0, 0), 0));
-            topVeil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1));
-            topVeil.Freeze();
-            // côté paroles (à gauche) : on assombrit pour qu'elles restent lisibles
-            var sideVeil = new LinearGradientBrush { StartPoint = new Point(0.58, 0.5), EndPoint = new Point(0, 0.5) };
-            sideVeil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0));
-            sideVeil.GradientStops.Add(new GradientStop(Color.FromArgb(115, 0, 0, 0), 1));
-            sideVeil.Freeze();
             var bottomVeil = new LinearGradientBrush { StartPoint = new Point(0.5, 0.7), EndPoint = new Point(0.5, 1) };
             bottomVeil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0));
             bottomVeil.GradientStops.Add(new GradientStop(Color.FromArgb(115, 0, 0, 0), 1));
             bottomVeil.Freeze();
 
             _depth.Children.Add(_depthBack);
-            _depth.Children.Add(new Rectangle { Fill = topVeil });
             _depth.Children.Add(_depthClockHost);
             _depth.Children.Add(_depthFront);
-            _depth.Children.Add(new Rectangle { Fill = sideVeil });
+            _depth.Children.Add(_depthSide);
             _depth.Children.Add(new Rectangle { Fill = bottomVeil });
             Children.Add(_depth);
 
             if (!Perf.Light)
             {
-                Ambient(_breathe, ScaleTransform.ScaleXProperty, 1.0, 1.025, 9, true, true);
-                Ambient(_breathe, ScaleTransform.ScaleYProperty, 1.0, 1.025, 9, true, true);
+                Ambient(_breathe, ScaleTransform.ScaleXProperty, 1.0, 1.02, 9, true, true);
+                Ambient(_breathe, ScaleTransform.ScaleYProperty, 1.0, 1.02, 9, true, true);
             }
         }
 
@@ -479,27 +497,30 @@ namespace Mixtape.UI
             UpdateDepth();
         }
 
-        /// <summary>Choisit les images à montrer et passe en douceur d'un mode à l'autre.</summary>
+        /// <summary>Choisit l'analyse à montrer et passe en douceur d'un mode à l'autre.</summary>
         private void UpdateDepth()
         {
             var art = _np.Art;
             DepthArt d = null;
-            if (DepthAllowed && art != null)
+            if (DepthAllowed && art?.Sharp != null)
             {
                 if (art.Depth != null) d = art.Depth;
-                // pochette HD en cours de détourage : on garde celle du même morceau en attendant
+                // pochette HD en cours d'analyse : on garde celle du même morceau en attendant
                 else if (!art.DepthDone && _shownDepth != null && art.TrackId != null && art.TrackId == _shownDepthTrack)
                     d = _shownDepth;
             }
 
             bool mono = Themes.Mono;
-            if (d != null && (d != _shownDepth || mono != _shownMono))
+            if (d != null && (d != _shownDepth || mono != _shownMono || _depthSharp.Source == null
+                              || !ReferenceEquals(_depthSharpFrom, art.Sharp)))
             {
-                _depthBackdrop.Source = mono ? d.GrayBackdrop : d.Backdrop;
+                _depthSharpFrom = art.Sharp;
+                _depthBlurredImage.Source = mono ? Gray(art.Blurred) : art.Blurred;
+                _depthSharp.Source = mono ? Gray(art.Sharp) : art.Sharp;
                 _depthCutout.Source = mono ? d.GrayCutout : d.Cutout;
                 _depthShadow.Source = d.Shadow;
                 _shownMono = mono;
-                _shownDepthTrack = art?.TrackId;
+                _shownDepthTrack = art.TrackId;
             }
             _shownDepth = d;
             LayoutDepth();
@@ -516,23 +537,61 @@ namespace Mixtape.UI
             ApplyLayout();
         }
 
-        /// <summary>Place les couches selon DepthLayout (appelé quand la taille ou la pochette change).</summary>
+        private BitmapSource _depthSharpFrom;
+
+        /// <summary>Place les couches selon DepthLayout (quand la taille ou la pochette change).</summary>
         private void LayoutDepth()
         {
             double W = ActualWidth, H = ActualHeight;
-            if (_shownDepth == null || W <= 0 || H <= 0) return;
-            var l = DepthLayout.Compute(W, H, _shownDepth.Subject, left: false);
+            var d = _shownDepth;
+            if (d == null || W <= 0 || H <= 0) return;
+            var l = DepthLayout.Compute(W, H, d, left: false);
             _depthLayout = l;
-            foreach (var img in new[] { _depthBackdrop, _depthCutout, _depthShadow })
+            double S = l.Size;
+
+            foreach (var el in new FrameworkElement[] { _depthBlurred, _depthSharp, _depthCutout, _depthShadow })
             {
-                img.Width = l.Size;
-                img.Height = l.Size;
-                Canvas.SetLeft(img, l.X);
-                Canvas.SetTop(img, l.Y);
+                el.Width = S;
+                el.Height = S;
+                Canvas.SetLeft(el, l.X);
+                Canvas.SetTop(el, l.Y);
             }
-            Canvas.SetTop(_depthShadow, l.Y + 8);   // ombre portée vers le bas
-            _breathe.CenterX = l.AnchorX * W;
-            _breathe.CenterY = 0.9 * H;
+            Canvas.SetTop(_depthShadow, l.Y + l.Clock * 0.04);   // ombre portée vers le bas
+            _depthDim.Opacity = l.Dim;
+
+            // masques : refaits seulement si les fondus changent
+            if (_softMaskEdges == null || !_softMaskEdges.Value.Same(l.SoftEdges))
+            {
+                _softMaskEdges = l.SoftEdges;
+                _depthBlurred.OpacityMask = MaskBrush(EdgeMask(l.SoftEdges, 128, null), 128);
+            }
+            if (_cutMaskEdges == null || !_cutMaskEdges.Value.Same(l.CutEdges) || _sharpMaskFor != d)
+            {
+                _cutMaskEdges = l.CutEdges;
+                _sharpMaskFor = d;
+                var cut = MaskBrush(EdgeMask(l.CutEdges, 128, null), 128);
+                _depthCutout.OpacityMask = cut;
+                _depthShadow.OpacityMask = cut;
+                _depthSharp.OpacityMask = MaskBrush(EdgeMask(l.CutEdges, DepthArt.HaloSize, d.Halo), DepthArt.HaloSize);
+            }
+
+            // respiration ancrée sous la tête
+            _breathe.CenterX = l.X + l.FocusX * S;
+            _breathe.CenterY = H;
+
+            // voile derrière l'horloge
+            _depthVeil.Width = l.ClockWidth * 1.5 + l.Clock * 0.6;
+            _depthVeil.Height = l.Clock * 1.4 + l.Clock * 0.6;
+            Canvas.SetLeft(_depthVeil, l.ClockX - _depthVeil.Width / 2);
+            Canvas.SetTop(_depthVeil, l.ClockTop + l.Clock * 0.6 - _depthVeil.Height / 2);
+            _depthVeil.Opacity = l.Veil;
+
+            // côté paroles assombri (plus fort sur une pochette claire)
+            var side = new LinearGradientBrush { StartPoint = new Point(0.58, 0.5), EndPoint = new Point(0, 0.5) };
+            side.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0));
+            side.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(255 * l.Shade), 0, 0, 0), 1));
+            side.Freeze();
+            _depthSide.Fill = side;
 
             _depthDate.FontSize = Math.Max(9, l.Clock * 0.09);
             _depthTime.FontSize = l.Clock;
@@ -546,8 +605,45 @@ namespace Mixtape.UI
             if (_shownDepth == null) return;
             _depthClock.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var size = _depthClock.DesiredSize;
-            Canvas.SetLeft(_depthClock, _depthLayout.ClockX - size.Width / 2);
-            Canvas.SetTop(_depthClock, _depthLayout.ClockY - size.Height / 2);
+            var l = _depthLayout;
+            Canvas.SetLeft(_depthClock, l.ClockX - size.Width / 2);
+            Canvas.SetTop(_depthClock, l.ClockTop + l.Clock * 0.62 - size.Height / 2);
+        }
+
+        /// <summary>
+        /// Petit masque n × n : fondus des bords demandés (comme edgeMask côté Mac),
+        /// multipliés par le halo de l'artiste si on le donne.
+        /// </summary>
+        private static byte[] EdgeMask(DepthLayout.Edges e, int n, float[] halo)
+        {
+            double Ramp(double u, double a, double b)
+            {
+                double v = 1;
+                if (a > 0 && u < a) v = Math.Min(v, u / a);
+                if (b > 0 && u > 1 - b) v = Math.Min(v, (1 - u) / b);
+                return Math.Max(0, v);
+            }
+            var px = new byte[n * n * 4];
+            for (int y = 0; y < n; y++)
+            {
+                double vy = Ramp((y + 0.5) / n, e.Top, e.Bottom);
+                for (int x = 0; x < n; x++)
+                {
+                    double a = vy * Ramp((x + 0.5) / n, e.Left, e.Right);
+                    if (halo != null) a *= halo[y * n + x];
+                    px[(y * n + x) * 4 + 3] = (byte)Math.Round(255 * Math.Max(0, Math.Min(1, a)));
+                }
+            }
+            return px;
+        }
+
+        private static Brush MaskBrush(byte[] px, int n)
+        {
+            var bmp = BitmapSource.Create(n, n, 96, 96, PixelFormats.Pbgra32, null, px, n * 4);
+            bmp.Freeze();
+            var brush = new ImageBrush(bmp) { Stretch = Stretch.Fill };
+            brush.Freeze();
+            return brush;
         }
 
         // ── Mises à jour ───────────────────────────────────────────
