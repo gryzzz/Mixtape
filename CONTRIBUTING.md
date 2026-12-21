@@ -6,7 +6,8 @@ Thanks for wanting to help! Here is how to get started.
 
 - **New emoji words**: add words to `GROUPS` in [`tools/emojis.py`](tools/emojis.py) (lowercase, no accents), then run `python3 tools/emojis.py`. If you add a new emoji, run `python3 tools/emojis.py --images` to fetch its Windows image.
 - **Translations**: add or fix entries in [`tools/translations.py`](tools/translations.py), then run `python3 tools/translations.py`. The key is the French text.
-- **README images**: `python3 tools/previews.py` regenerates everything in `docs/`.
+- **README images**: `python3 tools/previews.py` regenerates the previews in `docs/`. The real-screenshot demo (`docs/demo-real.mp4` / `.gif`) is made from `docs/vraies/`.
+- **Website**: the site is in `docs/` (GitHub Pages, branch `main`, folder `/docs`). Edit `docs/index.html` (one self-contained page, FR/EN, no external scripts).
 
 ## Building
 

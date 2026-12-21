@@ -9,10 +9,11 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 
 <p align="center">
 <a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
+&nbsp;·&nbsp; <a href="https://gryzzz.github.io/mixtape/"><b>Site web</b></a>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
-<p align="center"><img src="docs/demo.gif" width="800" alt="Les mots apparaissent un par un et le halo bat au rythme"></p>
+<p align="center"><a href="docs/demo-real.mp4"><img src="docs/demo-real.gif" width="800" alt="Vraies captures de Mixtape sur un Mac : horloge derrière l'artiste, paroles mot par mot, emojis et pochette 3D"></a></p>
 
 <h3 align="center">Vraies captures</h3>
 
@@ -118,9 +119,10 @@ Sans ça, tout le reste marche : fond d'écran, paroles, horloge, contrôles et 
 mac/        App Mac (Swift / SwiftUI) + économiseur d'écran
 windows/    App Windows (C# / WPF, .NET 8) + installateur Inno Setup
 tools/      translations.py (traductions FR / EN / NL), emojis.py (mots → emojis), previews.py (images du README)
-docs/       aperçus et icône
+docs/       aperçus, icône et site web (GitHub Pages)
 ```
 
+- Le site est dans `docs/` (GitHub Pages, branche `main`, dossier `/docs`) : `docs/index.html` est une seule page autonome.
 - Chaque envoi sur `main` compile les deux versions sur GitHub Actions (onglet **Actions**).
 - Pour publier une version : change le numéro dans le fichier `VERSION` (par exemple `3.3.0`) et envoie-le sur `main`. GitHub fabrique le `.dmg` et l'installateur Windows, puis les met en ligne tout seul. Les apps installées proposent alors la mise à jour.
 - Sur Mac, en local : `bash mac/build.sh` (il faut Xcode).

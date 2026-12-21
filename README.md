@@ -19,10 +19,11 @@ and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> 
 <a href="#install"><b>Install</b></a> ·
 <a href="#features"><b>Features</b></a> ·
 <a href="#faq"><b>FAQ</b></a> ·
+<a href="https://gryzzz.github.io/mixtape/"><b>Website</b></a> ·
 <a href="README.fr.md"><b>Français</b></a>
 </p>
 
-<p align="center"><img src="docs/demo.gif" width="800" alt="Lyrics appear word by word, the glow pulses to the beat and an emoji pops out"></p>
+<p align="center"><a href="docs/demo-real.mp4"><img src="docs/demo-real.gif" width="800" alt="Real screenshots of Mixtape on a Mac: clock behind the artist, word-by-word lyrics, emojis and 3D artwork"></a></p>
 
 <h3 align="center">Real screenshots</h3>
 
@@ -162,8 +163,10 @@ Ideas, bugs and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md
 mac/        macOS app (Swift / SwiftUI) + screen saver
 windows/    Windows app (C# / WPF, .NET 8) + Inno Setup installer
 tools/      translations.py, emojis.py, previews.py (README images)
-docs/       previews and icon
+docs/       previews, icon and the website (GitHub Pages)
 ```
+
+The website lives in `docs/` (GitHub Pages, branch `main`, folder `/docs`): `docs/index.html` is a single self-contained page.
 
 Every push to `main` runs the automated tests (`mac/test.sh`, `windows/Tests`) and builds both apps on GitHub Actions. Changing the number in `VERSION` publishes a new release automatically, and installed apps offer the update.
 
