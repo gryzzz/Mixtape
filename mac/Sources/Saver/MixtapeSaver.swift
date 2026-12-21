@@ -68,6 +68,8 @@ final class SaverModel {
     var lyricsStyle: LyricsStyle = .giant
     /// Décalage des paroles envoyé par l'app (lu à chaque image, sans redessin)
     @ObservationIgnored var lyricsShift: Double = 0
+    /// Extrait du clip envoyé par l'app (lu en streaming, muet)
+    var clipURL: URL?
     var introTitle: String?
     var introArtist = ""
     @ObservationIgnored private var introTask: Task<Void, Never>?
@@ -184,6 +186,8 @@ final class SaverModel {
         if let c = s.cover, c != coverEnabled { coverEnabled = c }
         if let e = s.emojis, e != emojisEnabled { emojisEnabled = e }
         if let g = s.edgeGlow, g != edgeGlow { edgeGlow = g }
+        let clip = s.clipURL.flatMap(URL.init(string:))
+        if clip != clipURL { withAnimation(.easeInOut(duration: 0.8)) { clipURL = clip } }
         if let b = s.emojiBlocked { EmojiWords.setBlocked(b) }
         let wantMono = s.mono ?? false
         if wantMono != mono {
@@ -328,6 +332,11 @@ struct SaverRootView: View {
 
             ZStack {
                 AmbientBackground(image: model.art.blurred, colors: model.colors)
+                // clip en fond (pas avec la scène « horloge derrière l'artiste »)
+                if let clip = model.clipURL, !depth {
+                    ClipVideo(url: clip, playing: model.state?.playing ?? false)
+                        .transition(.opacity)
+                }
                 if model.edgeGlow {
                     EdgeGlow(colors: model.colors, thickness: 120 * s, driver: model.glowDriver)
                 }
@@ -388,6 +397,11 @@ struct SaverRootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 70 * s)
                 }
+
+                ClipCredit(visible: model.clipURL != nil && !depth, scale: max(0.6, s))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(.top, 14 * s)
+                    .padding(.trailing, 18 * s)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }

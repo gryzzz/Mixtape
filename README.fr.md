@@ -69,6 +69,7 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Plein écran par-dessus tout (barre des menus, Dock, barre des tâches) | ⌃⌥⌘ F | Ctrl + Alt + Maj + F |
 | Recaler les paroles d'un titre (−1,5 à +1,5 s, gardé par titre) | ⌃⌥⌘ ← / → | Ctrl + Alt + Maj + ← / → |
 | Retirer un emoji qui n'a rien à voir (clic droit) | ✅ | ✅ |
+| Clip en fond : l'extrait officiel de 30 s, muet, en boucle (quand le titre a un clip) | ✅ | ✅ |
 | Spotify, Apple Music, lecteurs web (YouTube Music, Deezer…) | ✅ | ✅ + presque toutes les apps de musique |
 | Français, English, Nederlands | ✅ | ✅ |
 
@@ -98,6 +99,8 @@ curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | ba
 4. Les écrans d'accueil te guident pour le reste.
 
 **Le fond d'écran ne s'affiche pas sur Windows ?** Double-clique sur l'icône Mixtape : les réglages s'ouvrent et le fond d'écran est remis en place. Si ça ne suffit pas, ouvre un ticket avec le fichier `%APPDATA%\Mixtape\journal.txt` (il ne contient rien de personnel).
+
+**D'où viennent les clips ?** De l'[iTunes Search API](https://performance-partners.apple.com/search-api), publique et documentée par Apple : quand un titre a un clip officiel dans le catalogue Apple Music, Mixtape montre son extrait officiel de 30 s, muet et en boucle, à la place de la pochette floue (avec la mention « Extrait du clip · Apple Music », et clic droit › *Ouvrir le clip dans Apple Music*). Seulement un clip du même artiste et du même titre, jamais une version live ou une lyric video. Les Canvas de Spotify et les pochettes animées d'Apple Music ne sont pas accessibles aux autres apps : Mixtape ne les utilise pas. Les vidéos sont gardées en cache (300 Mo au plus). Pour le couper : *Clip en fond* ; il est coupé sur batterie avec le mode économie, et avec *Horloge derrière l'artiste*.
 
 Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
 

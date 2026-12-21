@@ -38,6 +38,7 @@ namespace Mixtape.Tests
             Section("Cadrage « horloge derrière l'artiste »", Layout);
             Section("Décalage des paroles", Sync);
             Section("Réglages", SettingsDefaults);
+            Section("Clip en fond", MusicVideo);
             Console.WriteLine($"\n{_count - _failures}/{_count} tests réussis");
             return _failures == 0 ? 0 : 1;
         }
@@ -222,6 +223,74 @@ namespace Mixtape.Tests
             var s = new Settings();
             Check(!s.EdgeGlow, "halo des bords coupé par défaut");
             Check(s.EmojiBlocked != null && s.EmojiBlocked.Count == 0, "aucun emoji retiré au départ");
+            Check(s.ClipEnabled, "clip en fond activé par défaut");
+        }
+
+        static string ClipJson(params (string artist, string name, string preview)[] items) => ClipJsonKind("music-video", items);
+
+        static string ClipJsonKind(string kind, params (string artist, string name, string preview)[] items)
+        {
+            var results = items.Select(i =>
+            {
+                var r = new Dictionary<string, object>
+                {
+                    ["wrapperType"] = "track", ["kind"] = kind, ["artistName"] = i.artist, ["trackName"] = i.name,
+                    ["trackViewUrl"] = "https://music.apple.com/be/music-video/x/1",
+                };
+                if (i.preview != null) r["previewUrl"] = i.preview;
+                return r;
+            }).ToList();
+            return System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object> { ["resultCount"] = results.Count, ["results"] = results });
+        }
+
+        static void MusicVideo()
+        {
+            const string v = "https://video-ssl.itunes.apple.com/clip.m4v";
+
+            var pick = MusicVideoMatch.Pick(ClipJson(("Autre Artiste", "Paris", v + "?bad"), ("Ninho", "Paris c'est magique (Clip officiel)", v)),
+                                            "Paris c'est magique", "Ninho");
+            Check(pick?.PreviewUrl == v, "bon artiste et bon titre (autre artiste ignoré)", pick?.PreviewUrl ?? "null");
+            Check(pick?.PageUrl?.StartsWith("https://music.apple.com") == true, "lien Apple Music gardé");
+
+            var live = ClipJson(("Dua Lipa", "Levitating (Live at the BRITs)", v + "?live"),
+                                ("Dua Lipa", "Levitating (Lyric Video)", v + "?lyric"),
+                                ("Dua Lipa", "Levitating (Official Music Video)", v));
+            Check(MusicVideoMatch.Pick(live, "Levitating", "Dua Lipa")?.PreviewUrl == v, "version live et lyric video écartées");
+            Check(MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (Live)", v)), "Levitating", "Dua Lipa") == null,
+                  "seulement du live → pas de clip");
+            Check(MusicVideoMatch.Pick(ClipJson(("Artiste", "Chanson (Live)", v)), "Chanson (Live)", "Artiste") != null,
+                  "live accepté si le titre joué est live");
+
+            Check(MusicVideoMatch.Pick(ClipJson(("Taylor Swift", "Love Story", v)), "Love", "Taylor Swift") == null, "« Love » ≠ « Love Story »");
+            Check(MusicVideoMatch.Pick(ClipJson(("Drake Bell", "Found a Way", v)), "Found a Way", "Drake") == null, "« Drake » ≠ « Drake Bell »");
+            Check(MusicVideoMatch.Pick(ClipJson(("Beyonce", "Halo", v)), "Halo", "Beyoncé")?.PreviewUrl == v, "accents ignorés (Beyoncé = Beyonce)");
+            Check(MusicVideoMatch.Pick(ClipJson(("Ninho & Jul", "Un pur", v)), "Un pur (feat. Jul)", "Ninho")?.PreviewUrl == v, "feat. et duo reconnus");
+            Check(MusicVideoMatch.Pick(ClipJson(("Ninho", "Paris", null)), "Paris", "Ninho") == null, "sans extrait vidéo → pas de clip");
+            Check(MusicVideoMatch.Pick(ClipJsonKind("song", ("Ninho", "Paris", v)), "Paris", "Ninho") == null, "un morceau audio n'est pas un clip");
+            Check(MusicVideoMatch.Pick(ClipJson(("Ninho", "Paris", "http://insecure/clip.m4v")), "Paris", "Ninho") == null, "adresse non sécurisée refusée");
+            Check(MusicVideoMatch.Pick("pas du json", "Paris", "Ninho") == null, "réponse illisible → pas de clip");
+            Check(MusicVideoMatch.Pick(ClipJson(), "Paris", "Ninho") == null, "aucun résultat → pas de clip");
+
+            Check(MusicVideoMatch.CacheKey("Ninho, Jul", "Un pur (feat. Jul) - Remastered 2020") == MusicVideoMatch.CacheKey("Ninho", "Un pur"),
+                  "même clé de cache pour le même titre");
+            Check(MusicVideoMatch.SearchTerm("Ninho", "Un pur (feat. Jul)") == "Ninho Un pur", "recherche sans « feat. » dans le titre");
+
+            var now = DateTime.UtcNow;
+            var files = new List<(string name, long size, DateTime date)>
+            {
+                ("vieux", 200, now.AddSeconds(-300)), ("moyen", 200, now.AddSeconds(-200)), ("recent", 200, now.AddSeconds(-100)),
+            };
+            Check(MusicVideoMatch.Evict(files, 450).SequenceEqual(new[] { "vieux" }), "cache plein : le plus ancien part");
+            Check(MusicVideoMatch.Evict(files, 1000).Count == 0, "cache sous la limite : rien ne part");
+            Check(MusicVideoMatch.Hash("a") == MusicVideoMatch.Hash("a") && MusicVideoMatch.Hash("a") != MusicVideoMatch.Hash("b")
+                  && MusicVideoMatch.Hash("a").Length == 16, "nom de fichier stable");
+            Check(MusicVideoMatch.Hash("a") == "af63dc4c8601ec8c", "même nom de fichier que sur Mac (FNV-1a)", MusicVideoMatch.Hash("a"));
+
+            var rate = new RateWindow(3, 60);
+            var t0 = DateTime.UtcNow;
+            bool a1 = rate.Allow(t0), a2 = rate.Allow(t0), a3 = rate.Allow(t0), a4 = rate.Allow(t0);
+            Check(a1 && a2 && a3 && !a4, "au plus 3 requêtes par minute");
+            Check(rate.Allow(t0.AddSeconds(61)), "de nouveau permis une minute plus tard");
         }
     }
 }

@@ -20,6 +20,8 @@ namespace Mixtape.Core
         public bool EmojisEnabled { get; set; } = true;
         /// <summary>Halo coloré sur les bords de l'écran (coupé par défaut : l'image va jusqu'aux bords)</summary>
         public bool EdgeGlow { get; set; } = false;
+        /// <summary>Extrait du clip en fond à la place de la pochette floue (coupé sur batterie et en Perf.Light)</summary>
+        public bool ClipEnabled { get; set; } = true;
         /// <summary>Mots dont l'emoji a été retiré à la main (clic droit sur l'icône)</summary>
         public System.Collections.Generic.List<string> EmojiBlocked { get; set; } = new System.Collections.Generic.List<string>();
         public int ScreenIndex { get; set; }

@@ -33,6 +33,8 @@ enum MixtapeTests {
         layout()
         print("Décalage des paroles")
         sync()
+        print("Clip en fond")
+        musicVideo()
         print("\n\(count - failures)/\(count) tests réussis")
         exit(failures == 0 ? 0 : 1)
     }
@@ -207,5 +209,73 @@ enum MixtapeTests {
         check(LyricsSync.range.contains(0) && LyricsSync.range.lowerBound == -1.5, "plage de réglage −1,5…+1,5 s")
         check(!LyricsSync.format(0.3).isEmpty && LyricsSync.format(0.3).hasPrefix("+"), "format « +0,3 s »", LyricsSync.format(0.3))
         check(LyricsSync.format(-0.2).hasPrefix("−"), "format négatif", LyricsSync.format(-0.2))
+    }
+    static func musicVideo() {
+        func json(_ items: [(String, String, String?)], kind: String = "music-video") -> Data {
+            let results = items.map { item -> [String: Any] in
+                var r: [String: Any] = ["wrapperType": "track", "kind": kind, "artistName": item.0, "trackName": item.1,
+                                        "trackViewUrl": "https://music.apple.com/be/music-video/x/1"]
+                if let p = item.2 { r["previewUrl"] = p }
+                return r
+            }
+            return try! JSONSerialization.data(withJSONObject: ["resultCount": results.count, "results": results])
+        }
+        let v = "https://video-ssl.itunes.apple.com/clip.m4v"
+
+        let good = json([("Autre Artiste", "Paris", v + "?bad"), ("Ninho", "Paris c'est magique (Clip officiel)", v)])
+        let pick = MusicVideoMatch.pick(good, title: "Paris c'est magique", artist: "Ninho")
+        check(pick?.previewURL == v, "bon artiste et bon titre (autre artiste ignoré)", pick?.previewURL ?? "nil")
+        check(pick?.pageURL?.hasPrefix("https://music.apple.com") == true, "lien Apple Music gardé")
+
+        let live = json([("Dua Lipa", "Levitating (Live at the BRITs)", v + "?live"),
+                         ("Dua Lipa", "Levitating (Lyric Video)", v + "?lyric"),
+                         ("Dua Lipa", "Levitating (Official Music Video)", v)])
+        check(MusicVideoMatch.pick(live, title: "Levitating", artist: "Dua Lipa")?.previewURL == v,
+              "version live et lyric video écartées")
+        check(MusicVideoMatch.pick(json([("Dua Lipa", "Levitating (Live)", v)]), title: "Levitating", artist: "Dua Lipa") == nil,
+              "seulement du live → pas de clip")
+        check(MusicVideoMatch.pick(json([("Artiste", "Chanson (Live)", v)]), title: "Chanson (Live)", artist: "Artiste") != nil,
+              "live accepté si le titre joué est live")
+
+        check(MusicVideoMatch.pick(json([("Taylor Swift", "Love Story", v)]), title: "Love", artist: "Taylor Swift") == nil,
+              "« Love » ≠ « Love Story »")
+        check(MusicVideoMatch.pick(json([("Drake Bell", "Found a Way", v)]), title: "Found a Way", artist: "Drake") == nil,
+              "« Drake » ≠ « Drake Bell »")
+        check(MusicVideoMatch.pick(json([("Beyonce", "Halo", v)]), title: "Halo", artist: "Beyoncé")?.previewURL == v,
+              "accents ignorés (Beyoncé = Beyonce)")
+        check(MusicVideoMatch.pick(json([("Ninho & Jul", "Un pur", v)]), title: "Un pur (feat. Jul)", artist: "Ninho")?.previewURL == v,
+              "feat. et duo reconnus")
+        check(MusicVideoMatch.pick(json([("Ninho", "Paris", nil)]), title: "Paris", artist: "Ninho") == nil,
+              "sans extrait vidéo → pas de clip")
+        check(MusicVideoMatch.pick(json([("Ninho", "Paris", v)], kind: "song"), title: "Paris", artist: "Ninho") == nil,
+              "un morceau audio n'est pas un clip")
+        check(MusicVideoMatch.pick(json([("Ninho", "Paris", "http://insecure/clip.m4v")]), title: "Paris", artist: "Ninho") == nil,
+              "adresse non sécurisée refusée")
+        check(MusicVideoMatch.pick(Data("pas du json".utf8), title: "Paris", artist: "Ninho") == nil, "réponse illisible → pas de clip")
+        check(MusicVideoMatch.pick(json([]), title: "Paris", artist: "Ninho") == nil, "aucun résultat → pas de clip")
+
+        check(MusicVideoMatch.cacheKey(artist: "Ninho, Jul", title: "Un pur (feat. Jul) - Remastered 2020")
+              == MusicVideoMatch.cacheKey(artist: "Ninho", title: "Un pur"), "même clé de cache pour le même titre")
+        check(MusicVideoMatch.searchTerm(artist: "Ninho", title: "Un pur (feat. Jul)") == "Ninho Un pur",
+              "recherche sans « feat. » dans le titre")
+
+        let now = Date()
+        let files: [(name: String, size: Int64, date: Date)] = [
+            ("vieux", 200, now.addingTimeInterval(-300)), ("moyen", 200, now.addingTimeInterval(-200)),
+            ("recent", 200, now.addingTimeInterval(-100)),
+        ]
+        check(MusicVideoMatch.evict(files, limit: 450) == ["vieux"], "cache plein : le plus ancien part")
+        check(MusicVideoMatch.evict(files, limit: 1000).isEmpty, "cache sous la limite : rien ne part")
+        check(MusicVideoMatch.hash("a") == MusicVideoMatch.hash("a") && MusicVideoMatch.hash("a") != MusicVideoMatch.hash("b")
+              && MusicVideoMatch.hash("a").count == 16, "nom de fichier stable")
+        check(MusicVideoMatch.hash("a") == "af63dc4c8601ec8c", "même nom de fichier que sur Windows (FNV-1a)", MusicVideoMatch.hash("a"))
+
+        var rate = RateWindow(max: 3, seconds: 60)
+        let t0 = Date()
+        let first3 = [rate.allow(t0), rate.allow(t0), rate.allow(t0)]
+        let fourth = rate.allow(t0)
+        check(first3 == [true, true, true] && !fourth, "au plus 3 requêtes par minute")
+        let later = rate.allow(t0.addingTimeInterval(61))
+        check(later, "de nouveau permis une minute plus tard")
     }
 }
