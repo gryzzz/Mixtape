@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Logo Mixtape : une bulle de paroles blanche avec un « M » violet → bleu néon,
-sur un fond sombre violet profond → bleu nuit. Plat, sans halo.
+"""Logo Mixtape : un « m » tracé d'une seule onde continue (deux bosses asymétriques,
+comme une onde sonore), en dégradé néon violet → bleu, sur un fond sombre violet
+profond → bleu nuit. Plat, sans halo.
 
 Régénère toutes les icônes depuis la même géométrie :
   docs/logo.svg                      icône complète (squircle macOS), vectorielle
-  docs/logo-mark.svg                 la bulle + M seule, fond transparent
+  docs/logo-mark.svg                 le m seul, fond transparent
   docs/icon.png  (512)               README, site, aperçus
   docs/favicon.png (64)              onglet et barre du site
   mac/Icon/AppIcon.iconset/*.png     → AppIcon.icns (iconutil, dans build.sh / package.sh)
   windows/Mixtape/mixtape.ico        exe, installateur, icône près de l'horloge (16 → 256)
 
-À 32 px et moins : fond plein cadre, bulle plus grande, queue plus courte, M plus épais.
+À 32 px et moins : fond plein cadre, m plus grand et trait plus épais.
 
     pip install cairosvg pillow
     python3 tools/logo.py [--planche sortie.png]
@@ -26,8 +27,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 BG = ("#3B0F70", "#1A1446", "#0A2A4A")       # fond : violet profond → bleu nuit
-M_GRAD = ("#9333EA", "#4F46E5", "#0EA5E9")   # M : violet → bleu néon
-BUBBLE = "#F8F6FF"                           # blanc à peine teinté
+M_GRAD = ("#A855F7", "#6366F1", "#22D3EE")   # m : violet → bleu néon
 
 
 def squircle(cx, cy, r, n=4.2, steps=240):
@@ -42,40 +42,33 @@ def squircle(cx, cy, r, n=4.2, steps=240):
     return "M" + " L".join(pts) + "Z"
 
 
-def bubble(x0, y0, x1, y1, r, tail_x, tail_w, tail_h):
-    """Rectangle arrondi + petite queue triangulaire en bas."""
-    return (f"M{x0 + r} {y0} H{x1 - r} A{r} {r} 0 0 1 {x1} {y0 + r} V{y1 - r} "
-            f"A{r} {r} 0 0 1 {x1 - r} {y1} H{tail_x + tail_w} L{tail_x} {y1 + tail_h} V{y1} "
-            f"H{x0 + r} A{r} {r} 0 0 1 {x0} {y1 - r} V{y0 + r} A{r} {r} 0 0 1 {x0 + r} {y0}Z")
+# Le m : une onde continue, bosse gauche plus haute que la droite, creux central profond
+WAVE = ("M250 680 C260 350 380 310 430 490 C450 560 480 595 512 595 "
+        "C544 595 574 560 594 510 C634 390 764 400 774 680")
+# (épaisseur du trait, agrandissement autour du centre)
+GEO = {"big": (112, 1.0), "small": (170, 1.22)}
+MID_SMALL = "#8B8CFF"   # milieu du dégradé un peu plus clair en petit, pour le contraste
 
 
-# (bulle, (x gauche, y bas, y haut, y creux, x droite) du M, épaisseur du M)
-GEO = {
-    "big": (bubble(180, 250, 844, 740, 110, 434, 120, 104),
-            (362, 640, 380, 520, 662), 100),
-    "small": (bubble(104, 178, 920, 790, 150, 380, 150, 90),
-              (318, 650, 340, 530, 706), 150),
-}
-
-
-def defs():
+def defs(kind="big"):
+    mid = MID_SMALL if kind == "small" else M_GRAD[1]
     return (
         '<defs>'
         '<linearGradient id="bg" x1="150" y1="120" x2="880" y2="910" gradientUnits="userSpaceOnUse">'
         f'<stop offset="0" stop-color="{BG[0]}"/><stop offset=".5" stop-color="{BG[1]}"/>'
         f'<stop offset="1" stop-color="{BG[2]}"/></linearGradient>'
-        '<linearGradient id="m" x1="330" y1="360" x2="690" y2="660" gradientUnits="userSpaceOnUse">'
-        f'<stop offset="0" stop-color="{M_GRAD[0]}"/><stop offset=".55" stop-color="{M_GRAD[1]}"/>'
+        '<linearGradient id="m" x1="240" y1="320" x2="790" y2="700" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{M_GRAD[0]}"/><stop offset=".5" stop-color="{mid}"/>'
         f'<stop offset="1" stop-color="{M_GRAD[2]}"/></linearGradient>'
         '</defs>'
     )
 
 
 def symbol(kind="big"):
-    b, (xl, yb, yt, yv, xr), w = GEO[kind]
-    return (f'<path d="{b}" fill="{BUBBLE}"/>'
-            f'<path d="M{xl} {yb} V{yt} L512 {yv} L{xr} {yt} V{yb}" fill="none" stroke="url(#m)" '
-            f'stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
+    w, k = GEO[kind]
+    t = f' transform="translate(512 512) scale({k}) translate(-512 -512)"' if k != 1 else ""
+    return (f'<path d="{WAVE}"{t} fill="none" stroke="url(#m)" stroke-width="{w / k:.0f}" '
+            'stroke-linecap="round" stroke-linejoin="round"/>')
 
 
 def svg(kind="big", bg="mac"):
@@ -86,7 +79,7 @@ def svg(kind="big", bg="mac"):
     elif bg == "full":
         back = '<rect x="0" y="0" width="1024" height="1024" rx="200" fill="url(#bg)"/>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">'
-            f'{defs()}{back}{symbol(kind)}</svg>')
+            f'{defs(kind)}{back}{symbol(kind)}</svg>')
 
 
 def render(size, bg="mac"):
