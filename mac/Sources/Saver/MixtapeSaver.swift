@@ -65,6 +65,8 @@ final class SaverModel {
     var depthEnabled = true
     var coverEnabled = true
     var lyricsStyle: LyricsStyle = .giant
+    /// Décalage des paroles envoyé par l'app (lu à chaque image, sans redessin)
+    @ObservationIgnored var lyricsShift: Double = 0
     var introTitle: String?
     var introArtist = ""
     @ObservationIgnored private var introTask: Task<Void, Never>?
@@ -163,6 +165,7 @@ final class SaverModel {
         playing = s.playing
         duration = s.duration
         bpm = s.bpm ?? 0
+        lyricsShift = s.lyricsShift ?? 0
         beatOffset = s.beatOffset ?? 0
 
         // On ne met à jour l'affichage que si quelque chose de visible change
@@ -391,7 +394,7 @@ struct SaverRootView: View {
     private func center(scale s: CGFloat) -> some View {
         if let state = model.state, state.running {
             if let lines = state.lyrics, !lines.isEmpty {
-                StyledLyrics(lines: lines, position: { model.position(at: $0) },
+                StyledLyrics(lines: lines, position: { model.position(at: $0) + model.lyricsShift },
                              style: model.lyricsStyle == .minimal ? .karaoke : model.lyricsStyle,
                              scale: s, accent: Color(nsColor: model.colors[0]),
                              emojis: model.emojisEnabled)

@@ -46,7 +46,7 @@ struct WallpaperView: View {
             }
 
             if model.showLyrics && model.lyricsStyle == .minimal, case .synced(let lines) = model.lyrics.state {
-                StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
+                StyledLyrics(lines: lines, position: { model.lyricsPosition(at: $0) },
                              style: .minimal, accent: model.palette[0], paused: model.economy,
                              emojis: model.emojisEnabled)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -120,7 +120,7 @@ struct WallpaperView: View {
         switch model.lyrics.state {
         case .synced(let lines):
             StyledLyrics(lines: lines,
-                         position: { model.player.currentPosition(at: $0) },
+                         position: { model.lyricsPosition(at: $0) },
                          style: model.lyricsStyle,
                          accent: model.palette[0],
                          paused: model.economy,
@@ -228,7 +228,7 @@ struct PreviewScene: View {
                     .padding(.top, 120 * s)
                 Group {
                     if case .synced(let lines) = model.lyrics.state {
-                        StyledLyrics(lines: lines, position: { model.player.currentPosition(at: $0) },
+                        StyledLyrics(lines: lines, position: { model.lyricsPosition(at: $0) },
                                      style: model.lyricsStyle, scale: s, accent: model.palette[0],
                                      emojis: model.emojisEnabled)
                     } else {

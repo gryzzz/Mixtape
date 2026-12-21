@@ -258,11 +258,77 @@ namespace Mixtape.UI
                 ((StackPanel)styleCard.Child).Children.Add(screenRow);
             }
             root.Children.Add(styleCard);
+            root.Children.Add(LyricsSyncCard());
 
             root.Children.Add(Card(
                 Ui.Switch(L.T("Mode économie"), () => s.EconomyEnabled, v => { s.EconomyEnabled = v; s.Save(); }),
                 Note(L.T("Les animations se mettent en pause quand le bureau est caché par des fenêtres, quand une app est en plein écran, ou quand la musique est en pause depuis 5 minutes."))));
             return root;
+        }
+
+        // ── Synchronisation des paroles ────────────────────────────
+
+        private Border LyricsSyncCard()
+        {
+            var s = Settings.Current;
+            var header = new DockPanel();
+            var value = Ui.Text(LyricsSync.Format(s.LyricsOffset), 12, FontWeights.SemiBold, Ui.White(0.6));
+            DockPanel.SetDock(value, Dock.Right);
+            header.Children.Add(value);
+            header.Children.Add(Ui.Text(L.T("Synchronisation des paroles"), 13, FontWeights.SemiBold));
+
+            var slider = new Slider
+            {
+                Minimum = LyricsSync.Min,
+                Maximum = LyricsSync.Max,
+                TickFrequency = 0.1,
+                IsSnapToTickEnabled = true,
+                SmallChange = 0.1,
+                LargeChange = 0.5,
+                Value = s.LyricsOffset,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 10, 0),
+            };
+            slider.ValueChanged += (o, e) =>
+            {
+                LyricsSync.SetOffset(e.NewValue);
+                value.Text = LyricsSync.Format(s.LyricsOffset);
+            };
+            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 4) };
+            var later = Ui.Text(L.T("Plus tard"), 11, FontWeights.Normal, Ui.White(0.6));
+            later.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(later, Dock.Left);
+            var reset = Choice(L.T("Réinitialiser"), false, () => { slider.Value = 0; });
+            reset.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(reset, Dock.Right);
+            var sooner = Ui.Text(L.T("Plus tôt"), 11, FontWeights.Normal, Ui.White(0.6));
+            sooner.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(sooner, Dock.Right);
+            row.Children.Add(later);
+            row.Children.Add(reset);
+            row.Children.Add(sooner);
+            row.Children.Add(slider);
+
+            var card = Card(header, row,
+                Note(L.T("Pendant la lecture, Ctrl + Alt + Maj + → avance les paroles du titre en cours de 0,1 s et Ctrl + Alt + Maj + ← les recule. Mixtape s'en souvient pour ce titre.")));
+            var stack = (StackPanel)card.Child;
+            if (LyricsSync.TrackOffset != 0)
+            {
+                var trackRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
+                var label = Ui.Text(L.T("Ce titre") + " : " + LyricsSync.Format(LyricsSync.TrackOffset), 12, FontWeights.Medium);
+                label.VerticalAlignment = VerticalAlignment.Center;
+                label.Margin = new Thickness(0, 0, 10, 0);
+                trackRow.Children.Add(label);
+                trackRow.Children.Add(Choice(L.T("Réinitialiser"), false, () => { LyricsSync.ResetTrack(); ShowTab(0); }));
+                stack.Children.Add(trackRow);
+            }
+            stack.Children.Add(Ui.Switch(L.T("Compenser le retard de la sortie audio"), () => s.LyricsAutoLatency,
+                v => LyricsSync.SetAutoLatency(v)));
+            var output = LyricsSync.Output;
+            if (output != null)
+                stack.Children.Add(Note(L.T("Sortie") + " : " + (string.IsNullOrEmpty(output.Name) ? "—" : output.Name)
+                    + " · " + LyricsSync.Format(output.Latency).Replace("+", "")));
+            return card;
         }
 
         // ── Spotify ────────────────────────────────────────────────

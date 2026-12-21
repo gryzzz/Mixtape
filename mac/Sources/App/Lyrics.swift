@@ -16,6 +16,7 @@ final class LyricsStore {
     private(set) var state: LyricsState = .idle
     @ObservationIgnored private var currentID = ""
     @ObservationIgnored private var cache: [String: LyricsState] = [:]
+    @ObservationIgnored private var prefetching: Set<String> = []
 
     func load(for track: TrackInfo) {
         currentID = track.id
@@ -24,11 +25,20 @@ final class LyricsStore {
             return
         }
         state = .loading
-        Task {
-            let result = await LRCLib.fetch(title: track.name, artist: track.primaryArtist,
-                                            album: track.album, duration: track.duration)
-            cache[track.id] = result
-            if currentID == track.id { state = result }
+        Task { await fetch(track, attempt: 0) }
+    }
+
+    /// Cherche les paroles. Si le réseau a flanché, on réessaie un peu plus tard
+    /// (sans garder « introuvable » en mémoire pour ce titre).
+    private func fetch(_ track: TrackInfo, attempt: Int) async {
+        let (result, sure) = await LRCLib.fetch(title: track.name, artist: track.artist,
+                                                album: track.album, duration: track.duration)
+        if sure || result.isSynced { cache[track.id] = result }
+        guard currentID == track.id else { return }
+        if case .loading = state { state = result } else if result.isSynced || sure { state = result }
+        if !sure && !result.isSynced && attempt < 2 {
+            try? await Task.sleep(for: .seconds(attempt == 0 ? 15 : 45))
+            if currentID == track.id, cache[track.id] == nil { await fetch(track, attempt: attempt + 1) }
         }
     }
 
@@ -37,56 +47,97 @@ final class LyricsStore {
         guard cache[id] == nil, !prefetching.contains(id) else { return }
         prefetching.insert(id)
         Task {
-            let result = await LRCLib.fetch(title: name, artist: artist, album: album, duration: duration)
-            cache[id] = result
+            let (result, sure) = await LRCLib.fetch(title: name, artist: artist, album: album, duration: duration)
+            if sure || result.isSynced { cache[id] = result }
             prefetching.remove(id)
             if currentID == id, case .loading = state { state = result }
         }
     }
-    @ObservationIgnored private var prefetching: Set<String> = []
 }
 
-/// Paroles synchronisées gratuites depuis lrclib.net
+/// Paroles synchronisées gratuites depuis lrclib.net (base libre, sans clé, faite pour ça).
+/// Même logique que LyricsService côté Windows : garder les deux identiques.
 enum LRCLib {
     private struct Item: Decodable {
+        let trackName: String?
+        let artistName: String?
         let instrumental: Bool?
         let plainLyrics: String?
         let syncedLyrics: String?
         let duration: Double?
+
+        var isSynced: Bool { !(syncedLyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        var hasPlain: Bool { !(plainLyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    static func fetch(title: String, artist: String, album: String, duration: Double) async -> LyricsState {
-        // 1. Correspondance exacte
-        let exact: Item? = await get("/api/get", [
-            "track_name": title,
-            "artist_name": artist,
-            "album_name": album,
-            "duration": String(Int(duration.rounded())),
-        ])
-        if let exact {
-            let s = state(from: exact)
-            if case .synced = s { return s }
-            if s == .instrumental { return s }
+    private enum Reply<T> { case ok(T), notFound, failed }
+
+    /// Renvoie les paroles et « sûr » = la réponse est définitive (aucune erreur réseau en chemin).
+    static func fetch(title: String, artist: String, album: String, duration: Double) async -> (LyricsState, Bool) {
+        let artists = LyricsMatch.artists(artist)
+        let primary = artists.first ?? artist
+        let titles = LyricsMatch.titleVariants(title)
+        let clean = titles.count > 1 ? titles[1] : titles[0]
+        let bare = titles.last ?? clean
+        var sure = true
+        var pool: [Item] = []
+
+        // Le meilleur résultat trouvé jusqu'ici : synchronisé, bon titre, bon artiste, durée à ±3 s.
+        func good() -> Item? {
+            pool.compactMap { item -> (Item, Double)? in
+                guard item.isSynced, let sc = score(item, titles: titles, artists: artists, duration: duration),
+                      sc <= 3 else { return nil }
+                return (item, sc)
+            }.min { $0.1 < $1.1 }?.0
         }
 
-        // 2. Recherche plus large avec un titre nettoyé
-        let items: [Item]? = await get("/api/search", [
-            "track_name": cleanTitle(title),
-            "artist_name": artist,
-        ])
-        if let items, !items.isEmpty {
-            let sorted = items.sorted {
-                abs(($0.duration ?? 0) - duration) < abs(($1.duration ?? 0) - duration)
+        // 1. Correspondance exacte (LRCLIB tolère ±2 s sur la durée)
+        if duration > 0, !album.isEmpty {
+            switch await get(Item.self, "/api/get", [
+                "track_name": title, "artist_name": primary, "album_name": album,
+                "duration": String(Int(duration.rounded())),
+            ]) {
+            case .ok(let item):
+                if item.instrumental == true { return (.instrumental, true) }
+                if item.isSynced, case .synced(let l) = state(from: item) { return (.synced(l), true) }
+                pool.append(item)
+            case .notFound: break
+            case .failed: sure = false
             }
-            let synced = sorted.filter { !($0.syncedLyrics ?? "").isEmpty }
-            if let best = synced.first(where: { abs(($0.duration ?? duration) - duration) < 6 }) ?? synced.first {
-                return state(from: best)
-            }
-            if sorted.contains(where: { $0.instrumental == true }) { return .instrumental }
-            if sorted.contains(where: { !($0.plainLyrics ?? "").isEmpty }) { return .plainOnly }
         }
-        if let exact { return state(from: exact) }
-        return .notFound
+
+        // 2. Recherches de plus en plus larges, on s'arrête dès qu'un bon résultat apparaît
+        var queries: [[String: String]] = [["track_name": clean, "artist_name": primary]]
+        queries.append(["q": "\(bare) \(primary)"])
+        if bare != clean { queries.append(["track_name": bare, "artist_name": primary]) }
+        queries.append(["track_name": bare])
+        for q in queries {
+            if let g = good() { return (state(from: g), true) }
+            switch await get([Item].self, "/api/search", q) {
+            case .ok(let items): pool.append(contentsOf: items)
+            case .notFound: break
+            case .failed: sure = false
+            }
+        }
+
+        // 3. Le plus proche parmi ce qui reste acceptable
+        let ranked = pool.compactMap { item in
+            score(item, titles: titles, artists: artists, duration: duration).map { (item, $0) }
+        }.sorted { $0.1 < $1.1 }
+        if let best = ranked.first(where: { $0.0.isSynced }) { return (state(from: best.0), true) }
+        if let first = ranked.first, first.0.instrumental == true { return (.instrumental, sure) }
+        if ranked.contains(where: { $0.0.hasPlain }) { return (.plainOnly, sure) }
+        return (.notFound, sure)
+    }
+
+    /// Plus c'est bas, mieux c'est. nil = ce n'est pas ce titre.
+    private static func score(_ item: Item, titles: [String], artists: [String], duration: Double) -> Double? {
+        guard LyricsMatch.sameTitle(item.trackName ?? "", titles) else { return nil }
+        let artistOK = LyricsMatch.sameArtist(item.artistName ?? "", artists)
+        let gap = duration > 0 && (item.duration ?? 0) > 0 ? abs(item.duration! - duration) : 0
+        // une durée trop différente = autre version (live, remix…) : paroles décalées
+        guard gap <= 10 else { return nil }
+        return gap + (artistOK ? 0 : 4)
     }
 
     private static func state(from item: Item) -> LyricsState {
@@ -95,42 +146,43 @@ enum LRCLib {
             let lines = parse(s)
             if !lines.isEmpty { return .synced(lines) }
         }
-        if let p = item.plainLyrics, !p.isEmpty { return .plainOnly }
+        if item.hasPlain { return .plainOnly }
         return .notFound
     }
 
-    private static func get<T: Decodable>(_ path: String, _ query: [String: String]) async -> T? {
+    private static func get<T: Decodable>(_ type: T.Type, _ path: String, _ query: [String: String]) async -> Reply<T> {
         var comps = URLComponents(string: "https://lrclib.net" + path)!
-        comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
-        guard let url = comps.url else { return nil }
+        comps.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = comps.url else { return .failed }
         var req = URLRequest(url: url)
-        req.setValue("MixtapeMac/1.0 (app perso macOS)", forHTTPHeaderField: "User-Agent")
-        req.timeoutInterval = 12
+        req.setValue("Mixtape (https://github.com/gryzzz/mixtape)", forHTTPHeaderField: "User-Agent")
+        req.timeoutInterval = 10
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
-              (resp as? HTTPURLResponse)?.statusCode == 200
-        else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+              let code = (resp as? HTTPURLResponse)?.statusCode
+        else { return .failed }
+        if code == 404 { return .notFound }
+        guard code == 200, let value = try? JSONDecoder().decode(T.self, from: data) else { return .failed }
+        return .ok(value)
     }
 
-    static func cleanTitle(_ title: String) -> String {
-        var t = title
-        t = t.replacingOccurrences(of: #"\s*[\(\[](feat|ft|with|prod)[^\)\]]*[\)\]]"#,
-                                   with: "", options: [.regularExpression, .caseInsensitive])
-        t = t.replacingOccurrences(of: #"\s+-\s+.*$"#, with: "", options: .regularExpression)
-        return t.trimmingCharacters(in: .whitespaces)
-    }
-
-    /// Lit le format LRC : « [01:23.45] paroles »
+    /// Lit le format LRC : « [01:23.45] paroles », avec [offset:±ms] et les mots datés <mm:ss.xx>.
     static func parse(_ lrc: String) -> [LyricLine] {
         var raw: [(Double, String, [Double]?)] = []
+        var shift = 0.0
         for full in lrc.components(separatedBy: .newlines) {
-            var line = Substring(full)
+            var line = Substring(full.trimmingCharacters(in: .whitespaces))
             var times: [Double] = []
             while line.hasPrefix("["), let close = line.firstIndex(of: "]") {
                 let tag = line[line.index(after: line.startIndex)..<close]
                 let parts = tag.split(separator: ":", maxSplits: 1)
-                guard parts.count == 2,
-                      let m = Double(parts[0]),
+                guard parts.count == 2 else { break }
+                if parts[0].lowercased() == "offset" {
+                    // décalage global du fichier, en millisecondes (positif = paroles plus tôt)
+                    shift = (Double(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0) / 1000
+                    line = line[line.index(after: close)...]
+                    continue
+                }
+                guard let m = Double(parts[0]),
                       let s = Double(parts[1].replacingOccurrences(of: ",", with: "."))
                 else { break }
                 times.append(m * 60 + s)
@@ -141,7 +193,10 @@ enum LRCLib {
         }
         return raw.sorted { $0.0 < $1.0 }
             .enumerated()
-            .map { LyricLine(id: $0.offset, time: $0.element.0, text: $0.element.1, wordTimes: $0.element.2) }
+            .map {
+                LyricLine(id: $0.offset, time: max(0, $0.element.0 - shift), text: $0.element.1,
+                          wordTimes: $0.element.2?.map { max(0, $0 - shift) })
+            }
     }
 
     /// Paroles « enrichies » : <mm:ss.xx> avant chaque mot. Renvoie le texte propre et l'heure de chaque mot.
@@ -174,5 +229,82 @@ enum LRCLib {
         let text = words.joined(separator: " ")
         let ok = !words.isEmpty && times.allSatisfy { $0 > 0 }
         return (text, ok ? times : nil)
+    }
+}
+
+/// Nettoyage des titres et comparaison souple (accents, apostrophes, « feat. », « Remastered »…).
+enum LyricsMatch {
+    /// Mots qui signalent une mention de version à enlever : « (Remastered 2011) », « - Live at… »
+    private static let versionWords = #"remaster|live|version|edit|mix|mono|stereo|deluxe|bonus|acoustic|acoustique|explicit|clean|sped|slowed|reverb|from|bande originale|soundtrack|anniversary|demo|session"#
+
+    /// Variantes du titre, de la plus fidèle à la plus courte (sans doublons).
+    static func titleVariants(_ title: String) -> [String] {
+        var t = title
+        for (a, b) in [("’", "'"), ("‘", "'"), ("“", "\""), ("”", "\""), ("–", "-"), ("—", "-"), ("\u{00A0}", " ")] {
+            t = t.replacingOccurrences(of: a, with: b)
+        }
+        t = squash(t)
+        // 1. sans les invités : (feat. X), [with Y], « feat. Z » sans parenthèses
+        var noFeat = t.replacingOccurrences(of: #"\s*[\(\[](feat\.?|ft\.?|featuring|with|avec|prod\.?)\s[^\)\]]*[\)\]]"#,
+                                            with: "", options: [.regularExpression, .caseInsensitive])
+        noFeat = noFeat.replacingOccurrences(of: #"\s+(feat\.?|ft\.?|featuring)\s.*$"#,
+                                             with: "", options: [.regularExpression, .caseInsensitive])
+        // 2. sans les mentions de version, entre parenthèses ou après un tiret
+        var noVersion = noFeat.replacingOccurrences(of: #"\s*[\(\[][^\)\]]*\b(\#(versionWords))[^\)\]]*[\)\]]"#,
+                                                    with: "", options: [.regularExpression, .caseInsensitive])
+        noVersion = noVersion.replacingOccurrences(of: #"\s+-\s+[^-]*\b(\#(versionWords)).*$"#,
+                                                   with: "", options: [.regularExpression, .caseInsensitive])
+        // 3. le titre nu : plus aucune parenthèse ni tiret
+        var bare = noVersion.replacingOccurrences(of: #"\s*[\(\[][^\)\]]*[\)\]]"#, with: "", options: .regularExpression)
+        bare = bare.replacingOccurrences(of: #"\s+-\s+.*$"#, with: "", options: .regularExpression)
+        var out: [String] = []
+        for v in [t, noFeat, noVersion, bare].map(squash) where !v.isEmpty && !out.contains(v) { out.append(v) }
+        return out.isEmpty ? [title] : out
+    }
+
+    /// Les artistes séparés (« A, B & C feat. D » → [A, B, C, D]).
+    static func artists(_ artist: String) -> [String] {
+        let parts = artist.replacingOccurrences(of: #"\s+(feat\.?|ft\.?|featuring|&|x|et|and|with)\s+"#, with: ",",
+                                                options: [.regularExpression, .caseInsensitive])
+            .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // l'artiste tel quel d'abord (certains noms contiennent « & »), puis chacun
+        let first = artist.components(separatedBy: ",").first?.trimmingCharacters(in: .whitespaces) ?? artist
+        var out = [first]
+        for p in parts where !out.contains(p) { out.append(p) }
+        return out.filter { !$0.isEmpty }
+    }
+
+    static func sameTitle(_ found: String, _ variants: [String]) -> Bool {
+        let f = key(titleVariants(found).last ?? found)
+        let full = key(found)
+        guard !f.isEmpty else { return false }
+        for v in variants {
+            let k = key(v)
+            if k.isEmpty { continue }
+            if k == f || k == full { return true }
+            if min(k.count, f.count) >= 4 && (k.hasPrefix(f) || f.hasPrefix(k)) { return true }
+        }
+        return false
+    }
+
+    static func sameArtist(_ found: String, _ artists: [String]) -> Bool {
+        let f = key(found)
+        guard !f.isEmpty else { return false }
+        return artists.contains { a in
+            let k = key(a)
+            return !k.isEmpty && (f == k || (k.count >= 3 && f.contains(k)) || (f.count >= 3 && k.contains(f)))
+        }
+    }
+
+    /// Lettres et chiffres seulement, en minuscules et sans accents (« Beyoncé » = « beyonce »).
+    static func key(_ s: String) -> String {
+        let folded = s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: nil)
+            .replacingOccurrences(of: "&", with: "and")
+        return String(folded.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init))
+    }
+
+    private static func squash(_ s: String) -> String {
+        s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
     }
 }

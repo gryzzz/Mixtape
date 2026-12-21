@@ -44,9 +44,19 @@ namespace Mixtape.Core
 
         public double Position => Media.PositionAt(DateTime.UtcNow);
 
+        private readonly LyricsClock _lyricsClock = new LyricsClock();
+
+        /// <summary>
+        /// Position pour allumer les mots : avance fixe + décalages (réglage, titre, sortie audio),
+        /// sans jamais reculer pour une petite correction.
+        /// </summary>
+        public double LyricsPosition =>
+            _lyricsClock.Position(Position + LyricsClock.Lead + LyricsSync.Shift, Lyrics);
+
         public async Task StartAsync()
         {
             await Media.StartAsync();
+            await LyricsSync.RefreshOutputAsync();
             await Media.PollAsync();
             _poll.Start();
         }
@@ -61,6 +71,8 @@ namespace Mixtape.Core
             if (_ticks % 30 == 0) await RefreshLikedAsync();
             // Avec l'API Spotify connectée, la position est plus précise
             if (_ticks % 3 == 0) await SyncFromApiAsync();
+            // casque Bluetooth branché ou débranché : retard de la sortie audio
+            if (_ticks % 10 == 0) await LyricsSync.RefreshOutputAsync();
         }
 
         private async void OnTrackChanged()
@@ -68,6 +80,7 @@ namespace Mixtape.Core
             var track = Media.Track;
             if (track == null) return;
             _currentId = track.Id;
+            LyricsSync.SetTrack(track.Id);
             TrackChanged?.Invoke();
             Liked = null;
             _likedUri = null;
@@ -98,6 +111,7 @@ namespace Mixtape.Core
             {
                 Lyrics = lyrics;
                 LyricsChanged?.Invoke();
+                if (!lyrics.Sure && lyrics.Kind != LyricsKind.Synced) _ = RetryLyrics(track);
             }
 
             // 3. Tempo, calé sur la première ligne chantée
@@ -119,6 +133,24 @@ namespace Mixtape.Core
                     Art = sharp;
                     ArtworkChanged?.Invoke();
                 }
+            }
+        }
+
+        /// <summary>Le réseau a flanché pendant la recherche des paroles : on réessaie un peu plus tard.</summary>
+        private async Task RetryLyrics(TrackInfo track)
+        {
+            foreach (var wait in new[] { 15, 45 })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(wait));
+                if (_currentId != track.Id) return;
+                var again = await LyricsService.FetchAsync(track);
+                if (_currentId != track.Id) return;
+                if (again.Kind != Lyrics?.Kind || again.Kind == LyricsKind.Synced)
+                {
+                    Lyrics = again;
+                    LyricsChanged?.Invoke();
+                }
+                if (again.Sure || again.Kind == LyricsKind.Synced) return;
             }
         }
 

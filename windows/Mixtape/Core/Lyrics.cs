@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -42,9 +43,35 @@ namespace Mixtape.Core
     {
         public LyricsKind Kind;
         public List<LyricLine> Lines = new List<LyricLine>();
+        /// <summary>Réponse définitive (aucune erreur réseau en chemin) : on peut la garder en mémoire.</summary>
+        public bool Sure = true;
     }
 
-    /// <summary>Paroles synchronisées gratuites depuis lrclib.net</summary>
+    /// <summary>
+    /// Horloge des paroles : la position ne recule jamais à cause d'une petite correction
+    /// (nouvelle mesure de Spotify, réglage du décalage). Les mots déjà allumés restent allumés :
+    /// on attend que la lecture rattrape. Un vrai retour en arrière (plus de 1,5 s) passe.
+    /// </summary>
+    public sealed class LyricsClock
+    {
+        /// <summary>Avance fixe : le mot apparaît pile avec la voix.</summary>
+        public const double Lead = 0.2;
+        private double _last = double.NegativeInfinity;
+        private object _key;
+
+        public double Position(double raw, object key)
+        {
+            if (!ReferenceEquals(key, _key)) { _key = key; _last = raw; return raw; }
+            if (raw < _last && _last - raw < 1.5) return _last;
+            _last = raw;
+            return raw;
+        }
+    }
+
+    /// <summary>
+    /// Paroles synchronisées gratuites depuis lrclib.net (base libre, sans clé, faite pour ça).
+    /// Même logique que LRCLib côté Mac : garder les deux identiques.
+    /// </summary>
     public static class LyricsService
     {
         private static readonly HttpClient Http = CreateClient();
@@ -52,102 +79,164 @@ namespace Mixtape.Core
 
         private static HttpClient CreateClient()
         {
-            var c = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("Mixtape/3.2 (Windows)");
+            var c = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Mixtape (https://github.com/gryzzz/mixtape)");
             return c;
+        }
+
+        public static bool IsCached(string id)
+        {
+            lock (Cache) return Cache.ContainsKey(id);
         }
 
         public static async Task<LyricsResult> FetchAsync(TrackInfo t)
         {
-            if (Cache.TryGetValue(t.Id, out var cached)) return cached;
-            var result = await FetchUncached(t);
-            Cache[t.Id] = result;
+            lock (Cache) { if (Cache.TryGetValue(t.Id, out var cached)) return cached; }
+            var result = await FetchUncached(t.Title, t.Artist, t.Album, t.Duration);
+            // une erreur réseau : on ne retient pas « introuvable », on réessaiera
+            if (result.Sure || result.Kind == LyricsKind.Synced) lock (Cache) { Cache[t.Id] = result; }
             return result;
         }
 
-        private static async Task<LyricsResult> FetchUncached(TrackInfo t)
-        {
-            JsonElement? exact = await GetJson("https://lrclib.net/api/get?" + Query(new Dictionary<string, string>
-            {
-                ["track_name"] = t.Title,
-                ["artist_name"] = t.PrimaryArtist,
-                ["album_name"] = t.Album,
-                ["duration"] = ((int)Math.Round(t.Duration)).ToString(CultureInfo.InvariantCulture),
-            }));
-            if (exact.HasValue)
-            {
-                var r = FromItem(exact.Value);
-                if (r.Kind == LyricsKind.Synced || r.Kind == LyricsKind.Instrumental) return r;
-            }
+        private enum Reply { Ok, NotFound, Failed }
 
-            JsonElement? list = await GetJson("https://lrclib.net/api/search?" + Query(new Dictionary<string, string>
+        private sealed class Item
+        {
+            public string Track, Artist, Synced, Plain;
+            public bool Instrumental;
+            public double Duration;
+            public bool IsSynced => Synced.Trim().Length > 0;
+            public bool HasPlain => Plain.Trim().Length > 0;
+
+            public static Item From(JsonElement e) => new Item
             {
-                ["track_name"] = CleanTitle(t.Title),
-                ["artist_name"] = t.PrimaryArtist,
-            }));
-            if (list.HasValue && list.Value.ValueKind == JsonValueKind.Array)
-            {
-                var items = list.Value.EnumerateArray().ToList();
-                double Dist(JsonElement e) =>
-                    Math.Abs((e.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0) - t.Duration);
-                var synced = items.Where(e => Str(e, "syncedLyrics").Length > 0).OrderBy(Dist).ToList();
-                if (synced.Count > 0) return FromItem(synced[0]);
-                if (items.Any(e => e.TryGetProperty("instrumental", out var i) && i.ValueKind == JsonValueKind.True))
-                    return new LyricsResult { Kind = LyricsKind.Instrumental };
-                if (items.Any(e => Str(e, "plainLyrics").Length > 0))
-                    return new LyricsResult { Kind = LyricsKind.PlainOnly };
-            }
-            if (exact.HasValue) return FromItem(exact.Value);
-            return new LyricsResult { Kind = LyricsKind.NotFound };
+                Track = Str(e, "trackName"),
+                Artist = Str(e, "artistName"),
+                Synced = Str(e, "syncedLyrics"),
+                Plain = Str(e, "plainLyrics"),
+                Instrumental = e.TryGetProperty("instrumental", out var i) && i.ValueKind == JsonValueKind.True,
+                Duration = e.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() : 0,
+            };
         }
 
-        private static LyricsResult FromItem(JsonElement e)
+        public static async Task<LyricsResult> FetchUncached(string title, string artist, string album, double duration)
         {
-            if (e.TryGetProperty("instrumental", out var i) && i.ValueKind == JsonValueKind.True)
-                return new LyricsResult { Kind = LyricsKind.Instrumental };
-            var synced = Str(e, "syncedLyrics");
-            if (synced.Length > 0)
+            var artists = LyricsMatch.Artists(artist ?? "");
+            var primary = artists.Count > 0 ? artists[0] : artist ?? "";
+            var titles = LyricsMatch.TitleVariants(title ?? "");
+            var clean = titles.Count > 1 ? titles[1] : titles[0];
+            var bare = titles[titles.Count - 1];
+            bool sure = true;
+            var pool = new List<Item>();
+
+            // Le meilleur résultat trouvé jusqu'ici : synchronisé, bon titre, bon artiste, durée à ±3 s
+            Item Good() => pool.Where(i => i.IsSynced)
+                .Select(i => (item: i, sc: Score(i, titles, artists, duration)))
+                .Where(x => x.sc.HasValue && x.sc.Value <= 3)
+                .OrderBy(x => x.sc.Value).Select(x => x.item).FirstOrDefault();
+
+            // 1. Correspondance exacte (LRCLIB tolère ±2 s sur la durée)
+            if (duration > 0 && !string.IsNullOrWhiteSpace(album))
             {
-                var lines = Parse(synced);
+                var (reply, json) = await Get("/api/get", new Dictionary<string, string>
+                {
+                    ["track_name"] = title,
+                    ["artist_name"] = primary,
+                    ["album_name"] = album,
+                    ["duration"] = ((int)Math.Round(duration)).ToString(CultureInfo.InvariantCulture),
+                });
+                if (reply == Reply.Ok && json.ValueKind == JsonValueKind.Object)
+                {
+                    var item = Item.From(json);
+                    if (item.Instrumental) return new LyricsResult { Kind = LyricsKind.Instrumental };
+                    var r = FromItem(item);
+                    if (r.Kind == LyricsKind.Synced) return r;
+                    pool.Add(item);
+                }
+                else if (reply == Reply.Failed) sure = false;
+            }
+
+            // 2. Recherches de plus en plus larges, on s'arrête dès qu'un bon résultat apparaît
+            var queries = new List<Dictionary<string, string>>
+            {
+                new Dictionary<string, string> { ["track_name"] = clean, ["artist_name"] = primary },
+                new Dictionary<string, string> { ["q"] = bare + " " + primary },
+            };
+            if (bare != clean) queries.Add(new Dictionary<string, string> { ["track_name"] = bare, ["artist_name"] = primary });
+            queries.Add(new Dictionary<string, string> { ["track_name"] = bare });
+            foreach (var q in queries)
+            {
+                var g = Good();
+                if (g != null) return FromItem(g);
+                var (reply, json) = await Get("/api/search", q);
+                if (reply == Reply.Ok && json.ValueKind == JsonValueKind.Array)
+                    pool.AddRange(json.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object).Select(Item.From));
+                else if (reply == Reply.Failed) sure = false;
+            }
+
+            // 3. Le plus proche parmi ce qui reste acceptable
+            var ranked = pool.Select(i => (item: i, sc: Score(i, titles, artists, duration)))
+                .Where(x => x.sc.HasValue).OrderBy(x => x.sc.Value).Select(x => x.item).ToList();
+            var best = ranked.FirstOrDefault(i => i.IsSynced);
+            if (best != null) return FromItem(best);
+            if (ranked.Count > 0 && ranked[0].Instrumental) return new LyricsResult { Kind = LyricsKind.Instrumental, Sure = sure };
+            if (ranked.Any(i => i.HasPlain)) return new LyricsResult { Kind = LyricsKind.PlainOnly, Sure = sure };
+            return new LyricsResult { Kind = LyricsKind.NotFound, Sure = sure };
+        }
+
+        /// <summary>Plus c'est bas, mieux c'est. null = ce n'est pas ce titre.</summary>
+        private static double? Score(Item item, List<string> titles, List<string> artists, double duration)
+        {
+            if (!LyricsMatch.SameTitle(item.Track, titles)) return null;
+            bool artistOk = LyricsMatch.SameArtist(item.Artist, artists);
+            double gap = duration > 0 && item.Duration > 0 ? Math.Abs(item.Duration - duration) : 0;
+            // une durée trop différente = autre version (live, remix…) : paroles décalées
+            if (gap > 10) return null;
+            return gap + (artistOk ? 0 : 4);
+        }
+
+        private static LyricsResult FromItem(Item e)
+        {
+            if (e.Instrumental) return new LyricsResult { Kind = LyricsKind.Instrumental };
+            if (e.IsSynced)
+            {
+                var lines = Parse(e.Synced);
                 if (lines.Count > 0) return new LyricsResult { Kind = LyricsKind.Synced, Lines = lines };
             }
-            if (Str(e, "plainLyrics").Length > 0) return new LyricsResult { Kind = LyricsKind.PlainOnly };
+            if (e.HasPlain) return new LyricsResult { Kind = LyricsKind.PlainOnly };
             return new LyricsResult { Kind = LyricsKind.NotFound };
         }
 
         private static string Str(JsonElement e, string name) =>
             e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
-        private static async Task<JsonElement?> GetJson(string url)
+        private static async Task<(Reply, JsonElement)> Get(string path, Dictionary<string, string> query)
         {
             try
             {
+                var url = "https://lrclib.net" + path + "?" + Query(query);
                 using var resp = await Http.GetAsync(url);
-                if (!resp.IsSuccessStatusCode) return null;
+                if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return (Reply.NotFound, default);
+                if (!resp.IsSuccessStatusCode) return (Reply.Failed, default);
                 var text = await resp.Content.ReadAsStringAsync();
                 using var doc = JsonDocument.Parse(text);
-                return doc.RootElement.Clone();
+                return (Reply.Ok, doc.RootElement.Clone());
             }
-            catch { return null; }
+            catch { return (Reply.Failed, default); }
         }
 
         private static string Query(Dictionary<string, string> q) =>
-            string.Join("&", q.Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value ?? "")));
-
-        public static string CleanTitle(string title)
-        {
-            var t = Regex.Replace(title ?? "", @"\s*[\(\[](feat|ft|with|prod)[^\)\]]*[\)\]]", "", RegexOptions.IgnoreCase);
-            t = Regex.Replace(t, @"\s+-\s+.*$", "");
-            return t.Trim();
-        }
+            string.Join("&", q.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                .Select(kv => Uri.EscapeDataString(kv.Key) + "=" + Uri.EscapeDataString(kv.Value ?? "")));
 
         /// <summary>Lit le format LRC : « [01:23.45] paroles »</summary>
         public static List<LyricLine> Parse(string lrc)
         {
             var raw = new List<LyricLine>();
+            double shift = 0;
             foreach (var full in lrc.Split('\n'))
             {
-                var line = full.TrimEnd('\r');
+                var line = full.Trim();
                 var times = new List<double>();
                 while (line.StartsWith("["))
                 {
@@ -155,8 +244,15 @@ namespace Mixtape.Core
                     if (close < 0) break;
                     var tag = line.Substring(1, close - 1);
                     var parts = tag.Split(new[] { ':' }, 2);
-                    if (parts.Length != 2
-                        || !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var m)
+                    if (parts.Length != 2) break;
+                    if (parts[0].Trim().Equals("offset", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // décalage global du fichier, en millisecondes (positif = paroles plus tôt)
+                        if (double.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var ms)) shift = ms / 1000;
+                        line = line.Substring(close + 1);
+                        continue;
+                    }
+                    if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var m)
                         || !double.TryParse(parts[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var s))
                         break;
                     times.Add(m * 60 + s);
@@ -164,6 +260,11 @@ namespace Mixtape.Core
                 }
                 var (text, wordTimes) = WordTags(line);
                 foreach (var t in times) raw.Add(new LyricLine { Time = t, Text = text, WordTimes = wordTimes });
+            }
+            foreach (var l in raw)
+            {
+                l.Time = Math.Max(0, l.Time - shift);
+                if (l.WordTimes != null && shift != 0) l.WordTimes = l.WordTimes.Select(w => Math.Max(0, w - shift)).ToArray();
             }
             return raw.OrderBy(l => l.Time).ToList();
         }
@@ -206,6 +307,90 @@ namespace Mixtape.Core
             bool ok = words.Count > 0 && times.TrueForAll(t => t > 0);
             return (text, ok ? times.ToArray() : null);
         }
+    }
+
+    /// <summary>Nettoyage des titres et comparaison souple (accents, apostrophes, « feat. », « Remastered »…).</summary>
+    public static class LyricsMatch
+    {
+        /// <summary>Mots qui signalent une mention de version à enlever : « (Remastered 2011) », « - Live at… »</summary>
+        private const string VersionWords = "remaster|live|version|edit|mix|mono|stereo|deluxe|bonus|acoustic|acoustique|explicit|clean|sped|slowed|reverb|from|bande originale|soundtrack|anniversary|demo|session";
+        private const RegexOptions I = RegexOptions.IgnoreCase;
+
+        /// <summary>Variantes du titre, de la plus fidèle à la plus courte (sans doublons).</summary>
+        public static List<string> TitleVariants(string title)
+        {
+            var t = title ?? "";
+            foreach (var (a, b) in new[] { ("’", "'"), ("‘", "'"), ("“", "\""), ("”", "\""), ("–", "-"), ("—", "-"), ("\u00A0", " ") })
+                t = t.Replace(a, b);
+            t = Squash(t);
+            // 1. sans les invités : (feat. X), [with Y], « feat. Z » sans parenthèses
+            var noFeat = Regex.Replace(t, @"\s*[\(\[](feat\.?|ft\.?|featuring|with|avec|prod\.?)\s[^\)\]]*[\)\]]", "", I);
+            noFeat = Regex.Replace(noFeat, @"\s+(feat\.?|ft\.?|featuring)\s.*$", "", I);
+            // 2. sans les mentions de version, entre parenthèses ou après un tiret
+            var noVersion = Regex.Replace(noFeat, @"\s*[\(\[][^\)\]]*\b(" + VersionWords + @")[^\)\]]*[\)\]]", "", I);
+            noVersion = Regex.Replace(noVersion, @"\s+-\s+[^-]*\b(" + VersionWords + @").*$", "", I);
+            // 3. le titre nu : plus aucune parenthèse ni tiret
+            var bare = Regex.Replace(noVersion, @"\s*[\(\[][^\)\]]*[\)\]]", "");
+            bare = Regex.Replace(bare, @"\s+-\s+.*$", "");
+            var output = new List<string>();
+            foreach (var v in new[] { t, noFeat, noVersion, bare }.Select(Squash))
+                if (v.Length > 0 && !output.Contains(v)) output.Add(v);
+            if (output.Count == 0) output.Add(title ?? "");
+            return output;
+        }
+
+        /// <summary>Les artistes séparés (« A, B &amp; C feat. D » → [A, B, C, D]).</summary>
+        public static List<string> Artists(string artist)
+        {
+            var parts = Regex.Replace(artist, @"\s+(feat\.?|ft\.?|featuring|&|x|et|and|with)\s+", ",", I)
+                .Split(',').Select(p => p.Trim()).Where(p => p.Length > 0);
+            // l'artiste tel quel d'abord (certains noms contiennent « & »), puis chacun
+            var output = new List<string> { artist.Split(',')[0].Trim() };
+            foreach (var p in parts) if (!output.Contains(p)) output.Add(p);
+            return output.Where(a => a.Length > 0).ToList();
+        }
+
+        public static bool SameTitle(string found, List<string> variants)
+        {
+            var fv = TitleVariants(found);
+            var f = Key(fv[fv.Count - 1]);
+            var full = Key(found);
+            if (f.Length == 0) return false;
+            foreach (var v in variants)
+            {
+                var k = Key(v);
+                if (k.Length == 0) continue;
+                if (k == f || k == full) return true;
+                if (Math.Min(k.Length, f.Length) >= 4 && (k.StartsWith(f, StringComparison.Ordinal) || f.StartsWith(k, StringComparison.Ordinal))) return true;
+            }
+            return false;
+        }
+
+        public static bool SameArtist(string found, List<string> artists)
+        {
+            var f = Key(found);
+            if (f.Length == 0) return false;
+            return artists.Any(a =>
+            {
+                var k = Key(a);
+                return k.Length > 0 && (f == k || (k.Length >= 3 && f.Contains(k)) || (f.Length >= 3 && k.Contains(f)));
+            });
+        }
+
+        /// <summary>Lettres et chiffres seulement, en minuscules et sans accents (« Beyoncé » = « beyonce »).</summary>
+        public static string Key(string s)
+        {
+            var d = (s ?? "").Replace("&", "and").Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder();
+            foreach (var c in d)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+                if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+            }
+            return sb.ToString();
+        }
+
+        private static string Squash(string s) => Regex.Replace(s ?? "", @"\s+", " ").Trim();
     }
 
     /// <summary>Ligne affichée et nombre de mots « allumés ».</summary>

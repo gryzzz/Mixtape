@@ -538,7 +538,7 @@ namespace Mixtape.UI
         {
             var r = _np.Lyrics;
             if (r == null || r.Kind != LyricsKind.Synced || r.Lines.Count == 0) return;
-            var frame = LyricsFrame.Make(r.Lines, _np.Position + 0.2);
+            var frame = LyricsFrame.Make(r.Lines, _np.LyricsPosition);
             if (frame.Equals(_frame)) return;
 
             bool newLine = frame.Index != _frame.Index;
