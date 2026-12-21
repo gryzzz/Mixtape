@@ -162,7 +162,7 @@ namespace Mixtape.UI
             root.Children.Add(Title2(L.T("Apparence")));
 
             // Aperçu en direct : la vraie scène, réduite
-            _preview = new Scene(_host.Player, saver: false) { CoverEnabled = s.CoverEnabled, Width = 1512, Height = 945 };
+            _preview = new Scene(_host.Player, saver: false) { CoverEnabled = s.CoverEnabled, ClipAllowed = false, Width = 1512, Height = 945 };
             var badge = Ui.Text(L.T("Aperçu en direct"), 10, FontWeights.Bold);
             var badgeBox = new Border { Child = badge, Background = Ui.Black(0.5), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(10), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             var previewGrid = new Grid();
@@ -205,6 +205,7 @@ namespace Mixtape.UI
                 Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); if (_preview != null) _preview.CoverEnabled = v; }),
                 Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
                 Ui.Switch(L.T("Halo sur les bords"), () => s.EdgeGlow, v => { s.EdgeGlow = v; s.Save(); }),
+                Ui.Switch(L.T("Clip en fond"), () => s.ClipEnabled, v => { s.ClipEnabled = v; s.Save(); _host.ApplyClip(); }),
                 Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); }) }));
 
             // Thème de couleur

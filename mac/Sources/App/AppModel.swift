@@ -34,6 +34,8 @@ final class AppModel {
     let lyrics: LyricsStore
     /// Décalage des paroles (réglage, par titre, retard de la sortie audio)
     let sync = LyricsSync()
+    /// Extrait du clip en fond (catalogue Apple), voir MusicVideo.swift
+    let clips = MusicVideoStore()
 
     // Pochette du morceau en cours
     var thumbnail: NSImage?
@@ -139,6 +141,8 @@ final class AppModel {
         player.onTrackChanged = { [weak self] track in self?.trackChanged(track) }
         player.startListening()
         sync.start()
+        clips.economyEnabled = { [weak self] in self?.economyEnabled ?? true }
+        clips.start()
         player.poll()
 
         let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -198,6 +202,7 @@ final class AppModel {
         showIntro(track)
         loadArtwork(track)
         lyrics.load(for: track)
+        clips.load(track)
         sync.setTrack(track.id)
         refreshLiked()
         // la file d'attente donne le titre suivant : ses paroles sont chargées d'avance
@@ -561,7 +566,8 @@ final class AppModel {
             emojis: emojisEnabled,
             edgeGlow: edgeGlow,
             emojiBlocked: Array(EmojiWords.blocked).sorted(),
-            lyricsShift: sync.shift
+            lyricsShift: sync.shift,
+            clipURL: clipShown?.previewURL
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }

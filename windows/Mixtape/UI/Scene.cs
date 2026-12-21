@@ -26,6 +26,8 @@ namespace Mixtape.UI
         private readonly Image _bgA = new Image { Stretch = Stretch.UniformToFill };
         private readonly Image _bgB = new Image { Stretch = Stretch.UniformToFill, Opacity = 0 };
         private bool _useA = true;
+        /// <summary>Clip en fond (UI/ClipLayer.cs), entre la pochette floue et le reste</summary>
+        private readonly ClipLayer _clip;
 
         private readonly Ellipse _blobA = new Ellipse { Width = 1100, Height = 1100, IsHitTestVisible = false };
         private readonly Ellipse _blobB = new Ellipse { Width = 950, Height = 950, IsHitTestVisible = false };
@@ -146,6 +148,10 @@ namespace Mixtape.UI
                 Ambient(t, TranslateTransform.XProperty, x, -x * 0.5, dur, true, true);
                 Ambient(t, TranslateTransform.YProperty, y, -y, dur * 0.8, true, true);
             }
+
+            // ── Clip en fond (pas avec l'horloge derrière l'artiste) ──
+            _clip = new ClipLayer(np, () => _depthOn);
+            Children.Add(_clip);
 
             var shade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
             shade.GradientStops.Add(new GradientStop(Color.FromArgb(128, 0, 0, 0), 0));
@@ -369,6 +375,7 @@ namespace Mixtape.UI
         {
             if (frozen == _frozen) return;
             _frozen = frozen;
+            _clip.SetFrozen(frozen);
             if (frozen)
             {
                 _lyricsTimer.Stop();
@@ -388,6 +395,13 @@ namespace Mixtape.UI
             }
         }
 
+        /// <summary>false pour l'aperçu des réglages : la vidéo ne tourne que sur le bureau.</summary>
+        public bool ClipAllowed
+        {
+            get => _clip.Allowed;
+            set { _clip.Allowed = value; _clip.Refresh(); }
+        }
+
         public bool CoverEnabled
         {
             get => _coverEnabled;
@@ -400,6 +414,7 @@ namespace Mixtape.UI
             _np.ArtworkChanged -= OnArtwork;
             _np.DepthChanged -= UpdateDepth;
             _np.LyricsChanged -= OnLyrics;
+            _clip.Detach();
             _lyricsTimer.Stop();
             _clockTimer.Stop();
             _beatTimer.Stop();

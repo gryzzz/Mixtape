@@ -126,6 +126,9 @@ struct PreferencesView: View {
                    { model.emojisEnabled }, { model.setEmojis($0) })
             toggle(T("Halo sur les bords"), "rectangle.dashed",
                    { model.edgeGlow }, { model.setEdgeGlow($0) })
+            toggle(T("Clip en fond"), "film",
+                   { model.clips.enabled }, { model.clips.setEnabled($0) })
+            note(T("Extrait officiel de 30 s du clip (catalogue Apple Music), muet, à la place de la pochette floue. Coupé sur batterie avec le mode économie."))
         }
 
         card {

@@ -17,6 +17,7 @@ struct WallpaperView: View {
 
         ZStack {
             AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
+            WallpaperClip()
             if model.edgeGlow {
                 EdgeGlow(colors: model.colors, driver: model.glowDriver)
             }
@@ -97,6 +98,8 @@ struct WallpaperView: View {
 
             StatusOverlay()
                 .padding(.bottom, insets.bottom + 110)
+
+            WallpaperClipCredit()
 
             ToastView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -201,6 +204,10 @@ struct DesktopMenu: View {
         Toggle(T("Halo sur les bords"), isOn: Binding(get: { model.edgeGlow }, set: { model.setEdgeGlow($0) }))
         Toggle(T("Horloge derrière l'artiste"), isOn: Binding(get: { model.depthEnabled }, set: { model.setDepth($0) }))
         Toggle(T("Pochette 3D"), isOn: Binding(get: { model.coverEnabled }, set: { model.setCover($0) }))
+        Toggle(T("Clip en fond"), isOn: Binding(get: { model.clips.enabled }, set: { model.clips.setEnabled($0) }))
+        if model.clipShown?.pageURL != nil {
+            Button(T("Ouvrir le clip dans Apple Music")) { model.openClipPage() }
+        }
 
         Divider()
 

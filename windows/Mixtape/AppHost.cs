@@ -369,6 +369,12 @@ namespace Mixtape
             {
                 st.CoverEnabled = !st.CoverEnabled; st.Save(); ApplyCover();
             }) { Checked = st.CoverEnabled });
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Clip en fond"), null, (s, e) =>
+            {
+                st.ClipEnabled = !st.ClipEnabled; st.Save(); ApplyClip();
+            }) { Checked = st.ClipEnabled && !UI.Perf.Light, Enabled = !UI.Perf.Light });
+            if (st.ClipEnabled && MusicVideoService.PageFor(m.Track) != null)
+                menu.Items.Add(L.T("Ouvrir le clip dans Apple Music"), null, (s, e) => MusicVideoService.OpenPage(m.Track));
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
@@ -393,6 +399,13 @@ namespace Mixtape
         {
             Player.EnsureDepth();
             _wallpaper?.Scene.RefreshDepth();
+        }
+
+        /// <summary>Le réglage « Clip en fond » a changé : on cherche tout de suite pour le titre en cours.</summary>
+        public void ApplyClip()
+        {
+            MusicVideoService.Reset();
+            if (Settings.Current.ClipEnabled) MusicVideoService.Load(Player.Media.Track, immediately: true);
         }
 
         public void ApplyCover()

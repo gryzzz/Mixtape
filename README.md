@@ -91,6 +91,7 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Full screen over everything (menu bar, Dock, taskbar) | ⌃⌥⌘ F | Ctrl + Alt + Shift + F |
 | Nudge a song's lyrics (−1.5 to +1.5 s, saved per song) | ⌃⌥⌘ ← / → | Ctrl + Alt + Shift + ← / → |
 | Remove an emoji that doesn't fit (right-click) | ✅ | ✅ |
+| Music video background: the official 30 s preview, muted, looping (when the song has one) | ✅ | ✅ |
 | English, Français, Nederlands | ✅ | ✅ |
 
 ## Supported music services
@@ -165,6 +166,9 @@ Double-click the Mixtape icon: the settings open and the wallpaper is put back i
 
 **The lyrics are a bit early or late on one song?**
 Press ⌃⌥⌘ ← / → (Mac) or Ctrl + Alt + Shift + ← / → (Windows) while it plays: the shift is saved for that song. Bluetooth headphones are compensated automatically.
+
+**Where do the music videos come from?**
+From Apple's public, documented [iTunes Search API](https://performance-partners.apple.com/search-api): when a song has an official music video in the Apple Music catalog, Mixtape plays its official 30-second preview, muted and looping, instead of the blurred cover (it's marked "Music video preview · Apple Music", and right-click › *Open the music video in Apple Music*). Only a video with the same artist and title is used, never a live or lyric video. Spotify Canvas and Apple Music animated covers aren't available to other apps, so Mixtape doesn't use them. Videos are cached (300 MB max). Turn it off with *Music video background*; it's off on battery with energy saver, and with *Clock behind the artist*.
 
 **Does it slow down my computer?**
 Animations run on the GPU (Core Animation / WPF) and pause automatically when nobody can see them.

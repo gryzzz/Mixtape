@@ -80,6 +80,8 @@ struct SharedState: Codable, Equatable {
     var emojiBlocked: [String]?
     /// Décalage des paroles en secondes (réglage manuel + latence de la sortie audio)
     var lyricsShift: Double?
+    /// Extrait du clip en fond (adresse de la vidéo chez Apple), nil = pochette floue
+    var clipURL: String? = nil
 }
 
 enum Palette {
