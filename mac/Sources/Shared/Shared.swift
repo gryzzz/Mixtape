@@ -74,6 +74,8 @@ struct SharedState: Codable, Equatable {
     var mono: Bool?
     /// Emojis qui jaillissent avec les paroles
     var emojis: Bool?
+    /// Décalage des paroles en secondes (réglage manuel + latence de la sortie audio)
+    var lyricsShift: Double?
 }
 
 enum Palette {
@@ -314,6 +316,34 @@ enum ArtworkProcessing {
         let c2 = NSColor(hue: (hue + 0.08).truncatingRemainder(dividingBy: 1),
                          saturation: sat, brightness: 1, alpha: 1)
         return [c1, c2]
+    }
+}
+
+/// Horloge des paroles : la position ne recule jamais à cause d'une petite correction
+/// (nouvelle mesure de Spotify, réglage du décalage). Les mots déjà allumés restent allumés :
+/// on attend simplement que la lecture rattrape. Un vrai retour en arrière (> 1,5 s) passe.
+final class LyricsClock {
+    private var last = -Double.infinity
+    private var key = 0
+
+    /// Avance fixe : le mot apparaît pile avec la voix.
+    static let lead = 0.2
+
+    func position(_ raw: Double, key newKey: Int) -> Double {
+        if newKey != key { key = newKey; last = raw; return raw }
+        if raw < last && last - raw < 1.5 { return last }
+        last = raw
+        return raw
+    }
+
+    /// Identifie un jeu de paroles (change à chaque titre).
+    static func key(_ lines: [LyricLine]) -> Int {
+        var h = Hasher()
+        h.combine(lines.count)
+        h.combine(lines.first?.time)
+        h.combine(lines.first?.text)
+        h.combine(lines.last?.time)
+        return h.finalize()
     }
 }
 

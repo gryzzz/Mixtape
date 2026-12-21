@@ -31,6 +31,8 @@ final class AppModel {
     let player: SpotifyPlayer
     let api: SpotifyAPI
     let lyrics: LyricsStore
+    /// Décalage des paroles (réglage, par titre, retard de la sortie audio)
+    let sync = LyricsSync()
 
     // Pochette du morceau en cours
     var thumbnail: NSImage?
@@ -137,6 +139,7 @@ final class AppModel {
         guard timer == nil else { return }
         player.onTrackChanged = { [weak self] track in self?.trackChanged(track) }
         player.startListening()
+        sync.start()
         player.poll()
 
         let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
@@ -194,6 +197,7 @@ final class AppModel {
         showIntro(track)
         loadArtwork(track)
         lyrics.load(for: track)
+        sync.setTrack(track.id)
         refreshLiked()
         // la file d'attente donne le titre suivant : ses paroles sont chargées d'avance
         refreshQueueSoon()
@@ -520,7 +524,8 @@ final class AppModel {
             beatOffset: beatOffset,
             lyricsStyle: lyricsStyle.rawValue,
             mono: colorTheme == .mono,
-            emojis: emojisEnabled
+            emojis: emojisEnabled,
+            lyricsShift: sync.shift
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }

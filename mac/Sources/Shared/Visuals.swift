@@ -539,8 +539,8 @@ struct LyricsDisplay: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.05)) { context in
-            // Léger décalage en avance : le mot apparaît pile avec la voix
-            let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
+            // position déjà avancée et lissée par StyledLyrics (LyricsClock)
+            let frame = LyricsFrame.make(lines: lines, position: position(context.date))
             StackedLyricsView(data: frame, fontSize: fontSize, accent: accent, emojis: emojis)
                 .equatable()
         }
@@ -704,15 +704,22 @@ struct StyledLyrics: View {
     var paused = false
     /// Emojis qui jaillissent à côté de certains mots
     var emojis = true
+    /// Ne recule jamais pour une petite correction de position (voir LyricsClock)
+    @State private var clock = LyricsClock()
+
+    /// Position utilisée pour allumer les mots : avance fixe + lissage.
+    private func sung(_ date: Date) -> Double {
+        clock.position(position(date) + LyricsClock.lead, key: LyricsClock.key(lines))
+    }
 
     var body: some View {
         switch style {
         case .giant:
-            LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent,
+            LyricsDisplay(lines: lines, position: { sung($0) }, fontSize: 104 * scale, accent: accent,
                           paused: paused, emojis: emojis)
         case .karaoke, .minimal:
             TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.05)) { context in
-                let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
+                let frame = LyricsFrame.make(lines: lines, position: sung(context.date))
                 if style == .karaoke {
                     KaraokeLyricsView(lines: lines, index: frame.index, litWords: frame.litWords,
                                       scale: scale, accent: accent, emojis: emojis)

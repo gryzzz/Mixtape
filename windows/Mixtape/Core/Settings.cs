@@ -24,6 +24,12 @@ namespace Mixtape.Core
         public string SpotifyScopes { get; set; } = "";
         public List<string> RecentSearches { get; set; } = new List<string>();
         public string SkippedUpdate { get; set; } = "";
+        /// <summary>Décalage général des paroles en secondes (positif = plus tôt)</summary>
+        public double LyricsOffset { get; set; }
+        /// <summary>Compenser le retard de la sortie audio (casque Bluetooth…)</summary>
+        public bool LyricsAutoLatency { get; set; } = true;
+        /// <summary>Décalage mémorisé par titre (raccourcis clavier)</summary>
+        public Dictionary<string, double> LyricsTrackOffsets { get; set; } = new Dictionary<string, double>();
 
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Mixtape");

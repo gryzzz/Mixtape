@@ -162,12 +162,51 @@ struct PreferencesView: View {
             }
         }
 
+        lyricsSyncCard
+
         card {
             toggle(T("Mode économie"), "leaf.fill", { model.economyEnabled }, { model.setEconomy($0) })
             note(T("Les animations se mettent en pause quand le bureau est caché par des fenêtres, quand une app est en plein écran, ou quand Spotify est en pause depuis 5 minutes."))
             if model.economy {
                 Label(T("En pause en ce moment"), systemImage: "pause.circle.fill")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
+            }
+        }
+    }
+
+    // MARK: Synchronisation des paroles
+
+    private var lyricsSyncCard: some View {
+        let sync = model.sync
+        return card {
+            HStack {
+                Text(T("Synchronisation des paroles")).font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text(verbatim: LyricsSync.format(sync.offset))
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 10) {
+                Text(T("Plus tard")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Slider(value: Binding(get: { sync.offset }, set: { sync.setOffset($0) }),
+                       in: LyricsSync.range, step: 0.1)
+                Text(T("Plus tôt")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Button(T("Réinitialiser")) { sync.setOffset(0) }
+                    .disabled(sync.offset == 0)
+            }
+            note(T("Pendant la lecture, ⌃⌥⌘ → avance les paroles du titre en cours de 0,1 s et ⌃⌥⌘ ← les recule. Mixtape s'en souvient pour ce titre."))
+            if sync.trackOffset != 0 {
+                HStack {
+                    Text(T("Ce titre") + " : " + LyricsSync.format(sync.trackOffset))
+                        .font(.system(size: 12, weight: .medium))
+                    Button(T("Réinitialiser")) { sync.resetTrack() }
+                }
+            }
+            toggle(T("Compenser le retard de la sortie audio"), "airpodspro",
+                   { sync.autoLatency }, { sync.setAutoLatency($0) })
+            if let out = sync.output {
+                note(T("Sortie") + " : " + (out.name.isEmpty ? "—" : out.name) + " · "
+                     + LyricsSync.format(-out.latency).replacingOccurrences(of: "−", with: "") )
             }
         }
     }

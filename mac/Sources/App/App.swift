@@ -88,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private var preferencesWindow: NSWindow?
     private var hotKey: HotKey?
+    /// ⌃⌥⌘ ← / → : paroles du titre en cours 0,1 s plus tard / plus tôt
+    private var nudgeKeys: [HotKey] = []
     private var mouseTimer: Timer?
     private var lastMouse = NSPoint.zero
     private var lastActivity = Date()
@@ -120,6 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showWallpaper()
         startMouseWatch()
         hotKey = HotKey.optionSpace { [weak self] in self?.toggleSearch() }
+        nudgeKeys = [
+            HotKey.lyricsNudge(forward: true) { [weak self] in self?.model.nudgeLyrics(0.1) },
+            HotKey.lyricsNudge(forward: false) { [weak self] in self?.model.nudgeLyrics(-0.1) },
+        ]
 
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
                                                name: NSApplication.didChangeScreenParametersNotification,

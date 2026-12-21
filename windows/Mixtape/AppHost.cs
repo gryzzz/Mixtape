@@ -95,6 +95,8 @@ namespace Mixtape
         // ── Raccourci clavier global ───────────────────────────────
 
         private const int HotKeyId = 0x4D58;
+        // Ctrl + Alt + Maj + → / ← : paroles du titre en cours 0,1 s plus tôt / plus tard
+        private const int LyricsLaterId = 0x4D59, LyricsSoonerId = 0x4D5A;
 
         private void SetupHotKey()
         {
@@ -111,12 +113,28 @@ namespace Mixtape
                 // Alt + Espace déjà pris (PowerToys Run…) : plan B
                 HotKeyLabel = "Ctrl + Alt + " + L.T("Espace");
             }
+            const uint MOD_SHIFT = 0x4, VK_LEFT = 0x25, VK_RIGHT = 0x27;
+            Native.RegisterHotKey(_hotkeyWindow.Handle, LyricsSoonerId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_RIGHT);
+            Native.RegisterHotKey(_hotkeyWindow.Handle, LyricsLaterId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_LEFT);
+        }
+
+        /// <summary>Recule ou avance les paroles du titre en cours (mémorisé pour ce titre).</summary>
+        private void NudgeLyrics(double delta)
+        {
+            if (Player.Lyrics?.Kind != LyricsKind.Synced) return;
+            LyricsSync.Nudge(delta);
+            SyncToast.Flash(L.T("Paroles de ce titre") + " : " + LyricsSync.Format(LyricsSync.TrackOffset));
         }
 
         private IntPtr HotKeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             const int WM_HOTKEY = 0x0312;
-            if (msg == WM_HOTKEY && wParam.ToInt32() == HotKeyId)
+            if (msg == WM_HOTKEY && (wParam.ToInt32() == LyricsSoonerId || wParam.ToInt32() == LyricsLaterId))
+            {
+                NudgeLyrics(wParam.ToInt32() == LyricsSoonerId ? 0.1 : -0.1);
+                handled = true;
+            }
+            else if (msg == WM_HOTKEY && wParam.ToInt32() == HotKeyId)
             {
                 if (_search != null && _search.IsVisible) _search.Hide();
                 else ShowSearch();
@@ -310,7 +328,12 @@ namespace Mixtape
             Player.Stop();
             _wallpaper?.Close();
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
-            if (_hotkeyWindow != null) Native.UnregisterHotKey(_hotkeyWindow.Handle, HotKeyId);
+            if (_hotkeyWindow != null)
+            {
+                Native.UnregisterHotKey(_hotkeyWindow.Handle, HotKeyId);
+                Native.UnregisterHotKey(_hotkeyWindow.Handle, LyricsSoonerId);
+                Native.UnregisterHotKey(_hotkeyWindow.Handle, LyricsLaterId);
+            }
             Native.RefreshWallpaper();
             Application.Current.Shutdown();
         }
