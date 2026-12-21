@@ -128,6 +128,9 @@ footer{border-top:1px solid var(--line);padding:30px 0 44px;color:var(--muted);f
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
 footer a{color:var(--fg)}
 kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:rgba(255,255,255,.06)}
+.install > .card{min-width:0}
+.install .code{min-width:0;margin-bottom:14px}
+.install .code code{min-width:0;overflow-x:auto}
 </style>
 </head>
 <body>
@@ -200,14 +203,17 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
         <h2><span data-l="en">What it does</span><span data-l="fr">Ce qu'il fait</span></h2>
       </div>
       <div class="features">
-        <div class="card"><div class="ico">🎤</div><h3><span data-l="en">Word-by-word lyrics</span><span data-l="fr">Paroles mot par mot</span></h3><p><span data-l="en">Giant words, karaoke or a minimal line. Synced on the beat, with Bluetooth delay compensated.</span><span data-l="fr">Mots géants, karaoké ou une ligne discrète. Synchronisées sur le temps, avec le retard Bluetooth compensé.</span></p></div>
+        <div class="card"><div class="ico">🎤</div><h3><span data-l="en">Word-by-word lyrics</span><span data-l="fr">Paroles mot par mot</span></h3><p><span data-l="en">Six styles: giant words, karaoke, minimal, wave, typewriter or rap video. Synced on the beat, with Bluetooth delay compensated.</span><span data-l="fr">Six styles : mots géants, karaoké, discret, vague, machine à écrire ou clip de rap. Synchronisées sur le temps, avec le retard Bluetooth compensé.</span></p></div>
         <div class="card"><div class="ico">🕰️</div><h3><span data-l="en">Clock behind the artist</span><span data-l="fr">Horloge derrière l'artiste</span></h3><p><span data-l="en">The artist is cut out of the artwork and the big clock slides behind them, like a magazine cover.</span><span data-l="fr">L'artiste est détouré de la pochette et la grande horloge passe derrière, comme une couverture de magazine.</span></p></div>
         <div class="card"><div class="ico">💿</div><h3><span data-l="en">3D artwork</span><span data-l="fr">Pochette en 3D</span></h3><p><span data-l="en">HD artwork that floats in 3D and a glow that pulses to the tempo. No screen or audio recording.</span><span data-l="fr">Pochette HD qui flotte en 3D et halo qui bat au tempo. Sans enregistrer l'écran ni le son.</span></p></div>
-        <div class="card"><div class="ico">🔥</div><h3><span data-l="en">Emojis</span><span data-l="fr">Emojis</span></h3><p><span data-l="en">2,900 words in French, English and Dutch trigger an emoji. Right-click one to remove it if it doesn't fit.</span><span data-l="fr">2 900 mots en français, anglais et néerlandais font surgir un emoji. Clic droit pour retirer celui qui ne colle pas.</span></p></div>
+        <div class="card"><div class="ico">🔥</div><h3><span data-l="en">Emojis</span><span data-l="fr">Emojis</span></h3><p><span data-l="en">4,000 words in French, English and Dutch trigger an emoji. One doesn't fit? Remove it from the right-click menu.</span><span data-l="fr">4 000 mots en français, anglais et néerlandais font surgir un emoji. Un emoji ne colle pas ? Retire-le par le menu du clic droit.</span></p></div>
         <div class="card"><div class="ico">🎨</div><h3><span data-l="en">Color themes</span><span data-l="fr">Thèmes de couleur</span></h3><p><span data-l="en">Colors from the artwork, neon, black &amp; white, or your own color.</span><span data-l="fr">Couleurs de la pochette, néon, noir et blanc, ou ta propre couleur.</span></p></div>
         <div class="card"><div class="ico">🌙</div><h3><span data-l="en">Screen saver &amp; mini player</span><span data-l="fr">Économiseur et mini-lecteur</span></h3><p><span data-l="en">Same look as a screen saver, plus a mini player in the menu bar or system tray.</span><span data-l="fr">Le même style en économiseur d'écran, plus un mini-lecteur dans la barre des menus ou la zone de notification.</span></p></div>
         <div class="card"><div class="ico">🔎</div><h3><span data-l="en">Search everything</span><span data-l="fr">Recherche partout</span></h3><p><span data-l="en"><kbd>⌥ Space</kbd> / <kbd>Alt Space</kbd>: play songs, albums, artists and playlists, add to queue, ❤️ like (Spotify).</span><span data-l="fr"><kbd>⌥ Espace</kbd> / <kbd>Alt Espace</kbd> : lance titres, albums, artistes et playlists, ajoute à la file, ❤️ (Spotify).</span></p></div>
         <div class="card"><div class="ico">🖥️</div><h3><span data-l="en">Full screen</span><span data-l="fr">Plein écran</span></h3><p><span data-l="en">One shortcut covers everything, menu bar, Dock and taskbar included.</span><span data-l="fr">Un raccourci et tout est couvert, barre des menus, Dock et barre des tâches compris.</span></p></div>
+        <div class="card"><div class="ico">🎬</div><h3><span data-l="en">Music video background</span><span data-l="fr">Clip en fond</span></h3><p><span data-l="en">When the song has one, the official 30-second preview plays behind the lyrics, muted.</span><span data-l="fr">Quand le morceau en a un, l'extrait officiel de 30 secondes passe derrière les paroles, sans le son.</span></p></div>
+        <div class="card"><div class="ico">🌍</div><h3><span data-l="en">Country flags</span><span data-l="fr">Drapeaux des pays</span></h3><p><span data-l="en">A country, a city or a dialing code in the lyrics brings up its flag: Casablanca or 212 → 🇲🇦.</span><span data-l="fr">Un pays, une ville ou un indicatif dans les paroles fait surgir son drapeau : Casablanca ou 212 → 🇲🇦.</span></p></div>
+        <div class="card"><div class="ico">📲</div><h3><span data-l="en">Share this moment</span><span data-l="fr">Partager ce moment</span></h3><p><span data-l="en">One click makes a story-sized image with the artwork and the current line.</span><span data-l="fr">Un clic crée une image au format story avec la pochette et la ligne en cours.</span></p></div>
         <div class="card"><div class="ico">🔋</div><h3><span data-l="en">Battery friendly</span><span data-l="fr">Économe en batterie</span></h3><p><span data-l="en">Animations run on the GPU and pause when nobody can see them.</span><span data-l="fr">Animations sur le GPU, en pause quand personne ne les voit.</span></p></div>
       </div>
     </div>
@@ -249,6 +255,8 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
             <li><span data-l="en">Or download the .dmg and drag Mixtape into Applications.</span><span data-l="fr">Ou télécharge le .dmg et glisse Mixtape dans Applications.</span></li>
             <li><span data-l="en">If macOS blocks it: System Settings › Privacy &amp; Security › Open Anyway (once).</span><span data-l="fr">Si macOS bloque : Réglages Système › Confidentialité et sécurité › Ouvrir quand même (une seule fois).</span></li>
           </ol>
+          <p class="note"><span data-l="en">With Homebrew:</span><span data-l="fr">Avec Homebrew :</span></p>
+          <div class="code"><code id="brew">brew tap gryzzz/mixtape https://github.com/gryzzz/mixtape &amp;&amp; brew install --cask mixtape</code><button class="copy" type="button" data-copy="brew"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
           <a class="btn ghost" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Mac.dmg"><span data-l="en">Download .dmg</span><span data-l="fr">Télécharger le .dmg</span></a>
         </div>
         <div class="card">
@@ -258,6 +266,8 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
             <li><span data-l="en">If Edge says it "isn't commonly downloaded": … › Keep.</span><span data-l="fr">Si Edge dit qu'il « n'est pas souvent téléchargé » : … › Conserver.</span></li>
             <li><span data-l="en">If Windows SmartScreen appears: More info › Run anyway (the app isn't signed).</span><span data-l="fr">Si SmartScreen s'affiche : Informations complémentaires › Exécuter quand même (l'app n'est pas signée).</span></li>
           </ol>
+          <p class="note"><span data-l="en">With Scoop:</span><span data-l="fr">Avec Scoop :</span></p>
+          <div class="code"><code id="scoop">scoop bucket add mixtape https://github.com/gryzzz/mixtape; scoop install mixtape</code><button class="copy" type="button" data-copy="scoop"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
           <a class="btn ghost" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Windows-Setup.exe"><span data-l="en">Download .exe</span><span data-l="fr">Télécharger le .exe</span></a>
         </div>
       </div>

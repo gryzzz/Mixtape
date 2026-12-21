@@ -61,7 +61,7 @@ and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> 
 Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on your wallpaper**, behind your windows, like a music video playing on your desk. Glance away from your work and you know exactly where you are in the song.
 
 - 🎤 **Lyrics as a show**: giant words that pop in one by one, a karaoke mode, or a minimal line at the bottom.
-- 🔥 **Emojis that react to the lyrics**: sing "fire", "love", "night" or "money" and a 🔥 ❤️ 🌙 💸 jumps out next to the word. 2,900 words in French (rap slang included: *moula*, *frérot*, *tieks*, *keufs*…), English and Dutch, plus the flag of every country (*Maroc*, *marocain*, *Morocco*, *Marokkaan* → 🇲🇦). Up to two emojis per line.
+- 🔥 **Emojis that react to the lyrics**: sing "fire", "love", "night" or "money" and a 🔥 ❤️ 🌙 💸 jumps out next to the word. 4,000 words in French (rap slang included: *moula*, *frérot*, *tieks*, *keufs*…), English and Dutch, plus the flag of every country, from its name, its cities or its dialing code (*Maroc*, *Casablanca*, *212* → 🇲🇦). Up to two emojis per line.
 - 💓 **Moves to the beat**: the glow and the floating 3D cover pulse to the tempo, without any screen recording permission.
 - 🎨 **Color themes**: colors from the artwork, neon, black & white, or your own color.
 - 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows. Play songs, albums, artists, playlists or add to the queue.
@@ -75,7 +75,7 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | | Mac | Windows |
 |---|:-:|:-:|
 | Animated wallpaper (artwork, glow, clock, word-by-word lyrics) | ✅ | ✅ |
-| 3 lyric styles: giant words, karaoke, minimal | ✅ | ✅ |
+| 6 lyric styles: giant words, karaoke, minimal, wave, typewriter, rap video | ✅ | ✅ |
 | Emojis popping out with the lyrics | ✅ | ✅ |
 | Color themes: artwork, neon, black & white, your color | ✅ | ✅ |
 | Glow and 3D cover on the beat (no permission needed) | ✅ | ✅ |
@@ -92,6 +92,8 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Nudge a song's lyrics (−1.5 to +1.5 s, saved per song) | ⌃⌥⌘ ← / → | Ctrl + Alt + Shift + ← / → |
 | Remove an emoji that doesn't fit (right-click) | ✅ | ✅ |
 | Music video background: the official 30 s preview, muted, looping (when the song has one) | ✅ | ✅ |
+| Share this moment: a 1080 × 1920 story image with the current line | ✅ | ✅ |
+| Report a bug or out-of-sync lyrics: opens a pre-filled GitHub issue you review first | ✅ | ✅ |
 | English, Français, Nederlands | ✅ | ✅ |
 
 ## Supported music services

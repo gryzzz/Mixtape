@@ -58,12 +58,12 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
 | Ajouter à la file d'attente | ✅ | ✅ |
 | Halo et pochette 3D au rythme du son (sans autorisation) | ✅ | ✅ |
-| 3 styles de paroles : mots géants, karaoké, discret | ✅ | ✅ |
+| 6 styles de paroles : mots géants, karaoké, discret, vague, machine à écrire, clip de rap | ✅ | ✅ |
 | Transitions entre morceaux | ✅ | ✅ |
 | Réglages avec aperçu en direct | ✅ | ✅ |
 | Mise à jour en 1 clic | ✅ | ✅ |
 | Mode économie (pause si le bureau est caché, en plein écran ou après 5 min de pause) | ✅ | ✅ |
-| Emojis qui jaillissent avec les paroles : 2 900 mots, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays (Maroc, marocain, Morocco, Marokkaan → 🇲🇦), jusqu'à deux par ligne | ✅ | ✅ |
+| Emojis qui jaillissent avec les paroles : 4 000 mots, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays, par son nom, ses villes ou son indicatif (Maroc, Casablanca, 212 → 🇲🇦), jusqu'à deux par ligne | ✅ | ✅ |
 | Thèmes de couleur : pochette, néon, noir et blanc, ta couleur | ✅ | ✅ |
 | Bouton ❤️ pour ajouter le titre à tes Titres likés | ✅ | ✅ |
 | Horloge derrière l'artiste (détourage) | ✅ | ✅ |
@@ -72,6 +72,8 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Retirer un emoji qui n'a rien à voir (clic droit) | ✅ | ✅ |
 | Clip en fond : l'extrait officiel de 30 s, muet, en boucle (quand le titre a un clip) | ✅ | ✅ |
 | Spotify, Apple Music, lecteurs web (YouTube Music, Deezer…) | ✅ | ✅ + presque toutes les apps de musique |
+| Partager ce moment : une image story 1080 × 1920 avec la ligne en cours | ✅ | ✅ |
+| Signaler un bug ou des paroles décalées : ouvre un ticket GitHub pré-rempli, que tu relis avant d'envoyer | ✅ | ✅ |
 | Français, English, Nederlands | ✅ | ✅ |
 
 Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Ça marche avec Spotify, Apple Music et les lecteurs web ; sur Windows, avec presque toutes les apps de musique. Sur Mac, les lecteurs web demandent d'activer une fois « Autoriser JavaScript depuis les Apple Events » dans le navigateur.
