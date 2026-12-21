@@ -2,7 +2,9 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 
+#if !MIXTAPE_TESTS
 @main
+#endif
 enum MixtapeMacMain {
     @MainActor
     static func main() {
