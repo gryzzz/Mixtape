@@ -14,7 +14,7 @@
     <StartupObject>Mixtape.Program</StartupObject>
     <ApplicationIcon>mixtape.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>3.12.1</Version>
+    <Version>3.13.0</Version>
     <Product>Mixtape</Product>
     <Company>Mixtape</Company>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
