@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Logo Mixtape : un « M » dessiné par des barres d'égaliseur, dégradé violet → bleu néon.
+"""Logo Mixtape : une bulle de paroles blanche avec un « M » violet → bleu néon,
+sur un fond sombre violet profond → bleu nuit. Plat, sans halo.
 
 Régénère toutes les icônes depuis la même géométrie :
-  docs/logo.svg                      icône complète (fond squircle + M néon), vectorielle
-  docs/logo-mark.svg                 le M seul, fond transparent
+  docs/logo.svg                      icône complète (squircle macOS), vectorielle
+  docs/logo-mark.svg                 la bulle + M seule, fond transparent
   docs/icon.png  (512)               README, site, aperçus
-  docs/favicon.png (64)              onglet du site
+  docs/favicon.png (64)              onglet et barre du site
   mac/Icon/AppIcon.iconset/*.png     → AppIcon.icns (iconutil, dans build.sh / package.sh)
-  windows/Mixtape/mixtape.ico        exe, installateur, icône près de l'horloge
-                                     (16 → 256 ; ≤ 32 px : M plein simplifié)
+  windows/Mixtape/mixtape.ico        exe, installateur, icône près de l'horloge (16 → 256)
+
+À 32 px et moins : fond plein cadre, bulle plus grande, queue plus courte, M plus épais.
 
     pip install cairosvg pillow
     python3 tools/logo.py [--planche sortie.png]
@@ -19,17 +21,13 @@ import os
 import sys
 
 import cairosvg
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-VIOLET, INDIGO, CYAN = "#B15CFF", "#7C5CFF", "#22D3EE"
-
-# Squelette du M (canevas 1024) : jambes x = L et R, haut T, bas B, creux V
-L, R, T, B, V = 262, 762, 300, 728, 598
-BARS = 11          # barres de la grande version
-BAR_W = 38
-HALF = 74          # demi-hauteur d'une barre de diagonale
+BG = ("#3B0F70", "#1A1446", "#0A2A4A")       # fond : violet profond → bleu nuit
+M_GRAD = ("#9333EA", "#4F46E5", "#0EA5E9")   # M : violet → bleu néon
+BUBBLE = "#F8F6FF"                           # blanc à peine teinté
 
 
 def squircle(cx, cy, r, n=4.2, steps=240):
@@ -44,101 +42,69 @@ def squircle(cx, cy, r, n=4.2, steps=240):
     return "M" + " L".join(pts) + "Z"
 
 
-def defs(glow=True):
-    f = ('<filter id="neon" x="-30%" y="-30%" width="160%" height="160%">'
-         '<feGaussianBlur stdDeviation="22" result="b"/>'
-         '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>') if glow else ""
+def bubble(x0, y0, x1, y1, r, tail_x, tail_w, tail_h):
+    """Rectangle arrondi + petite queue triangulaire en bas."""
+    return (f"M{x0 + r} {y0} H{x1 - r} A{r} {r} 0 0 1 {x1} {y0 + r} V{y1 - r} "
+            f"A{r} {r} 0 0 1 {x1 - r} {y1} H{tail_x + tail_w} L{tail_x} {y1 + tail_h} V{y1} "
+            f"H{x0 + r} A{r} {r} 0 0 1 {x0} {y1 - r} V{y0 + r} A{r} {r} 0 0 1 {x0 + r} {y0}Z")
+
+
+# (bulle, (x gauche, y bas, y haut, y creux, x droite) du M, épaisseur du M)
+GEO = {
+    "big": (bubble(180, 250, 844, 740, 110, 434, 120, 104),
+            (362, 640, 380, 520, 662), 100),
+    "small": (bubble(104, 178, 920, 790, 150, 380, 150, 90),
+              (318, 650, 340, 530, 706), 150),
+}
+
+
+def defs():
     return (
         '<defs>'
-        '<linearGradient id="g" x1="250" y1="300" x2="780" y2="730" gradientUnits="userSpaceOnUse">'
-        f'<stop offset="0" stop-color="{VIOLET}"/><stop offset=".5" stop-color="{INDIGO}"/>'
-        f'<stop offset="1" stop-color="{CYAN}"/></linearGradient>'
-        '<radialGradient id="bg" cx="512" cy="300" r="680" gradientUnits="userSpaceOnUse">'
-        '<stop offset="0" stop-color="#2A1652"/><stop offset=".55" stop-color="#130C2E"/>'
-        '<stop offset="1" stop-color="#07051A"/></radialGradient>'
-        f'{f}</defs>'
+        '<linearGradient id="bg" x1="150" y1="120" x2="880" y2="910" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{BG[0]}"/><stop offset=".5" stop-color="{BG[1]}"/>'
+        f'<stop offset="1" stop-color="{BG[2]}"/></linearGradient>'
+        '<linearGradient id="m" x1="330" y1="360" x2="690" y2="660" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{M_GRAD[0]}"/><stop offset=".55" stop-color="{M_GRAD[1]}"/>'
+        f'<stop offset="1" stop-color="{M_GRAD[2]}"/></linearGradient>'
+        '</defs>'
     )
 
 
-def mark_bars(bars=BARS, bar_w=BAR_W, half=HALF):
-    """Barres d'égaliseur qui dessinent le M (11 en grand, 7 plus épaisses en moyen)."""
-    out = []
-    for i in range(bars):
-        x = L + i * (R - L) / (bars - 1)
-        if i in (0, bars - 1):
-            a, b = T, B
-        else:
-            d = min(x - L, R - x)
-            y = T + (V - T) * d / ((R - L) / 2)
-            a, b = max(T, y - half), y + half
-            if i == bars // 2:
-                a, b = V - half - 18, V + half - 22
-        out.append(f'<rect x="{x - bar_w / 2:.1f}" y="{a:.1f}" width="{bar_w}" '
-                   f'height="{b - a:.1f}" rx="{bar_w / 2}" fill="url(#g)"/>')
-    return "".join(out)
+def symbol(kind="big"):
+    b, (xl, yb, yt, yv, xr), w = GEO[kind]
+    return (f'<path d="{b}" fill="{BUBBLE}"/>'
+            f'<path d="M{xl} {yb} V{yt} L512 {yv} L{xr} {yt} V{yb}" fill="none" stroke="url(#m)" '
+            f'stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
 
 
-def mark_solid(width=112):
-    """Petite version (≤ 32 px) : le même M en un seul trait épais."""
-    return (f'<path d="M{L} {B} V{T} L512 {V} L{R} {T} V{B}" fill="none" stroke="url(#g)" '
-            f'stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>')
-
-
-def svg(mark, bg="mac", glow=False):
-    """bg : 'mac' (squircle 824/1024), 'win' (carré arrondi presque plein), None (transparent)."""
+def svg(kind="big", bg="mac"):
+    """bg : 'mac' (squircle 824/1024), 'full' (carré arrondi plein cadre), None (transparent)."""
     back = ""
     if bg == "mac":
-        p = squircle(512, 512, 412)
-        back = (f'<path d="{p}" fill="url(#bg)"/>'
-                f'<path d="{squircle(512, 512, 410)}" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="4"/>')
-    elif bg == "win":
-        back = ('<rect x="24" y="24" width="976" height="976" rx="200" fill="url(#bg)"/>'
-                '<rect x="26" y="26" width="972" height="972" rx="198" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="4"/>')
-    m = f'<g filter="url(#neon)">{mark}</g>' if glow else mark
+        back = f'<path d="{squircle(512, 512, 412)}" fill="url(#bg)"/>'
+    elif bg == "full":
+        back = '<rect x="0" y="0" width="1024" height="1024" rx="200" fill="url(#bg)"/>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">'
-            f'{defs(glow)}{back}{m}</svg>')
-
-
-def _png(s, size):
-    data = cairosvg.svg2png(bytestring=s.encode(), output_width=size, output_height=size)
-    return Image.open(io.BytesIO(data)).convert("RGBA")
+            f'{defs()}{back}{symbol(kind)}</svg>')
 
 
 def render(size, bg="mac"):
-    """Rendu raster : fond + halo néon (flou Pillow) + M net."""
     small = size <= 32
-    if small:
-        mark = mark_solid(150 if size <= 20 else 124)
-    elif size <= 128:
-        mark = mark_bars(7, 70, 118)
-    else:
-        mark = mark_bars()
-    ss = 4 if size < 256 else 1                     # suréchantillonnage pour les petites tailles
-    big = size * ss
-    if small:                                        # petit : fond pleine taille, pas de marge macOS
-        bg = "win"
-    out = _png(svg(mark, bg), big)
-    m = _png(svg(mark, None), big)
-    if not small:
-        glow = m.filter(ImageFilter.GaussianBlur(big / 42))
-        if bg:
-            mask = _png(svg("", bg).replace('url(#bg)', '#fff'), big).split()[3]
-            g = Image.new("RGBA", (big, big))
-            g.paste(glow, (0, 0), mask)
-            glow = g
-        out.alpha_composite(glow)
-        out.alpha_composite(m)
-    if ss > 1:
-        out = out.resize((size, size), Image.LANCZOS)
-    return out
+    kind, bg = ("small", "full") if small else ("big", bg)
+    ss = 8 if size <= 64 else (2 if size < 256 else 1)    # suréchantillonnage
+    data = cairosvg.svg2png(bytestring=svg(kind, bg).encode(),
+                            output_width=size * ss, output_height=size * ss)
+    im = Image.open(io.BytesIO(data)).convert("RGBA")
+    return im.resize((size, size), Image.LANCZOS) if ss > 1 else im
 
 
 def write_all():
     docs = os.path.join(ROOT, "docs")
     with open(os.path.join(docs, "logo.svg"), "w") as f:
-        f.write(svg(mark_bars(), "mac", glow=True) + "\n")
+        f.write(svg("big", "mac") + "\n")
     with open(os.path.join(docs, "logo-mark.svg"), "w") as f:
-        f.write(svg(mark_bars(), None, glow=True) + "\n")
+        f.write(svg("big", None) + "\n")
     render(512).save(os.path.join(docs, "icon.png"), optimize=True)
     render(64).save(os.path.join(docs, "favicon.png"), optimize=True)
 
@@ -154,7 +120,7 @@ def write_all():
             cache[px].save(os.path.join(iconset, name), optimize=True)
 
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-    imgs = [render(s, "win") for s in sizes]
+    imgs = [render(s, "full") for s in sizes]
     ico = os.path.join(ROOT, "windows", "Mixtape", "mixtape.ico")
     imgs[-1].save(ico, format="ICO", sizes=[(s, s) for s in sizes], append_images=imgs[:-1])
     print("✓ logo.svg, logo-mark.svg, icon.png, favicon.png, AppIcon.iconset, mixtape.ico")
@@ -163,8 +129,7 @@ def write_all():
 def planche(path):
     sizes = [1024, 256, 64, 32, 16]
     w = 40 + sum(min(s, 512) + 40 for s in sizes)
-    h = 2 * (512 + 80)
-    sheet = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (w, 2 * 592), (0, 0, 0, 0))
     d = ImageDraw.Draw(sheet)
     try:
         from PIL import ImageFont
@@ -172,16 +137,16 @@ def planche(path):
     except OSError:
         fnt = None
     for row, (bgc, fg) in enumerate([((244, 244, 247), (40, 40, 50)), ((18, 18, 22), (220, 220, 230))]):
-        y0 = row * (512 + 80) + 20
-        d.rectangle([0, y0 - 20, w, y0 + 512 + 60], fill=(*bgc, 255))
+        y0 = row * 592 + 20
+        d.rectangle([0, y0 - 20, w, y0 + 572], fill=(*bgc, 255))
         x = 40
         for s in sizes:
             im = render(s, "mac")
             disp = im.resize((512, 512), Image.LANCZOS) if s == 1024 else im
-            sheet.alpha_composite(disp, (x, y0 + (512 - disp.height) // 2))
-            if s <= 32:   # version Windows (.ico) juste en dessous
-                wi = render(s, "win")
-                sheet.alpha_composite(wi, (x, y0 + (512 - disp.height) // 2 + s + 12))
+            top = y0 + (512 - disp.height) // 2
+            sheet.alpha_composite(disp, (x, top))
+            if s <= 64:   # dessous : la version Windows (.ico)
+                sheet.alpha_composite(render(s, "full"), (x, top + s + 12))
             d.text((x, y0 + 520), f"{s} px", fill=(*fg, 255), font=fnt)
             x += min(s, 512) + 40
     sheet.convert("RGB").save(path)
