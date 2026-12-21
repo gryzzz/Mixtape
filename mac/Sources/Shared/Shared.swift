@@ -86,16 +86,16 @@ enum Palette {
 struct ProcessedArtwork: @unchecked Sendable {
     let blurred: CGImage?
     let sharp: CGImage?
-    /// La personne (ou l'objet principal) détourée, pour l'effet « horloge derrière l'artiste »
-    let cutout: CGImage?
+    /// Analyse pour la scène « horloge derrière l'artiste » (nil : la scène ne vaut pas le coup)
+    let depth: DepthAnalysis?
     let colors: [NSColor]
 
-    static let empty = ProcessedArtwork(blurred: nil, sharp: nil, cutout: nil, colors: [])
+    static let empty = ProcessedArtwork(blurred: nil, sharp: nil, depth: nil, colors: [])
 
     /// Même pochette en niveaux de gris (thème noir et blanc). La transparence est gardée.
     func grayscale() -> ProcessedArtwork {
         ProcessedArtwork(blurred: blurred.flatMap(Self.gray), sharp: sharp.flatMap(Self.gray),
-                         cutout: cutout.flatMap(Self.gray), colors: colors)
+                         depth: depth.map { $0.with(cutout: Self.gray($0.cutout) ?? $0.cutout) }, colors: colors)
     }
 
     private static func gray(_ image: CGImage) -> CGImage? {
@@ -109,67 +109,322 @@ struct ProcessedArtwork: @unchecked Sendable {
     }
 }
 
-/// Flou + couleurs calculés UNE fois par morceau, en arrière-plan.
-enum ArtworkProcessing {
-    /// Cadre de l'artiste détouré dans la pochette (0…1, origine en haut à gauche).
-    static func subjectBounds(cutout: CGImage) -> CGRect? {
-        let n = 64
+// MARK: - Analyse de la pochette pour la scène « horloge derrière l'artiste »
+
+/// Tout ce qu'il faut savoir sur l'artiste d'une pochette pour la mettre en scène.
+/// Calculé UNE fois par pochette, en arrière-plan (jamais dans `body`).
+/// Toutes les mesures sont en fraction de la pochette (0…1, origine en haut à gauche).
+///
+/// Comment c'est calculé (voir `make`) :
+/// 1. Vision détoure le premier plan (VNGenerateForegroundInstanceMaskRequest), détecte les visages
+///    (VNDetectFaceRectanglesRequest) et les zones de texte (VNDetectTextRectanglesRequest).
+/// 2. Le masque est réduit à une grille 96 × 96 et découpé en zones connexes (8 voisins).
+///    On jette les petites taches (< 0,3 % de la pochette) et les zones qui sont surtout du texte,
+///    sauf si elles portent un visage. Parmi le reste, on garde la plus grande zone et celles qui
+///    font au moins 12 % de sa taille (plusieurs personnes) ou qui portent un visage.
+/// 3. On renonce (mode classique) si : sujet < 3,5 % ou > 62 % de la pochette, moins de 22 %
+///    de sa hauteur, visage > 55 % de la hauteur (gros plan extrême), ou, sans visage, une forme
+///    de logo / texte (remplit < 22 % de son cadre, plus de 2,4 fois plus large que haute,
+///    ou éparpillée en morceaux dont le plus grand fait < 60 % du total).
+/// 4. La tête : avec des visages, le haut du masque au-dessus des visages principaux
+///    (visages d'au moins la moitié du plus grand) ; sans visage, le sommet du masque.
+///    `headCut` : la tête touche le haut de la pochette (cheveux coupés).
+struct DepthAnalysis: @unchecked Sendable {
+    /// L'artiste détouré, débarrassé du texte et des taches
+    let cutout: CGImage
+    /// Masque doux (blanc + transparence) un peu plus large que l'artiste : la pochette nette
+    /// ne se voit que là, le reste (texte, aplats, cadres) part dans le flou
+    let halo: CGImage
+    /// Cadre de l'artiste gardé
+    let subject: CGRect
+    /// Haut visible de la tête
+    let headTop: CGFloat
+    /// La tête touche le haut de la pochette
+    let headCut: Bool
+    /// Centre horizontal de la tête (ou du groupe de visages)
+    let focusX: CGFloat
+    /// Largeur de la tête (ou du groupe)
+    let headWidth: CGFloat
+    /// Hauteur du plus grand visage (0 sans visage)
+    let faceHeight: CGFloat
+    /// L'artiste touche ces bords de la pochette (la pochette le coupe)
+    let touchesLeft: Bool, touchesRight: Bool, touchesTop: Bool, touchesBottom: Bool
+    /// Masque grossier 32 × 32 (ligne 0 en haut) pour vérifier ce que l'artiste cache de l'horloge
+    let grid: [Bool]
+    /// Luminosité 16 × 16 de la pochette (0…1), pour la lisibilité de l'horloge
+    let lum: [CGFloat]
+    /// Luminosité moyenne de la pochette
+    let meanLum: CGFloat
+
+    static let gridSize = 32
+    static let lumSize = 16
+
+    func with(cutout: CGImage) -> DepthAnalysis {
+        DepthAnalysis(cutout: cutout, halo: halo, subject: subject, headTop: headTop, headCut: headCut,
+                      focusX: focusX, headWidth: headWidth, faceHeight: faceHeight,
+                      touchesLeft: touchesLeft, touchesRight: touchesRight,
+                      touchesTop: touchesTop, touchesBottom: touchesBottom,
+                      grid: grid, lum: lum, meanLum: meanLum)
+    }
+
+    /// L'artiste est-il à ce point de la pochette ?
+    func covers(u: CGFloat, v: CGFloat) -> Bool {
+        guard u >= 0, u < 1, v >= 0, v < 1 else { return false }
+        let n = Self.gridSize
+        return grid[min(n - 1, Int(v * CGFloat(n))) * n + min(n - 1, Int(u * CGFloat(n)))]
+    }
+
+    /// Luminosité de la pochette à ce point (nil hors de la pochette)
+    func luminance(u: CGFloat, v: CGFloat) -> CGFloat? {
+        guard u >= 0, u < 1, v >= 0, v < 1 else { return nil }
+        let n = Self.lumSize
+        return lum[min(n - 1, Int(v * CGFloat(n))) * n + min(n - 1, Int(u * CGFloat(n)))]
+    }
+
+    /// Construit l'analyse à partir du détourage brut de Vision, des visages et des textes
+    /// (rectangles 0…1, origine en haut à gauche). nil si la scène ne vaut pas le coup.
+    static func make(raw: CGImage, sharp: CGImage, faces allFaces: [CGRect], texts: [CGRect]) -> DepthAnalysis? {
+        let n = 96
+        guard let alpha = alphaGrid(raw, size: n) else { return nil }
+        let on = alpha.map { $0 > 110 }
+        let N = CGFloat(n)
+
+        // Cases couvertes par un rectangle (agrandi de `pad` cases)
+        func cells(_ r: CGRect, pad: Int) -> [Int] {
+            let x0 = max(0, Int(r.minX * N) - pad), x1 = min(n - 1, Int(r.maxX * N) + pad)
+            let y0 = max(0, Int(r.minY * N) - pad), y1 = min(n - 1, Int(r.maxY * N) + pad)
+            guard x1 >= x0, y1 >= y0 else { return [] }
+            var out: [Int] = []
+            for y in y0...y1 { for x in x0...x1 { out.append(y * n + x) } }
+            return out
+        }
+        var isText = [Bool](repeating: false, count: n * n)
+        for t in texts { for i in cells(t, pad: 1) { isText[i] = true } }
+        let faceCells = allFaces.map { cells($0, pad: 0) }
+
+        // 1. zones connexes (8 voisins)
+        var label = [Int](repeating: -1, count: n * n)
+        var areas: [Int] = [], textFrac: [CGFloat] = [], hasFace: [Bool] = []
+        for start in 0..<(n * n) where on[start] && label[start] < 0 {
+            let id = areas.count
+            var stack = [start]
+            label[start] = id
+            var area = 0, inText = 0
+            while let i = stack.popLast() {
+                area += 1
+                if isText[i] { inText += 1 }
+                let x = i % n, y = i / n
+                for dy in -1...1 {
+                    for dx in -1...1 {
+                        let nx = x + dx, ny = y + dy
+                        guard nx >= 0, ny >= 0, nx < n, ny < n else { continue }
+                        let j = ny * n + nx
+                        if on[j] && label[j] < 0 { label[j] = id; stack.append(j) }
+                    }
+                }
+            }
+            areas.append(area)
+            textFrac.append(CGFloat(inText) / CGFloat(area))
+            var face = false
+            for fc in faceCells where !fc.isEmpty {
+                let inside = fc.filter { label[$0] == id }.count
+                if CGFloat(inside) >= 0.3 * CGFloat(fc.count) { face = true }
+            }
+            hasFace.append(face)
+        }
+        guard !areas.isEmpty else { return nil }
+
+        // 2. on jette les taches et le texte détouré, on garde l'artiste (et ses voisins de taille)
+        let candidates = areas.indices.filter { i in
+            hasFace[i] || (CGFloat(areas[i]) >= 0.003 * N * N && textFrac[i] < 0.5)
+        }
+        guard let biggest = candidates.map({ areas[$0] }).max() else { return nil }
+        let kept = Set(candidates.filter { hasFace[$0] || CGFloat(areas[$0]) >= 0.12 * CGFloat(biggest) })
+        let keep = label.map { $0 >= 0 && kept.contains($0) }
+        let keptArea = kept.reduce(0) { $0 + areas[$1] }
+
+        var minX = n, minY = n, maxX = -1, maxY = -1
+        for y in 0..<n { for x in 0..<n where keep[y * n + x] {
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+        } }
+        guard maxX >= minX else { return nil }
+        let subject = CGRect(x: CGFloat(minX) / N, y: CGFloat(minY) / N,
+                             width: CGFloat(maxX - minX + 1) / N, height: CGFloat(maxY - minY + 1) / N)
+        let coverage = CGFloat(keptArea) / (N * N)
+
+        // visages posés sur l'artiste gardé ; on ne garde que les principaux
+        var faces: [CGRect] = []
+        for (k, f) in allFaces.enumerated() {
+            let fc = faceCells[k]
+            let onArtist = fc.filter { keep[$0] }.count
+            if f.height >= 0.035, !fc.isEmpty, CGFloat(onArtist) >= 0.3 * CGFloat(fc.count) { faces.append(f) }
+        }
+        let bigFace = faces.map(\.height).max() ?? 0
+        faces = faces.filter { $0.height >= 0.5 * bigFace }
+
+        // 3. la scène vaut-elle le coup ?
+        guard coverage >= 0.035, coverage <= 0.62, subject.height >= 0.22, bigFace <= 0.55 else { return nil }
+        if faces.isEmpty {
+            let fill = coverage / max(0.001, subject.width * subject.height)
+            let largest = CGFloat(biggest) / CGFloat(max(1, keptArea))
+            guard fill >= 0.22, subject.width / subject.height <= 2.4, largest >= 0.6 else { return nil }
+        }
+
+        // 4. la tête
+        func columnTop(_ x0: Int, _ x1: Int) -> Int {
+            var top = n
+            let a = max(0, min(n - 1, x0)), b = max(a + 1, min(n, x1))
+            for x in a..<b {
+                for y in 0..<n where keep[y * n + x] { top = min(top, y); break }
+            }
+            return top
+        }
+        let headTop: CGFloat, focusX: CGFloat, headWidth: CGFloat
+        if !faces.isEmpty {
+            let fx0 = faces.map(\.minX).min()!, fx1 = faces.map(\.maxX).max()!
+            // haut du masque au-dessus du milieu de chaque visage (cheveux compris)
+            let top = faces.map { f in columnTop(Int((f.minX + 0.2 * f.width) * N), Int((f.minX + 0.8 * f.width) * N) + 1) }.min()!
+            headTop = CGFloat(min(top, maxY)) / N
+            focusX = (fx0 + fx1) / 2
+            headWidth = (fx1 - fx0) * 1.2
+        } else {
+            headTop = subject.minY
+            // le sommet : les 12 % du haut de l'artiste
+            let y1 = minY + max(1, Int(0.12 * CGFloat(maxY - minY + 1)))
+            var sum = 0, count = 0, lo = n, hi = -1
+            for y in minY..<min(n, y1) { for x in 0..<n where keep[y * n + x] {
+                sum += x; count += 1; lo = min(lo, x); hi = max(hi, x)
+            } }
+            focusX = count > 0 ? (CGFloat(sum) / CGFloat(count) + 0.5) / N : subject.midX
+            headWidth = hi >= lo ? CGFloat(hi - lo + 1) / N : subject.width
+        }
+
+        // 5. l'artiste nettoyé, le halo, les grilles
+        let cleaned = keep == on ? raw : (clipped(raw, keep: dilate(keep, n: n, radius: 1), n: n) ?? raw)
+        guard let halo = haloImage(dilate(keep, n: n, radius: 2), n: n) else { return nil }
+        let g = gridSize, step = n / g
+        var grid = [Bool](repeating: false, count: g * g)
+        for gy in 0..<g { for gx in 0..<g {
+            var c = 0
+            for y in 0..<step { for x in 0..<step where keep[(gy * step + y) * n + gx * step + x] { c += 1 } }
+            grid[gy * g + gx] = c * 2 >= step * step
+        } }
+        let lum = luminanceGrid(sharp, size: lumSize)
+        let mean = lum.isEmpty ? 0.3 : lum.reduce(0, +) / CGFloat(lum.count)
+
+        return DepthAnalysis(cutout: cleaned, halo: halo, subject: subject, headTop: headTop,
+                             headCut: headTop <= 0.02, focusX: focusX, headWidth: max(0.05, headWidth),
+                             faceHeight: bigFace,
+                             touchesLeft: subject.minX <= 0.02, touchesRight: subject.maxX >= 0.98,
+                             touchesTop: subject.minY <= 0.02, touchesBottom: subject.maxY >= 0.98,
+                             grid: grid, lum: lum.isEmpty ? [CGFloat](repeating: 0.3, count: lumSize * lumSize) : lum,
+                             meanLum: mean)
+    }
+
+    // MARK: outils de pixels
+
+    /// Transparence de l'image réduite à n × n (ligne 0 en haut)
+    private static func alphaGrid(_ image: CGImage, size n: Int) -> [UInt8]? {
         guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n,
                                   space: CGColorSpaceCreateDeviceGray(),
                                   bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
         else { return nil }
-        ctx.interpolationQuality = .low
-        ctx.draw(cutout, in: CGRect(x: 0, y: 0, width: n, height: n))
+        ctx.interpolationQuality = .medium
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: n, height: n))
         guard let data = ctx.data else { return nil }
-        let alpha = data.bindMemory(to: UInt8.self, capacity: n * n)
-        var minX = n, minY = n, maxX = -1, maxY = -1
-        for y in 0..<n {
-            for x in 0..<n where alpha[y * n + x] > 110 {
-                minX = min(minX, x); maxX = max(maxX, x)
-                minY = min(minY, y); maxY = max(maxY, y)
-            }
-        }
-        guard maxX >= minX, maxY >= minY else { return nil }
-        let r = CGRect(x: CGFloat(minX) / CGFloat(n), y: CGFloat(minY) / CGFloat(n),
-                       width: CGFloat(maxX - minX + 1) / CGFloat(n), height: CGFloat(maxY - minY + 1) / CGFloat(n))
-        // un sujet minuscule ne fait pas une belle scène
-        return r.height > 0.25 && r.width > 0.12 ? r : nil
+        let p = data.bindMemory(to: UInt8.self, capacity: n * n)
+        return Array(UnsafeBufferPointer(start: p, count: n * n))
     }
 
-    /// Part de l'horloge cachée par l'artiste détouré, pour un écran de ce format (largeur / hauteur).
-    /// La pochette carrée remplit la largeur : seule sa bande du milieu est visible.
-    static func clockHiddenFraction(cutout: CGImage, screenAspect: CGFloat) -> CGFloat {
-        let n = 64
+    private static func dilate(_ m: [Bool], n: Int, radius r: Int) -> [Bool] {
+        var out = m
+        for y in 0..<n { for x in 0..<n where m[y * n + x] {
+            for yy in max(0, y - r)...min(n - 1, y + r) { for xx in max(0, x - r)...min(n - 1, x + r) {
+                out[yy * n + xx] = true
+            } }
+        } }
+        return out
+    }
+
+    /// Image grise n × n (blanc = gardé)
+    private static func grayImage(_ values: [UInt8], n: Int) -> CGImage? {
         guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n,
                                   space: CGColorSpaceCreateDeviceGray(),
-                                  bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
-        else { return 0 }
-        ctx.interpolationQuality = .low
-        ctx.draw(cutout, in: CGRect(x: 0, y: 0, width: n, height: n))
-        guard let data = ctx.data else { return 0 }
-        let alpha = data.bindMemory(to: UInt8.self, capacity: n * n)
-        let a = max(1, screenAspect)
-        let offset = (1 - 1 / a) / 2
-        // L'horloge occupe à peu près le haut-milieu de l'écran
-        let y0 = Int((offset + 0.07 / a) * CGFloat(n)), y1 = Int((offset + 0.27 / a) * CGFloat(n))
-        let x0 = Int(0.37 * CGFloat(n)), x1 = Int(0.63 * CGFloat(n))
-        var hidden = 0, total = 0
-        for y in max(0, y0)..<min(n, max(y0 + 1, y1)) {
-            for x in x0..<x1 {
-                total += 1
-                if alpha[y * n + x] > 128 { hidden += 1 }
-            }
+                                  bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let data = ctx.data else { return nil }
+        let p = data.bindMemory(to: UInt8.self, capacity: n * n)
+        for i in 0..<(n * n) { p[i] = values[i] }
+        return ctx.makeImage()
+    }
+
+    /// Le détourage de Vision, sans les zones jetées (texte, taches)
+    private static func clipped(_ raw: CGImage, keep: [Bool], n: Int) -> CGImage? {
+        guard let mask = grayImage(keep.map { $0 ? 255 : 0 }, n: n) else { return nil }
+        let w = raw.width, h = raw.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: w, height: h)
+        ctx.clip(to: rect, mask: mask)
+        ctx.draw(raw, in: rect)
+        return ctx.makeImage()
+    }
+
+    /// Halo : masque élargi puis flouté (3 passes de flou boîte), en blanc + transparence
+    private static func haloImage(_ m: [Bool], n: Int) -> CGImage? {
+        var v = m.map { $0 ? 1.0 : 0.0 }
+        let r = 2
+        for _ in 0..<3 {
+            var h = v
+            for y in 0..<n { for x in 0..<n {
+                var s = 0.0, c = 0.0
+                for xx in max(0, x - r)...min(n - 1, x + r) { s += v[y * n + xx]; c += 1 }
+                h[y * n + x] = s / c
+            } }
+            for y in 0..<n { for x in 0..<n {
+                var s = 0.0, c = 0.0
+                for yy in max(0, y - r)...min(n - 1, y + r) { s += h[yy * n + x]; c += 1 }
+                v[y * n + x] = s / c
+            } }
         }
-        return total == 0 ? 0 : CGFloat(hidden) / CGFloat(total)
+        guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = ctx.data else { return nil }
+        let p = data.bindMemory(to: UInt8.self, capacity: n * n * 4)
+        for i in 0..<(n * n) {
+            let a = UInt8(max(0, min(255, v[i] * 255)))
+            p[i * 4] = a; p[i * 4 + 1] = a; p[i * 4 + 2] = a; p[i * 4 + 3] = a
+        }
+        return ctx.makeImage()
     }
 
-    /// L'effet « horloge derrière l'artiste » ne vaut que si l'horloge reste lisible.
-    static func clockStaysReadable(cutout: CGImage?) -> Bool {
-        guard let cutout else { return false }
-        let frame = NSScreen.main?.frame.size ?? CGSize(width: 1512, height: 982)
-        return clockHiddenFraction(cutout: cutout, screenAspect: frame.width / max(1, frame.height)) < 0.35
+    /// Luminosité n × n (ligne 0 en haut)
+    private static func luminanceGrid(_ image: CGImage, size n: Int) -> [CGFloat] {
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        let ok: Bool = px.withUnsafeMutableBytes { b in
+            guard let ctx = CGContext(data: b.baseAddress, width: n, height: n, bitsPerComponent: 8,
+                                      bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: n, height: n))
+            return true
+        }
+        guard ok else { return [] }
+        var out = [CGFloat](repeating: 0, count: n * n)
+        for i in 0..<(n * n) {
+            let r = CGFloat(px[i * 4]), g = CGFloat(px[i * 4 + 1]), b = CGFloat(px[i * 4 + 2])
+            let y: CGFloat = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            out[i] = y / 255
+        }
+        return out
     }
+}
 
+/// Flou + couleurs calculés UNE fois par morceau, en arrière-plan.
+enum ArtworkProcessing {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
     static func process(_ data: Data) -> ProcessedArtwork {
@@ -183,7 +438,7 @@ enum ArtworkProcessing {
             kCGImageSourceThumbnailMaxPixelSize: 2000,
         ]
         let sharp = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? cg
-        return ProcessedArtwork(blurred: blur(sharp), sharp: sharp, cutout: cutout(sharp), colors: colors(sharp))
+        return ProcessedArtwork(blurred: blur(sharp), sharp: sharp, depth: depth(sharp), colors: colors(sharp))
     }
 
     /// Couleurs seules (pour la page artiste).
@@ -194,44 +449,29 @@ enum ArtworkProcessing {
         return colors(cg)
     }
 
-    /// Détoure le sujet de la pochette avec Vision (macOS 14).
-    /// Renvoie nil si rien de net n'est trouvé ou si le sujet remplit toute l'image.
-    private static func cutout(_ cg: CGImage) -> CGImage? {
-        let request = VNGenerateForegroundInstanceMaskRequest()
+    /// Détoure le sujet avec Vision (macOS 14), cherche visages et texte, puis analyse le tout.
+    /// nil si la scène « horloge derrière l'artiste » ne vaut pas le coup pour cette pochette.
+    private static func depth(_ cg: CGImage) -> DepthAnalysis? {
         let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-        do {
-            try handler.perform([request])
-            guard let observation = request.results?.first,
-                  !observation.allInstances.isEmpty else { return nil }
-            let buffer = try observation.generateMaskedImage(
+        let maskRequest = VNGenerateForegroundInstanceMaskRequest()
+        guard (try? handler.perform([maskRequest])) != nil,
+              let observation = maskRequest.results?.first,
+              !observation.allInstances.isEmpty,
+              let buffer = try? observation.generateMaskedImage(
                 ofInstances: observation.allInstances, from: handler, croppedToInstancesExtent: false)
-            let image = CIImage(cvPixelBuffer: buffer)
-            guard let result = context.createCGImage(image, from: image.extent) else { return nil }
-            let coverage = opaqueFraction(result)
-            guard coverage > 0.06, coverage < 0.8 else { return nil }
-            return result
-        } catch {
-            return nil
-        }
-    }
+        else { return nil }
+        let image = CIImage(cvPixelBuffer: buffer)
+        guard let raw = context.createCGImage(image, from: image.extent) else { return nil }
 
-    /// Part de l'image occupée par le sujet.
-    private static func opaqueFraction(_ cg: CGImage) -> Double {
-        let w = 24, h = 24
-        var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let ok: Bool = pixels.withUnsafeMutableBytes { buffer in
-            guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h,
-                                      bitsPerComponent: 8, bytesPerRow: w * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return false }
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard ok else { return 0 }
-        var opaque = 0
-        for i in stride(from: 3, to: pixels.count, by: 4) where pixels[i] > 128 { opaque += 1 }
-        return Double(opaque) / Double(w * h)
+        // Visages et texte : en cas d'échec on fait sans
+        let faceRequest = VNDetectFaceRectanglesRequest()
+        let textRequest = VNDetectTextRectanglesRequest()
+        try? handler.perform([faceRequest, textRequest])
+        // Vision : origine en bas à gauche → on passe en haut à gauche
+        func flip(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height) }
+        let faces = (faceRequest.results ?? []).filter { $0.confidence > 0.5 }.map { flip($0.boundingBox) }
+        let texts = (textRequest.results ?? []).map { flip($0.boundingBox) }
+        return DepthAnalysis.make(raw: raw, sharp: cg, faces: faces, texts: texts)
     }
 
     private static func blur(_ cg: CGImage) -> CGImage? {

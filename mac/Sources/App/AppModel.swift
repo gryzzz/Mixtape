@@ -35,10 +35,7 @@ final class AppModel {
     // Pochette du morceau en cours
     var thumbnail: NSImage?
     var art: ProcessedArtwork = .empty {
-        didSet {
-            subjectBounds = art.cutout.flatMap { ArtworkProcessing.subjectBounds(cutout: $0) }
-            refreshShownArt()
-        }
+        didSet { refreshShownArt() }
     }
     /// Pochette affichée : en niveaux de gris avec le thème noir et blanc
     private(set) var shownArt: ProcessedArtwork = .empty
@@ -117,13 +114,10 @@ final class AppModel {
     @ObservationIgnored private var beatTimer: Timer?
     @ObservationIgnored private var beating = false
 
-    /// Vrai quand l'horloge passe derrière l'artiste (sujet détecté sur la pochette).
-    /// Scène « horloge derrière l'artiste » : il faut un artiste bien détouré
-    var depthActive: Bool { depthEnabled && art.cutout != nil && art.sharp != nil && subjectBounds != nil }
+    /// Scène « horloge derrière l'artiste » : il faut que l'analyse de la pochette l'ait jugée belle
+    var depthActive: Bool { depthEnabled && art.depth != nil && art.sharp != nil }
     /// La pochette 3D flottante (dans la scène, la pochette est déjà au centre)
     var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
-    /// Cadre de l'artiste dans la pochette
-    private(set) var subjectBounds: CGRect?
 
     init() {
         player = SpotifyPlayer()
