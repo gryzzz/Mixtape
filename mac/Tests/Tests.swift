@@ -188,13 +188,17 @@ enum MixtapeTests {
         for (W, H) in [(CGFloat(1440), CGFloat(900)), (2560, 1440), (1280, 1024)] {
             for (name, d) in cases {
                 let r = DepthStage.layout(W: W, H: H, depth: d, side: .right)
-                let l = DepthStage.layout(W: W, H: H, depth: d, side: .left)
+                // la pochette retournée, placée à gauche, doit donner l'image miroir exacte
+                let flipped = art(CGRect(x: 1 - d.subject.maxX, y: d.subject.minY, width: d.subject.width, height: d.subject.height),
+                                  headTop: d.headTop, focus: 1 - d.focusX)
+                let l = DepthStage.layout(W: W, H: H, depth: flipped, side: .left)
                 let label = "\(name) \(Int(W))×\(Int(H))"
                 check(r.size > 0 && r.size.isFinite && r.clock > 0 && r.clock.isFinite, "\(label) : tailles valides")
                 check(r.clockX > 0 && r.clockX < W, "\(label) : horloge dans l'écran", "x \(r.clockX)")
                 check(r.clockTop >= -1 && r.clockTop < H * 0.6, "\(label) : horloge en haut de l'écran", "haut \(r.clockTop)")
                 check(r.x + r.size > W * 0.4, "\(label) : artiste à droite")
-                check(abs((W - l.clockX) - r.clockX) < 2, "\(label) : côté gauche = miroir du droit")
+                check(abs((W - l.clockX) - r.clockX) < 0.5 && abs((W - l.x - l.size) - r.x) < 0.5 && abs(l.y - r.y) < 0.5,
+                      "\(label) : côté gauche = miroir du droit", "\(l.clockX) / \(r.clockX)")
             }
         }
     }

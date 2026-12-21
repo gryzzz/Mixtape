@@ -197,13 +197,16 @@ namespace Mixtape.Tests
                 foreach (var (name, d) in cases)
                 {
                     var r = DepthLayout.Compute(W, H, d);
-                    var l = DepthLayout.Compute(W, H, d, left: true);
+                    // la pochette retournée, placée à gauche, doit donner l'image miroir exacte
+                    var flipped = Art(new Rect(1 - d.Subject.Right, d.Subject.Top, d.Subject.Width, d.Subject.Height), d.HeadTop, 1 - d.FocusX);
+                    var l = DepthLayout.Compute(W, H, flipped, left: true);
                     var label = $"{name} {W}×{H}";
                     Check(r.Size > 0 && double.IsFinite(r.Size) && r.Clock > 0 && double.IsFinite(r.Clock), label + " : tailles valides");
                     Check(r.ClockX > 0 && r.ClockX < W, label + " : horloge dans l'écran", r.ClockX.ToString());
                     Check(r.ClockTop >= -1 && r.ClockTop < H * 0.6, label + " : horloge en haut de l'écran", r.ClockTop.ToString());
                     Check(r.X + r.Size > W * 0.4, label + " : artiste à droite");
-                    Check(Math.Abs((W - l.ClockX) - r.ClockX) < 2, label + " : côté gauche = miroir du droit");
+                    Check(Math.Abs((W - l.ClockX) - r.ClockX) < 0.5 && Math.Abs((W - l.X - l.Size) - r.X) < 0.5 && Math.Abs(l.Y - r.Y) < 0.5,
+                        label + " : côté gauche = miroir du droit", $"{l.ClockX} / {r.ClockX}");
                 }
         }
 
