@@ -18,10 +18,9 @@ struct WallpaperView: View {
             AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
             EdgeGlow(colors: model.colors, driver: model.glowDriver)
 
-            if depth, let sharp = model.shownArt.sharp, let cutout = model.shownArt.cutout,
-               let subject = model.subjectBounds {
+            if depth, let sharp = model.shownArt.sharp, let analysis = model.shownArt.depth {
                 // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête
-                DepthStage(sharp: sharp, cutout: cutout, subject: subject,
+                DepthStage(sharp: sharp, blurred: model.shownArt.blurred, depth: analysis,
                            side: queueShown ? .left : .right, accent: model.palette[0])
                     .padding(.top, insets.top)
                     .padding(.bottom, insets.bottom)
@@ -201,9 +200,9 @@ struct PreviewScene: View {
             ZStack {
                 AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
                 EdgeGlow(colors: model.colors, thickness: 120 * s)
-                if depth, let sharp = model.shownArt.sharp, let cutout = model.shownArt.cutout,
-                   let subject = model.subjectBounds {
-                    DepthStage(sharp: sharp, cutout: cutout, subject: subject, accent: model.palette[0])
+                if depth, let sharp = model.shownArt.sharp, let analysis = model.shownArt.depth {
+                    DepthStage(sharp: sharp, blurred: model.shownArt.blurred, depth: analysis,
+                               accent: model.palette[0])
                 } else {
                     ClockView(size: 170 * s)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

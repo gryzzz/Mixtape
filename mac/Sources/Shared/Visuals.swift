@@ -842,15 +842,24 @@ struct MinimalLyricsView: View, Equatable {
 
 // MARK: - Scène « horloge derrière l'artiste »
 
-/// Façon écran verrouillé de l'iPhone : la pochette nette se fond dans sa version floutée,
-/// l'artiste est placé sur un tiers de l'écran, et sa tête passe devant le bas de la grande horloge.
+/// Façon écran verrouillé de l'iPhone : l'artiste net devant la grande horloge,
+/// la pochette floue autour (profondeur de champ), et sa tête cache seulement le bas des chiffres.
+///
+/// Couches, du fond vers l'avant :
+/// 1. la pochette floue, au même endroit que la nette, bords largement fondus
+///    (aucun rectangle visible, le texte et les aplats deviennent des taches de couleur)
+/// 2. la pochette nette, seulement dans le halo autour de l'artiste (`DepthAnalysis.halo`)
+/// 3. un voile sombre derrière l'horloge si la pochette est claire à cet endroit
+/// 4. l'horloge
+/// 5. l'artiste détouré et nettoyé, avec une ombre, qui passe devant l'horloge
+/// 6. côté paroles et bas de l'écran assombris (plus fort sur une pochette claire)
 struct DepthStage: View {
     enum Side { case left, right }
 
     let sharp: CGImage
-    let cutout: CGImage
-    /// Cadre de l'artiste dans la pochette (0…1, origine en haut à gauche)
-    let subject: CGRect
+    let blurred: CGImage?
+    let depth: DepthAnalysis
+    /// Côté de l'artiste (les paroles vont de l'autre côté)
     var side: Side = .right
     var accent: Color = .white
 
@@ -859,45 +868,60 @@ struct DepthStage: View {
     var body: some View {
         GeometryReader { geo in
             let W = geo.size.width, H = geo.size.height
-            let l = Self.layout(W: W, H: H, subject: subject, side: side)
+            let l = Self.layout(W: W, H: H, depth: depth, side: side)
+            let center = CGPoint(x: l.x + l.size / 2, y: l.y + l.size / 2)
+            // l'artiste « respire » doucement, ancré sous lui : sa tête bouge un peu devant l'horloge
+            let anchor = UnitPoint(x: (l.x + l.focusX * l.size) / max(1, W), y: 1)
 
             ZStack(alignment: .topLeading) {
-                // 1. la pochette nette, qui se fond dans le fond flou (comme une profondeur de champ)
-                // Seulement autour de l'artiste : le texte, les cadres et les aplats d'une pochette
-                // stylisée s'effacent dans le flou au lieu de faire un rectangle collé.
+                // 1. pochette floue alignée
+                if let blurred {
+                    Image(decorative: blurred, scale: 1)
+                        .resizable()
+                        .frame(width: l.size, height: l.size)
+                        .overlay(Color.black.opacity(l.dim))
+                        .mask(Self.edgeMask(l.softEdges))
+                        .opacity(0.95)
+                        .position(center)
+                        .scaleEffect(breathe ? 1.02 : 1, anchor: anchor)
+                }
+
+                // 2. pochette nette, seulement autour de l'artiste
                 Image(decorative: sharp, scale: 1)
                     .resizable()
                     .frame(width: l.size, height: l.size)
-                    .mask(Self.feather)
-                    .mask(RadialGradient(stops: [
-                        .init(color: .white, location: 0), .init(color: .white, location: 0.45),
-                        .init(color: .clear, location: 1),
-                    ], center: UnitPoint(x: subject.midX, y: subject.midY),
-                       startRadius: 0, endRadius: l.size * max(subject.width, subject.height) * 0.62))
-                    .position(x: l.x + l.size / 2, y: l.y + l.size / 2)
-                    .scaleEffect(breathe ? 1.025 : 1, anchor: UnitPoint(x: l.anchorX, y: 0.9))
+                    .mask(Image(decorative: depth.halo, scale: 1).resizable())
+                    .mask(Self.edgeMask(l.cutEdges))
+                    .position(center)
+                    .scaleEffect(breathe ? 1.02 : 1, anchor: anchor)
 
-                // 2. un léger voile pour que l'horloge blanche se lise sur une pochette claire
-                LinearGradient(colors: [.black.opacity(0.28), .clear], startPoint: .top, endPoint: .center)
+                // 3. voile derrière l'horloge
+                if l.veil > 0 {
+                    Ellipse()
+                        .fill(Color.black.opacity(l.veil))
+                        .frame(width: l.clockWidth * 1.5, height: l.clock * 1.4)
+                        .blur(radius: l.clock * 0.3)
+                        .position(x: l.clockX, y: l.clockTop + l.clock * 0.6)
+                }
 
-                // 3. la grande horloge
+                // 4. la grande horloge
                 ClockView(size: l.clock)
                     .fixedSize()
-                    .position(x: l.clockX, y: l.clockY)
+                    .position(x: l.clockX, y: l.clockTop + l.clock * 0.62)
 
-                // 4. l'artiste, à la même place, passe devant l'horloge
-                Image(decorative: cutout, scale: 1)
+                // 5. l'artiste, à la même place, passe devant l'horloge
+                Image(decorative: depth.cutout, scale: 1)
                     .resizable()
                     .frame(width: l.size, height: l.size)
-                    .mask(Self.cutoutFeather(subject))
-                    .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
-                    .position(x: l.x + l.size / 2, y: l.y + l.size / 2)
-                    .scaleEffect(breathe ? 1.025 : 1, anchor: UnitPoint(x: l.anchorX, y: 0.9))
+                    .mask(Self.edgeMask(l.cutEdges))
+                    .shadow(color: .black.opacity(0.35), radius: max(8, l.clock * 0.12), y: l.clock * 0.04)
+                    .position(center)
+                    .scaleEffect(breathe ? 1.02 : 1, anchor: anchor)
 
-                // 5. côté paroles : on assombrit pour qu'elles restent lisibles
+                // 6. côté paroles et bas assombris
                 LinearGradient(stops: [
                     .init(color: .clear, location: 0),
-                    .init(color: .black.opacity(0.45), location: 1),
+                    .init(color: .black.opacity(l.shade), location: 1),
                 ], startPoint: side == .left ? UnitPoint(x: 0.42, y: 0.5) : UnitPoint(x: 0.58, y: 0.5),
                    endPoint: side == .left ? .trailing : .leading)
                 LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: UnitPoint(x: 0.5, y: 0.7), endPoint: .bottom)
@@ -911,62 +935,163 @@ struct DepthStage: View {
         .allowsHitTesting(false)
     }
 
-    /// Bords adoucis : la pochette nette disparaît dans le flou
-    private static var feather: some View {
-        LinearGradient(stops: [
-            .init(color: .clear, location: 0), .init(color: .white, location: 0.2),
-            .init(color: .white, location: 0.8), .init(color: .clear, location: 1),
-        ], startPoint: .leading, endPoint: .trailing)
-        .mask(LinearGradient(stops: [
-            .init(color: .clear, location: 0), .init(color: .white, location: 0.14),
-            .init(color: .white, location: 0.86), .init(color: .clear, location: 1),
-        ], startPoint: .top, endPoint: .bottom))
+    /// Fondus sur les bords de la pochette (en fraction de sa taille, 0 = bord net)
+    struct Edges: Equatable {
+        var top: CGFloat = 0, left: CGFloat = 0, right: CGFloat = 0, bottom: CGFloat = 0
     }
 
-    /// Là où la pochette coupe l'artiste (cheveux tranchés en haut, épaule coupée sur le côté),
-    /// la coupe se fond doucement au lieu de faire une ligne droite.
-    private static func cutoutFeather(_ s: CGRect) -> some View {
-        let left: CGFloat = s.minX < 0.03 ? 0.16 : 0.02
-        let right: CGFloat = s.maxX > 0.97 ? 0.16 : 0.02
-        let top: CGFloat = s.minY < 0.03 ? 0.12 : 0.0
-        return LinearGradient(stops: [
-            .init(color: .clear, location: 0), .init(color: .white, location: left),
-            .init(color: .white, location: 1 - right), .init(color: .clear, location: 1),
-        ], startPoint: .leading, endPoint: .trailing)
-        .mask(LinearGradient(stops: [
-            .init(color: top > 0 ? .clear : .white, location: 0), .init(color: .white, location: max(0.001, top)),
-            .init(color: .white, location: 0.86), .init(color: .clear, location: 1),
-        ], startPoint: .top, endPoint: .bottom))
+    /// Masque qui fond les bords demandés
+    private static func edgeMask(_ e: Edges) -> some View {
+        func stops(_ a: CGFloat, _ b: CGFloat) -> [Gradient.Stop] {
+            [.init(color: a > 0 ? .clear : .white, location: 0),
+             .init(color: .white, location: max(0.0001, a)),
+             .init(color: .white, location: min(0.9999, 1 - b)),
+             .init(color: b > 0 ? .clear : .white, location: 1)]
+        }
+        return LinearGradient(stops: stops(e.left, e.right), startPoint: .leading, endPoint: .trailing)
+            .mask(LinearGradient(stops: stops(e.top, e.bottom), startPoint: .top, endPoint: .bottom))
     }
 
     struct Layout {
+        /// Côté et position de la pochette à l'écran
         var size: CGFloat, x: CGFloat, y: CGFloat
-        var clock: CGFloat, clockX: CGFloat, clockY: CGFloat
-        var anchorX: CGFloat
+        /// Taille de l'horloge (taille de police), son centre horizontal, le haut de la vue, sa largeur estimée
+        var clock: CGFloat, clockX: CGFloat, clockTop: CGFloat, clockWidth: CGFloat
+        /// Centre de la tête dans la pochette (0…1), pour l'ancrage de la respiration
+        var focusX: CGFloat
+        /// Fondus de l'artiste et de la pochette nette (coupes de la pochette visibles à l'écran)
+        var cutEdges: Edges
+        /// Fondus larges de la pochette floue
+        var softEdges: Edges
+        /// Voile derrière l'horloge, assombrissement de la pochette floue, ombre côté paroles
+        var veil: CGFloat, dim: CGFloat, shade: CGFloat
     }
 
-    /// Place l'artiste sur un tiers de l'écran et sa tête juste sous le haut de l'horloge.
-    static func layout(W: CGFloat, H: CGFloat, subject s: CGRect, side: Side) -> Layout {
-        let clock = min(0.24 * H, 0.28 * W)
-        // taille selon le cadrage de la pochette : l'artiste occupe ~80 % de la hauteur
-        // (un gros plan est réduit, un plan large est agrandi), sans prendre plus de la moitié de la largeur
-        var size = 0.8 * H / max(0.25, s.height)
-        size = min(size, 0.5 * W / max(0.2, s.width))
-        size = min(max(size, 0.75 * H), 1.7 * H)
-        let anchor: CGFloat = side == .left ? 0.3 : 0.7
-        let x = anchor * W - s.midX * size
-        // l'horloge en haut, la tête passe devant son tiers bas
-        let clockY = 0.05 * H + clock * 0.55
-        let headTarget = clockY + clock * 0.12
-        var y = headTarget - s.minY * size
-        // jamais de vide sous l'artiste : la pochette touche le bas de l'écran
-        y = max(y, H - size)
-        y = min(y, H * 0.35)
-        let headTop = y + s.minY * size
-        let finalClockY = min(clockY, headTop - clock * 0.05 + clock * 0.4)
-        return Layout(size: size, x: x, y: y, clock: clock,
-                      clockX: anchor * W, clockY: max(0.05 * H + clock * 0.5, finalClockY),
-                      anchorX: s.midX)
+    /// Placement de la scène — fonction pure, aussi reprise par la version Windows.
+    ///
+    /// Tout est calculé comme si l'artiste allait à DROITE ; pour la gauche, on retourne la géométrie
+    /// de la pochette (u → 1 − u), on calcule, puis on retourne le résultat (seules les positions,
+    /// jamais l'image). Unités : W, H = taille de la scène ; mesures de pochette en 0…1.
+    ///
+    /// 1. Horloge : taille c = min(0,24 H ; 0,28 W), largeur ≈ 2,2 c. Dans sa vue, les chiffres
+    ///    vont de 0,30 c à 1,00 c sous le haut (hauteur 0,70 c). Haut par défaut : 0,045 H.
+    /// 2. Ligne visée T : le haut de la tête doit cacher le bas des chiffres (≈ 38 %) :
+    ///    T = haut + 0,30 c + 0,62 × 0,70 c.
+    /// 3. Tête coupée par le haut de la pochette : fondu du haut de 13 % de la pochette, et la coupe
+    ///    est descendue de 0,35 × ce fondu (lift) pour que les cheveux se fondent sur le bas des chiffres.
+    /// 4. Taille « selon la pochette » : le bas de la pochette touche le bas de l'écran
+    ///    → S = (H − T) / (1 − headTop + lift). Bornes : S ≥ 0,6 H ; S ≤ 1,8 H ; visage ≤ 0,40 H ;
+    ///    si l'artiste ne touche aucun côté, largeur de l'artiste ≤ 0,56 W.
+    /// 5. Vertical : y = T − (headTop − lift) × S. Si l'artiste touche le bas de la pochette et qu'il
+    ///    resterait un vide dessous, la pochette redescend (y = H − S). S'il ne le touche pas
+    ///    (plan en pied), ses pieds restent au-dessus de H − 0,02 H.
+    ///    Si la tête a dû descendre, l'horloge la suit (haut ≤ 0,16 H).
+    /// 6. Horizontal : centre de la tête vers 0,70 W ; l'artiste ne déborde pas sur les paroles
+    ///    (bord gauche ≥ 0,46 W, sauf s'il est coupé à gauche) ; coupé à droite : la coupe sort de
+    ///    l'écran si possible ; visage entièrement visible ; centre entre 0,55 W et 0,80 W.
+    ///    L'horloge est centrée sur la tête, sans sortir de la moitié droite.
+    /// 7. Sécurité : si l'artiste (bras levés, chapeau…) cache plus de 30 % des chiffres,
+    ///    l'horloge remonte (jusqu'à 0,03 H), puis la pochette descend, par pas de 0,02 H.
+    /// 8. Fondus : un bord où la pochette coupe l'artiste est fondu (haut 13 %, côtés 16 %,
+    ///    bas 12 %) seulement si la coupe se voit à l'écran. La pochette floue a des fondus de 22 %.
+    /// 9. Lisibilité : voile derrière l'horloge = (luminosité sous les chiffres − 0,35) × 1,1, max 0,5 ;
+    ///    pochette floue assombrie de (luminosité moyenne − 0,5) × 0,7, max 0,3 ;
+    ///    ombre côté paroles de 0,45 à 0,75 selon la luminosité moyenne.
+    static func layout(W: CGFloat, H: CGFloat, depth d: DepthAnalysis, side: Side) -> Layout {
+        let mirror = side == .left
+        // géométrie de la pochette vue « artiste à droite »
+        let sx0 = mirror ? 1 - d.subject.maxX : d.subject.minX
+        let sx1 = mirror ? 1 - d.subject.minX : d.subject.maxX
+        let sy1 = d.subject.maxY
+        let fx = mirror ? 1 - d.focusX : d.focusX
+        let tL = mirror ? d.touchesRight : d.touchesLeft
+        let tR = mirror ? d.touchesLeft : d.touchesRight
+        func covers(_ u: CGFloat, _ v: CGFloat) -> Bool { d.covers(u: mirror ? 1 - u : u, v: v) }
+        func lum(_ u: CGFloat, _ v: CGFloat) -> CGFloat? { d.luminance(u: mirror ? 1 - u : u, v: v) }
+        func clamp(_ v: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { max(a, min(b, v)) }
+
+        // 1-2. horloge et ligne visée
+        let c = min(0.24 * H, 0.28 * W)
+        let clockW = 2.2 * c
+        let top0 = 0.045 * H
+        let T = top0 + 0.30 * c + 0.62 * 0.70 * c
+
+        // 3. tête coupée
+        let fadeTop: CGFloat = d.touchesTop ? 0.13 : 0
+        let lift: CGFloat = d.headCut ? 0.35 * fadeTop : 0
+        let ht = d.headTop
+
+        // 4. taille
+        var hi = 1.8 * H
+        if d.faceHeight > 0 { hi = min(hi, 0.40 * H / d.faceHeight) }
+        if !(tL || tR) { hi = min(hi, 0.56 * W / max(0.05, sx1 - sx0)) }
+        let S = clamp((H - T) / max(0.2, 1 - ht + lift), 0.6 * H, max(0.6 * H, hi))
+
+        // 5. vertical
+        var y = T - (ht - lift) * S
+        if d.touchesBottom && y + S < H { y = H - S }
+        if !d.touchesBottom && y + sy1 * S > H - 0.02 * H { y = H - 0.02 * H - sy1 * S }
+        let headScreen = y + (ht - lift) * S
+        var top = clamp(top0 + headScreen - T, top0, 0.16 * H)
+
+        // 6. horizontal
+        let lo = tL ? 0 : 0.46 * W + (fx - sx0) * S
+        var want = 0.70 * W
+        if tR { want = max(want, W - (sx1 - fx) * S) }
+        var faceX = max(want, lo)
+        faceX = min(faceX, W - 0.5 * d.headWidth * S - 0.03 * W, 0.80 * W)
+        faceX = max(faceX, 0.55 * W)
+        let x = faceX - fx * S
+        let clockX = clamp(faceX, 0.5 * W + 0.5 * clockW, W - 0.5 * clockW - 0.03 * W)
+
+        // 7. l'horloge ne doit pas être trop cachée
+        func hidden() -> CGFloat {
+            var hid = 0, total = 0
+            for i in 0..<8 {
+                for j in 0..<4 {
+                    let px = clockX - clockW * 0.45 + clockW * 0.9 * (CGFloat(i) + 0.5) / 8
+                    let py = top + 0.30 * c + 0.70 * c * (CGFloat(j) + 0.5) / 4
+                    total += 1
+                    if covers((px - x) / S, (py - y) / S) { hid += 1 }
+                }
+            }
+            return CGFloat(hid) / CGFloat(total)
+        }
+        for _ in 0..<12 where hidden() > 0.3 {
+            if top > 0.03 * H { top -= 0.02 * H } else { y += 0.02 * H }
+        }
+
+        // 8. fondus
+        var cut = Edges()
+        cut.top = d.touchesTop && y > -0.02 * H ? fadeTop : 0
+        cut.left = tL && x > -0.02 * W ? 0.16 : 0
+        cut.right = tR && x + S < W + 0.02 * W ? 0.16 : 0
+        cut.bottom = d.touchesBottom && y + S >= H - 2 ? 0 : 0.12
+        var soft = Edges(top: 0.22, left: 0.22, right: 0.22, bottom: y + S >= H - 2 ? 0 : 0.22)
+
+        // 9. lisibilité
+        var sum: CGFloat = 0
+        for i in 0..<6 {
+            for j in 0..<3 {
+                let px = clockX - clockW / 2 + clockW * (CGFloat(i) + 0.5) / 6
+                let py = top + 0.30 * c + 0.70 * c * (CGFloat(j) + 0.5) / 3
+                sum += lum((px - x) / S, (py - y) / S) ?? d.meanLum * 0.7
+            }
+        }
+        let veil = clamp((sum / 18 - 0.35) * 1.1, 0, 0.5)
+        let dim = clamp((d.meanLum - 0.5) * 0.7, 0, 0.3)
+        let shade = 0.45 + clamp((d.meanLum - 0.45) / 0.4, 0, 1) * 0.3
+
+        // retour à gauche si besoin
+        var finalX = x, finalClockX = clockX
+        if mirror {
+            finalX = W - x - S
+            finalClockX = W - clockX
+            (cut.left, cut.right) = (cut.right, cut.left)
+            (soft.left, soft.right) = (soft.right, soft.left)
+        }
+        return Layout(size: S, x: finalX, y: y, clock: c, clockX: finalClockX, clockTop: top, clockWidth: clockW,
+                      focusX: d.focusX, cutEdges: cut, softEdges: soft, veil: veil, dim: dim, shade: shade)
     }
 }
 

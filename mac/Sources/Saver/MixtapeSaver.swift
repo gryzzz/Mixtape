@@ -69,9 +69,8 @@ final class SaverModel {
     var introArtist = ""
     @ObservationIgnored private var introTask: Task<Void, Never>?
 
-    var depthActive: Bool { depthEnabled && art.cutout != nil && art.sharp != nil && subjectBounds != nil }
+    var depthActive: Bool { depthEnabled && art.depth != nil && art.sharp != nil }
     var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
-    var subjectBounds: CGRect? { art.cutout.flatMap { ArtworkProcessing.subjectBounds(cutout: $0) } }
 
     let glowDriver = GlowDriver()
     @ObservationIgnored private var timer: Timer?
@@ -313,10 +312,9 @@ struct SaverRootView: View {
                 AmbientBackground(image: model.art.blurred, colors: model.colors)
                 EdgeGlow(colors: model.colors, thickness: 120 * s, driver: model.glowDriver)
 
-                if depth, let sharp = model.art.sharp, let cutout = model.art.cutout,
-                   let subject = model.subjectBounds {
+                if depth, let sharp = model.art.sharp, let analysis = model.art.depth {
                     // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête
-                    DepthStage(sharp: sharp, cutout: cutout, subject: subject,
+                    DepthStage(sharp: sharp, blurred: model.art.blurred, depth: analysis,
                                accent: Color(nsColor: model.colors[0]))
                 } else {
                     ClockView(size: 170 * s)
