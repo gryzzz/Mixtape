@@ -243,6 +243,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSearch() {
         popover?.performClose(nil)
+        // La recherche passe par l'API Spotify
+        guard model.player.isSpotify else {
+            model.showToast(T("La recherche marche quand la source est Spotify"))
+            return
+        }
         let window = searchWindow ?? makeSearchWindow()
         searchWindow = window
         if let screen = NSScreen.main ?? targetScreen {

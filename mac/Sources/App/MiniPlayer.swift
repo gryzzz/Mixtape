@@ -27,11 +27,11 @@ struct MiniPlayerView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: player.track?.name ?? T("Rien en lecture"))
                         .font(.system(size: 15, weight: .bold)).lineLimit(2)
-                    Text(verbatim: player.track?.artist ?? T("Spotify"))
+                    Text(verbatim: player.track?.artist ?? player.sourceTitle)
                         .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                HeartButton(size: 17)
+                if player.isSpotify { HeartButton(size: 17) }
             }
 
             TimelineView(.periodic(from: .now, by: 0.5)) { context in
@@ -41,7 +41,9 @@ struct MiniPlayerView: View {
             }
 
             HStack {
-                GlassButton("shuffle", active: player.shuffling, size: 13) { player.toggleShuffle() }
+                if player.capabilities.contains(.shuffle) {
+                    GlassButton("shuffle", active: player.shuffling, size: 13) { player.toggleShuffle() }
+                }
                 Spacer()
                 GlassButton("backward.fill", size: 16) { player.previous() }
                 Button { player.playPause() } label: {
@@ -54,9 +56,12 @@ struct MiniPlayerView: View {
                 .buttonStyle(.plain)
                 GlassButton("forward.fill", size: 16) { player.next() }
                 Spacer()
-                GlassButton("repeat", active: player.repeating, size: 13) { player.toggleRepeat() }
+                if player.capabilities.contains(.repeatMode) {
+                    GlassButton("repeat", active: player.repeating, size: 13) { player.toggleRepeat() }
+                }
             }
 
+            if player.capabilities.contains(.volume) {
             HStack(spacing: 8) {
                 Image(systemName: "speaker.fill").font(.system(size: 10)).opacity(0.6)
                 Slider(value: Binding(get: { player.volume }, set: { player.setVolume($0) }), in: 0...100)
@@ -64,7 +69,9 @@ struct MiniPlayerView: View {
                     .tint(.white)
                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 10)).opacity(0.6)
             }
+            }
 
+            if player.isSpotify {
             Button { model.actions.openSearch() } label: {
                 HStack {
                     Image(systemName: "magnifyingglass")
@@ -78,6 +85,7 @@ struct MiniPlayerView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            }
 
             if model.availableUpdate != nil {
                 UpdateBox()

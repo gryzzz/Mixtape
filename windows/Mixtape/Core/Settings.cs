@@ -19,6 +19,8 @@ namespace Mixtape.Core
         public bool EmojisEnabled { get; set; } = true;
         public int ScreenIndex { get; set; }
         public string Language { get; set; } = "auto";   // auto, fr, en, nl
+        /// <summary>Source de la musique : « auto » (celle qui joue, Spotify d'abord) ou un service (« spotify », « deezer », « browser »…).</summary>
+        public string Source { get; set; } = "auto";
         public string SpotifyClientId { get; set; } = "";
         public string SpotifyRefreshToken { get; set; } = "";
         public string SpotifyScopes { get; set; } = "";

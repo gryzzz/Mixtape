@@ -106,7 +106,7 @@ namespace Mixtape.UI
         private UIElement SpotifyApp()
         {
             var p = Page("🎧", L.T("Bienvenue dans Mixtape"),
-                L.T("Ton bureau devient un écran d'ambiance pour Spotify : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify."));
+                L.T("Ton bureau devient un écran d'ambiance pour ta musique : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify, Apple Music, Deezer, TIDAL, Amazon Music ou un lecteur web."));
             var status = Ui.Text("", 14, FontWeights.SemiBold);
             status.Margin = new Thickness(0, 18, 0, 0);
             p.Children.Add(status);
@@ -120,7 +120,7 @@ namespace Mixtape.UI
                 }
                 else
                 {
-                    status.Text = "…  " + L.T("En attente de Spotify");
+                    status.Text = "…  " + L.T("En attente de musique");
                     status.Foreground = Ui.White(0.6);
                 }
             };

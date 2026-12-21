@@ -54,7 +54,7 @@ namespace Mixtape.UI
             ShowTab(tab);
         }
 
-        private string[] TabNames => new[] { L.T("Apparence"), "Spotify", L.T("Économiseur"), L.T("Général") };
+        private string[] TabNames => new[] { L.T("Apparence"), L.T("Musique"), L.T("Économiseur"), L.T("Général") };
 
         public void ShowTab(int tab)
         {
@@ -261,7 +261,7 @@ namespace Mixtape.UI
 
             root.Children.Add(Card(
                 Ui.Switch(L.T("Mode économie"), () => s.EconomyEnabled, v => { s.EconomyEnabled = v; s.Save(); }),
-                Note(L.T("Les animations se mettent en pause quand le bureau est caché par des fenêtres, quand une app est en plein écran, ou quand Spotify est en pause depuis 5 minutes."))));
+                Note(L.T("Les animations se mettent en pause quand le bureau est caché par des fenêtres, quand une app est en plein écran, ou quand la musique est en pause depuis 5 minutes."))));
             return root;
         }
 
@@ -271,7 +271,35 @@ namespace Mixtape.UI
         {
             var api = _host.Api;
             var root = new StackPanel();
-            root.Children.Add(Title2("Spotify"));
+            root.Children.Add(Title2(L.T("Musique")));
+
+            // Source de la musique : automatique, ou un des services ouverts
+            var st = Settings.Current;
+            var chosen = string.IsNullOrEmpty(st.Source) ? "auto" : st.Source;
+            var keys = new System.Collections.Generic.List<string> { "auto", "spotify" };
+            foreach (var k in _host.Player.Media.AvailableSources()) if (!keys.Contains(k)) keys.Add(k);
+            if (!keys.Contains(chosen)) keys.Add(chosen);
+            var sources = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var key in keys)
+            {
+                var k = key;
+                var c = Choice(MediaSources.Name(k), chosen == k, async () =>
+                {
+                    st.Source = k;
+                    st.Save();
+                    await _host.Player.Media.ReselectAsync();
+                    ShowTab(1);
+                });
+                c.Margin = new Thickness(0, 0, 8, 8);
+                sources.Children.Add(c);
+            }
+            root.Children.Add(Card(Ui.Text(L.T("Source de la musique"), 13, FontWeights.SemiBold), sources,
+                Note(L.T("« Automatique » suit l'app qui joue (Spotify d'abord si rien ne joue). Marche avec toutes les apps qui s'affichent dans les contrôles multimédia de Windows : Spotify, Apple Music, Deezer, TIDAL, Amazon Music, et les lecteurs web (YouTube Music, SoundCloud…) dans Chrome, Edge ou Firefox. Ouvre l'app pour la voir dans la liste.")),
+                Note(L.T("La recherche, la file d'attente et « J'aime » ne marchent qu'avec Spotify."))));
+
+            var spotifyTitle = Ui.Text("Spotify", 17, FontWeights.Bold);
+            spotifyTitle.Margin = new Thickness(0, 6, 0, 8);
+            root.Children.Add(spotifyTitle);
             root.Children.Add(Note(L.T("Pour chercher des sons, voir tes playlists et ajouter à la file d'attente, Mixtape doit se connecter à ton compte Spotify Premium. Spotify demande pour ça un « Client ID » gratuit, à créer une seule fois :")));
             var status = Ui.Text(api.IsConnected ? L.T("Connecté à Spotify ✓") : L.T("Pas encore connecté"), 13, FontWeights.SemiBold,
                 api.IsConnected ? Ui.Solid(Color.FromRgb(48, 209, 88)) : Ui.White(0.7));

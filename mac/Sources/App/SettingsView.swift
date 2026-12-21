@@ -68,7 +68,7 @@ struct SettingsView: View {
 
     private var welcome: some View {
         page("🎧", T("Bienvenue dans Mixtape"),
-             T("Ton bureau devient un écran d'ambiance pour Spotify : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify. Si macOS demande si Mixtape peut contrôler Spotify, clique sur OK.")) {
+             T("Ton bureau devient un écran d'ambiance pour ta musique : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify, Apple Music ou un lecteur web. Si macOS demande si Mixtape peut contrôler l'app, clique sur OK.")) {
             Group {
                 switch model.player.status {
                 case .ok:
@@ -84,7 +84,7 @@ struct SettingsView: View {
                         }
                     }
                 default:
-                    Label(T("En attente de Spotify"), systemImage: "hourglass").foregroundStyle(.secondary)
+                    Label(T("En attente de musique"), systemImage: "hourglass").foregroundStyle(.secondary)
                 }
             }
             .font(.system(size: 14, weight: .semibold))
@@ -92,7 +92,7 @@ struct SettingsView: View {
 
             HStack(spacing: 10) {
                 if model.player.status != .ok {
-                    PillButton(title: T("Ouvrir Spotify"), icon: "play.fill") { SpotifyPlayer.openSpotify() }
+                    PillButton(title: T("Ouvrir Spotify"), icon: "play.fill") { SpotifySource.openSpotify() }
                 }
                 PillButton(title: T("Continuer"), icon: "arrow.right", filled: true) { go(1) }
             }

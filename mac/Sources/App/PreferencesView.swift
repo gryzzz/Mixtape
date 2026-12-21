@@ -13,7 +13,7 @@ struct PreferencesView: View {
 
     private var tabs: [(String, String)] {
         [(T("Apparence"), "paintbrush.fill"),
-         ("Spotify", "music.note"),
+         (T("Musique"), "music.note"),
          (T("Économiseur"), "moon.fill"),
          (T("Général"), "gearshape.fill")]
     }
@@ -164,7 +164,7 @@ struct PreferencesView: View {
 
         card {
             toggle(T("Mode économie"), "leaf.fill", { model.economyEnabled }, { model.setEconomy($0) })
-            note(T("Les animations se mettent en pause quand le bureau est caché par des fenêtres, quand une app est en plein écran, ou quand Spotify est en pause depuis 5 minutes."))
+            note(T("Les animations se mettent en pause quand le bureau est caché par des fenêtres, quand une app est en plein écran, ou quand la musique est en pause depuis 5 minutes."))
             if model.economy {
                 Label(T("En pause en ce moment"), systemImage: "pause.circle.fill")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(.green)
@@ -177,7 +177,19 @@ struct PreferencesView: View {
     private var spotify: some View {
         @Bindable var api = model.api
         return VStack(alignment: .leading, spacing: 18) {
-        title("Spotify")
+        title(T("Musique"))
+        card {
+            Text(T("Source de la musique")).font(.system(size: 13, weight: .semibold))
+            Picker("", selection: Binding(get: { model.player.choice }, set: { model.player.setChoice($0) })) {
+                ForEach(SourceChoice.all, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            note(T("« Automatique » suit l'app qui joue (Spotify d'abord si rien ne joue). Lecteurs web pris en charge : YouTube Music, Deezer, SoundCloud, Tidal, Amazon Music… dans Safari, Chrome, Edge ou Brave."))
+            note(T("Pour un lecteur web, active une fois « Autoriser JavaScript depuis les Apple Events » : Safari › menu Développement › Réglages développeur ; Chrome, Edge, Brave › Afficher › Options pour les développeurs."))
+            note(T("Les apps de bureau Deezer, Tidal et Amazon Music ne peuvent pas être lues sur Mac : utilise leur lecteur web."))
+        }
+        Text("Spotify").font(.system(size: 17, weight: .bold))
         note(T("Pour chercher des sons, voir tes playlists et ajouter à la file d'attente, Mixtape doit se connecter à ton compte Spotify Premium. Spotify demande pour ça un « Client ID » gratuit, à créer une seule fois :"))
         card {
             VStack(alignment: .leading, spacing: 6) {
@@ -217,7 +229,7 @@ struct PreferencesView: View {
         if model.player.status == .notAuthorized {
             card {
                 Label(T("Autorisation nécessaire"), systemImage: "lock.fill").foregroundStyle(.orange)
-                note(T("Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active « Spotify »."))
+                note(T("Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active ") + "« \(model.player.sourceTitle) ».")
             }
         }
     }

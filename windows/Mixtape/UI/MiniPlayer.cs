@@ -15,7 +15,7 @@ namespace Mixtape.UI
         private readonly NowPlaying _np;
         private readonly Border _art = Ui.ImageBox(null, 76, 12);
         private readonly TextBlock _title = Ui.Text(L.T("Rien en lecture"), 15, FontWeights.Bold);
-        private readonly TextBlock _artist = Ui.Text("Spotify", 12, FontWeights.Normal, Ui.White(0.6));
+        private readonly TextBlock _artist = Ui.Text("", 12, FontWeights.Normal, Ui.White(0.6));
         private readonly TextBlock _elapsed = Ui.Text("0:00", 10, FontWeights.Medium, Ui.White(0.6));
         private readonly TextBlock _total = Ui.Text("0:00", 10, FontWeights.Medium, Ui.White(0.6));
         private readonly Border _barFill = new Border { CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Height = 4 };
@@ -28,6 +28,10 @@ namespace Mixtape.UI
         private readonly ScaleTransform _heartScale = new ScaleTransform(1, 1);
         private readonly TextBlock _likeMessage = Ui.Text("", 11, FontWeights.SemiBold, Ui.White(0.75));
         private readonly DispatcherTimer _messageTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        // « J'aime » et la recherche passent par l'API Spotify : cachés pour les autres services
+        private Border _heartButton;
+        private Border _searchButton;
+        private string _controlsKey = "";
 
         public MiniPlayer(AppHost host)
         {
@@ -71,6 +75,7 @@ namespace Mixtape.UI
                 var msg = await _np.ToggleLikeAsync();
                 if (!string.IsNullOrEmpty(msg)) ShowMessage(msg);
             }, 16, null, Ui.White(0.08), new Thickness(7));
+            _heartButton = heartButton;
             heartButton.VerticalAlignment = VerticalAlignment.Center;
             heartButton.Margin = new Thickness(8, 0, 0, 0);
             heartButton.ToolTip = L.T("Ajouter à tes Titres likés");
@@ -132,6 +137,7 @@ namespace Mixtape.UI
             searchRow.Children.Add(sKey);
             var searchButton = Ui.Clickable(searchRow, () => { Hide(); _host.ShowSearch(); }, 10, Ui.White(0.09), Ui.White(0.15), new Thickness(12, 9, 12, 9));
             searchButton.Margin = new Thickness(0, 14, 0, 0);
+            _searchButton = searchButton;
             root.Children.Add(searchButton);
 
             // Mise à jour disponible
@@ -213,8 +219,12 @@ namespace Mixtape.UI
         {
             _controlsRow.Children.Clear();
             var m = _np.Media;
-            _controlsRow.Children.Add(Ui.IconButton("\uE8B1", () => { m.ToggleShuffle(); BuildControls(); }, 13, m.Shuffle));
-            _controlsRow.Children.Add(Spacer());
+            _controlsKey = ControlsKey();
+            if (m.CanShuffle)
+            {
+                _controlsRow.Children.Add(Ui.IconButton("\uE8B1", () => { m.ToggleShuffle(); BuildControls(); }, 13, m.Shuffle));
+                _controlsRow.Children.Add(Spacer());
+            }
             _controlsRow.Children.Add(Ui.IconButton("\uE892", () => m.Previous(), 16));
             var play = Ui.Clickable(_playIcon, () => { m.PlayPause(); Refresh(); }, 23, Ui.White(), Ui.White(0.85));
             play.Width = 46;
@@ -222,8 +232,18 @@ namespace Mixtape.UI
             play.Margin = new Thickness(10, 0, 10, 0);
             _controlsRow.Children.Add(play);
             _controlsRow.Children.Add(Ui.IconButton("\uE893", () => m.Next(), 16));
-            _controlsRow.Children.Add(Spacer());
-            _controlsRow.Children.Add(Ui.IconButton("\uE8EE", () => { m.ToggleRepeat(); BuildControls(); }, 13, m.Repeat));
+            if (m.CanRepeat)
+            {
+                _controlsRow.Children.Add(Spacer());
+                _controlsRow.Children.Add(Ui.IconButton("\uE8EE", () => { m.ToggleRepeat(); BuildControls(); }, 13, m.Repeat));
+            }
+        }
+
+        /// <summary>Change quand les boutons disponibles changent (autre service).</summary>
+        private string ControlsKey()
+        {
+            var m = _np.Media;
+            return $"{m.CanShuffle}{m.CanRepeat}{m.Shuffle}{m.Repeat}";
         }
 
         private static string StyleName(string style) => style switch
@@ -287,7 +307,11 @@ namespace Mixtape.UI
             var m = _np.Media;
             var t = m.Track;
             _title.Text = t?.Title ?? L.T("Rien en lecture");
-            _artist.Text = t?.Artist ?? (m.SpotifyFound ? "Spotify" : L.T("Spotify n'est pas ouvert"));
+            _artist.Text = t?.Artist ?? (m.SourceFound ? m.SourceName : L.T("Aucune app de musique ouverte"));
+            var spotifyOnly = m.IsSpotify ? Visibility.Visible : Visibility.Collapsed;
+            if (_heartButton != null) _heartButton.Visibility = spotifyOnly;
+            if (_searchButton != null) _searchButton.Visibility = spotifyOnly;
+            if (ControlsKey() != _controlsKey) BuildControls();
             _art.Background = _np.Art?.Sharp != null
                 ? new ImageBrush(_np.Art.Sharp) { Stretch = Stretch.UniformToFill }
                 : (Brush)Ui.White(0.08);

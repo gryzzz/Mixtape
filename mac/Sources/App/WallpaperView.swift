@@ -12,7 +12,8 @@ struct WallpaperView: View {
         let insets = model.insets
         let depth = model.depthActive
         let cover = model.coverActive
-        let queueShown = model.showQueue && model.controlsVisible
+        // la file d'attente vient de l'API Spotify
+        let queueShown = model.showQueue && model.controlsVisible && model.player.isSpotify
 
         ZStack {
             AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
@@ -115,7 +116,7 @@ struct WallpaperView: View {
     @ViewBuilder
     private var centerContent: some View {
         let title = model.player.track?.name ?? T("Mixtape Mac")
-        let artist = model.player.track?.artist ?? T("Lance un morceau dans Spotify")
+        let artist = model.player.track?.artist ?? T("Lance un morceau dans ton app de musique")
         switch model.lyrics.state {
         case .synced(let lines):
             StyledLyrics(lines: lines,
@@ -147,9 +148,19 @@ struct DesktopMenu: View {
         Button(playing ? T("Pause") : T("Lecture")) { model.player.playPause() }
         Button(T("Titre suivant")) { model.player.next() }
         Button(T("Titre précédent")) { model.player.previous() }
-        if model.player.track != nil {
+        if model.player.track != nil, model.player.isSpotify {
             Button(model.liked == true ? T("Retirer de tes Titres likés") : T("Ajouter à tes Titres likés")) {
                 model.toggleLike()
+            }
+        }
+
+        Menu(T("Source de la musique")) {
+            ForEach(SourceChoice.all, id: \.self) { choice in
+                Button {
+                    model.player.setChoice(choice)
+                } label: {
+                    if model.player.choice == choice { Label(choice.title, systemImage: "checkmark") } else { Text(choice.title) }
+                }
             }
         }
 
@@ -180,7 +191,9 @@ struct DesktopMenu: View {
 
         Divider()
 
-        Button(T("Rechercher…")) { model.actions.openSearch() }
+        if model.player.isSpotify {
+            Button(T("Rechercher…")) { model.actions.openSearch() }
+        }
         Button(T("Réglages…")) { model.actions.openPreferences() }
         Button(T("Masquer le fond d'écran")) { model.actions.toggleWallpaper() }
     }
@@ -220,7 +233,7 @@ struct PreviewScene: View {
                                      emojis: model.emojisEnabled)
                     } else {
                         NowPlayingTitle(title: model.player.track?.name ?? "Mixtape",
-                                        artist: model.player.track?.artist ?? "Spotify", fontSize: 80 * s)
+                                        artist: model.player.track?.artist ?? model.player.sourceTitle, fontSize: 80 * s)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
@@ -247,21 +260,31 @@ struct StatusOverlay: View {
         Group {
             switch model.player.status {
             case .notRunning:
-                card(icon: "music.note", title: T("Spotify n'est pas ouvert"),
-                     text: T("Ouvre Spotify et lance un morceau."),
-                     button: T("Ouvrir Spotify")) { SpotifyPlayer.openSpotify() }
+                if model.player.choice == .auto || model.player.isSpotify {
+                    card(icon: "music.note", title: T("Aucune app de musique ouverte"),
+                         text: T("Lance un morceau dans Spotify, Apple Music ou un lecteur web."),
+                         button: T("Ouvrir Spotify")) { SpotifySource.openSpotify() }
+                } else {
+                    card(icon: "music.note", title: model.player.sourceTitle,
+                         text: T("Lance un morceau dans ton app de musique"),
+                         button: T("Ouvrir")) { model.player.openSource() }
+                }
+            case .needsSetup(let browser):
+                card(icon: "globe", title: T("Une étape dans ton navigateur"),
+                     text: browser + " : " + T("active « Autoriser JavaScript depuis les Apple Events » (Safari : menu Développement › Réglages développeur ; Chrome, Edge, Brave : Afficher › Options pour les développeurs)."),
+                     button: T("Réessayer")) { model.player.poll() }
             case .notAuthorized:
                 card(icon: "lock.shield", title: T("Autorisation nécessaire"),
-                     text: T("Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active « Spotify »."),
+                     text: T("Réglages Système › Confidentialité et sécurité › Automatisation › Mixtape Mac : active ") + "« \(model.player.sourceTitle) ».",
                      button: T("Ouvrir les Réglages")) {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
                         NSWorkspace.shared.open(url)
                     }
                 }
             case .error(let message):
-                card(icon: "exclamationmark.triangle", title: T("Impossible de lire Spotify"),
+                card(icon: "exclamationmark.triangle", title: T("Impossible de lire ") + model.player.sourceTitle,
                      text: message,
-                     button: T("Ouvrir Spotify")) { SpotifyPlayer.openSpotify() }
+                     button: T("Ouvrir")) { model.player.openSource() }
             default:
                 EmptyView()
             }

@@ -130,7 +130,8 @@ namespace Mixtape.Core
         /// </summary>
         private async Task SyncFromApiAsync()
         {
-            if (Api == null || !Api.IsConnected || Media.Track == null) return;
+            // L'API Spotify ne sait rien des autres services
+            if (Api == null || !Api.IsConnected || Media.Track == null || !Media.IsSpotify) return;
             try
             {
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -176,7 +177,7 @@ namespace Mixtape.Core
 
         public async Task RefreshLikedAsync()
         {
-            if (Api == null || !Api.IsConnected || !Api.HasAllPermissions || Media.Track == null) return;
+            if (Api == null || !Api.IsConnected || !Api.HasAllPermissions || Media.Track == null || !Media.IsSpotify) return;
             var id = _currentId;
             try
             {
@@ -193,6 +194,7 @@ namespace Mixtape.Core
         /// <summary>Ajoute ou retire le titre en cours. Renvoie le message à afficher.</summary>
         public async Task<string> ToggleLikeAsync()
         {
+            if (!Media.IsSpotify) return null;   // « J'aime » n'existe que pour Spotify
             if (Api == null || !Api.IsConnected) return L.T("Connecte Spotify dans les réglages pour liker des titres");
             if (!Api.HasAllPermissions) return L.T("Reconnecte Spotify dans les réglages pour liker des titres");
             if (Media.Track == null) return null;

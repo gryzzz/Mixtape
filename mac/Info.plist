@@ -16,6 +16,6 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>LSUIElement</key><true/>
-    <key>NSAppleEventsUsageDescription</key><string>Mixtape Mac pilote Spotify : lecture, pause, titre suivant et titre en cours.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Mixtape Mac lit et pilote ta musique (Spotify, Musique, lecteurs web de Safari ou Chrome) : titre en cours, lecture, pause, titre suivant.</string>
 </dict>
 </plist>
