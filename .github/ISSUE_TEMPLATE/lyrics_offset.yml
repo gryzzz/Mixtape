@@ -1,0 +1,36 @@
+name: Lyrics out of sync
+description: The lyrics show up too early or too late on a song
+title: "Lyrics out of sync: "
+labels: [lyrics]
+body:
+  - type: input
+    id: song
+    attributes:
+      label: Song
+      description: Artist – Title (and the app you play it in)
+      placeholder: "Ninho – Jefe (Spotify)"
+    validations:
+      required: true
+  - type: dropdown
+    id: when
+    attributes:
+      label: The lyrics show up…
+      options: [Too early, Too late, It changes during the song]
+    validations:
+      required: true
+  - type: input
+    id: amount
+    attributes:
+      label: By about how much?
+      description: Tip — Mixtape can shift the lyrics of the current song (Mac ⌃⌥⌘ ← / →, Windows Ctrl + Alt + Shift + ← / →). The value that fixes it helps a lot.
+      placeholder: "0.5 s, from 1:20"
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [macOS, Windows]
+  - type: input
+    id: version
+    attributes:
+      label: Mixtape version
+      placeholder: "3.12.1"

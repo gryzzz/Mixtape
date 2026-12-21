@@ -90,6 +90,10 @@ struct ControlBar: View {
                     GlassButton("list.bullet", active: model.showQueue, size: 13) { model.showQueue.toggle() }
                     GlassButton("magnifyingglass", size: 13) { model.actions.openSearch() }
                 }
+                if player.track != nil {
+                    GlassButton("square.and.arrow.up", size: 13) { model.shareMoment() }
+                        .help(T("Partager ce moment"))
+                }
                 GlassButton("gearshape.fill", size: 13) { model.actions.openSettings() }
             }
         }

@@ -41,6 +41,8 @@ namespace Mixtape.Tests
             Section("Décalage des paroles", Sync);
             Section("Réglages", SettingsDefaults);
             Section("Clip en fond", MusicVideo);
+            Section("Signaler un bug : adresse du ticket", BugReportUrl);
+            Section("Partager ce moment : nom du fichier et image", Share);
             Console.WriteLine($"\n{_count - _failures}/{_count} tests réussis");
             return _failures == 0 ? 0 : 1;
         }
@@ -346,6 +348,87 @@ namespace Mixtape.Tests
             bool a1 = rate.Allow(t0), a2 = rate.Allow(t0), a3 = rate.Allow(t0), a4 = rate.Allow(t0);
             Check(a1 && a2 && a3 && !a4, "au plus 3 requêtes par minute");
             Check(rate.Allow(t0.AddSeconds(61)), "de nouveau permis une minute plus tard");
+        }
+
+        static Dictionary<string, string> Query(string url)
+        {
+            var q = new Dictionary<string, string>();
+            var i = url.IndexOf('?');
+            if (i < 0) return q;
+            foreach (var part in url.Substring(i + 1).Split('&'))
+            {
+                var kv = part.Split('=', 2);
+                if (!q.ContainsKey(kv[0])) q[kv[0]] = kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : "";
+            }
+            return q;
+        }
+
+        static void BugReportUrl()
+        {
+            var r = new BugReport
+            {
+                Kind = BugReport.Kinds.Bug,
+                Version = "3.12.1",
+                OsName = "Windows 11 (build 22631, 64 bits)",
+                Source = "Spotify",
+                Title = "Paris c'est magique & #1 ?",
+                Artist = "Ninho",
+                TrackOffset = "+0,3 s",
+                GlobalOffset = "0 s",
+                Latency = "0,2 s",
+                LyricsStyle = "Karaoké (karaoke)",
+                LyricsState = "synchronisées",
+                Extra = @"%APPDATA%\Mixtape\journal.txt",
+            };
+            var url = r.Url();
+            Check(url.StartsWith("https://github.com/gryzzz/mixtape/issues/new?"), "adresse du dépôt", url);
+            var q = Query(url);
+            Check(q.TryGetValue("labels", out var lab) && lab == "bug", "étiquette bug", lab);
+            Check(q.TryGetValue("title", out var title) && title.Length > 0, "titre présent");
+            var body = q.TryGetValue("body", out var b) ? b : "";
+            foreach (var needle in new[] { "3.12.1", "Windows 11", "Spotify", "Ninho – Paris c'est magique & #1 ?", "+0,3 s", "karaoke", @"%APPDATA%\Mixtape\journal.txt" })
+                Check(body.Contains(needle), "corps : « " + needle + " »", body);
+            Check(body.Contains("###"), "zone « Que s'est-il passé ? »");
+            Check(!url.Contains(" ") && !url.Contains("#1") && !url.Contains("é") && !url.Contains("\\"), "caractères spéciaux encodés", url);
+            Check(url.Split('&').Length == 3, "seulement 3 paramètres (le « & » du titre est encodé)");
+            var enc = BugReport.Encode("a b&c=d/é🎵");
+            Check(enc == "a%20b%26c%3Dd%2F%C3%A9%F0%9F%8E%B5", "encodage strict", enc);
+
+            r.Kind = BugReport.Kinds.LyricsOffset;
+            var lq = Query(r.Url());
+            Check(lq["labels"] == "lyrics", "paroles décalées : étiquette lyrics", lq["labels"]);
+            Check(lq["title"].EndsWith("Ninho – Paris c'est magique & #1 ?"), "paroles décalées : « Artiste – Titre » dans le titre", lq["title"]);
+
+            r.Kind = BugReport.Kinds.Bug;
+            r.Title = string.Concat(Enumerable.Repeat("🎵é", 3000));
+            r.Artist = new string('ø', 3000);
+            r.Source = new string('x', 5000);
+            var longUrl = r.Url();
+            Check(longUrl.Length <= BugReport.MaxLength, "adresse limitée à " + BugReport.MaxLength + " caractères", longUrl.Length.ToString());
+            Check(Query(longUrl)["body"].Contains("3.12.1"), "version gardée même quand c'est long");
+            bool brokenEmoji = false;
+            try { Uri.UnescapeDataString(longUrl); } catch { brokenEmoji = true; }
+            Check(!brokenEmoji && !Query(longUrl)["body"].Contains("\uFFFD"), "aucun emoji coupé en deux");
+
+            r.Title = null; r.Artist = null; r.TrackId = null;
+            Check(!Query(r.Url())["body"].Contains("Ninho"), "rien en lecture : pas de titre inventé");
+            Check(BugReport.SystemDescription.StartsWith("Windows"), "système décrit", BugReport.SystemDescription);
+        }
+
+        static void Share()
+        {
+            var date = new DateTime(2026, 12, 21, 21, 30, 5);
+            var name = ShareFile.Name("A/B: C?", "Ninho", date);
+            Check(name == "Mixtape – Ninho – A B C – 2026-12-21 21.30.05.png", "nom lisible", name);
+            Check(ShareFile.Name(null, null, date) == "Mixtape – 2026-12-21 21.30.05.png", "sans titre", ShareFile.Name(null, null, date));
+            Check(ShareFile.Clean(new string('a', 200)).Length == 60, "nom coupé à 60 caractères");
+
+            var img = ShareMoment.Render(new ShareMoment.Moment
+            {
+                Title = "Titre", Artist = "Artiste", Line = "une ligne de paroles", Lit = 2,
+                Accent = System.Windows.Media.Colors.HotPink,
+            });
+            Check(img.PixelWidth == 1080 && img.PixelHeight == 1920, "image 1080 × 1920", $"{img.PixelWidth}×{img.PixelHeight}");
         }
     }
 }

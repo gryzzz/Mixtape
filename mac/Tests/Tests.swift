@@ -39,6 +39,10 @@ enum MixtapeTests {
         sync()
         print("Clip en fond")
         musicVideo()
+        print("Signaler un bug : adresse du ticket")
+        bugReport()
+        print("Partager ce moment : nom du fichier")
+        shareFile()
         print("\n\(count - failures)/\(count) tests réussis")
         exit(failures == 0 ? 0 : 1)
     }
@@ -326,5 +330,60 @@ enum MixtapeTests {
         check(first3 == [true, true, true] && !fourth, "au plus 3 requêtes par minute")
         let later = rate.allow(t0.addingTimeInterval(61))
         check(later, "de nouveau permis une minute plus tard")
+    }
+
+    static func query(_ url: URL) -> [String: String] {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
+    }
+
+    static func bugReport() {
+        let report = BugReport(kind: .bug, version: "3.12.1", system: "macOS 15.2.0 (Apple Silicon)",
+                               source: "Spotify", title: "Paris c'est magique & #1 ?", artist: "Ninho",
+                               trackOffset: "+0,3 s", globalOffset: "0 s", latency: "0,2 s",
+                               lyricsStyle: "Karaoké (karaoke)", lyricsState: "synchronisées",
+                               trackID: "spotify:track:abc")
+        let url = report.url()
+        let s = url.absoluteString
+        check(s.hasPrefix("https://github.com/gryzzz/mixtape/issues/new?"), "adresse du dépôt", s)
+        let q = query(url)
+        check(q["labels"] == "bug", "étiquette bug", q["labels"] ?? "nil")
+        check(q["title"]?.isEmpty == false, "titre présent")
+        let body = q["body"] ?? ""
+        for needle in ["3.12.1", "macOS 15.2.0", "Spotify", "Ninho – Paris c'est magique & #1 ?", "+0,3 s", "karaoke", "spotify:track:abc"] {
+            check(body.contains(needle), "corps : « \(needle) »", body)
+        }
+        check(body.contains("###"), "zone « Que s'est-il passé ? »")
+        check(!s.contains(" ") && !s.contains("#1") && !s.contains("&#") && !s.contains("é"), "caractères spéciaux encodés", s)
+        check(s.components(separatedBy: "&").count == 3, "seulement 3 paramètres (le « & » du titre est encodé)")
+        check(BugReport.encode("a b&c=d/é🎵") == "a%20b%26c%3Dd%2F%C3%A9%F0%9F%8E%B5", "encodage strict", BugReport.encode("a b&c=d/é🎵"))
+
+        var lyrics = report
+        lyrics.kind = .lyricsOffset
+        let lq = query(lyrics.url())
+        check(lq["labels"] == "lyrics", "paroles décalées : étiquette lyrics", lq["labels"] ?? "nil")
+        check((lq["title"] ?? "").hasSuffix("Ninho – Paris c'est magique & #1 ?"), "paroles décalées : « Artiste – Titre » dans le titre", lq["title"] ?? "")
+
+        var long = report
+        long.title = String(repeating: "🎵é", count: 3000)
+        long.artist = String(repeating: "ø", count: 3000)
+        long.source = String(repeating: "x", count: 5000)
+        let longURL = long.url().absoluteString
+        check(longURL.count <= BugReport.maxLength, "adresse limitée à \(BugReport.maxLength) caractères", "\(longURL.count)")
+        check(query(long.url())["body"]?.contains("3.12.1") == true, "version gardée même quand c'est long")
+
+        var empty = report
+        empty.title = nil; empty.artist = nil; empty.trackID = nil
+        let eb = query(empty.url())["body"] ?? ""
+        check(!eb.contains("spotify:track") && !eb.contains("Ninho"), "rien en lecture : pas de titre inventé")
+    }
+
+    static func shareFile() {
+        let date = Date(timeIntervalSince1970: 0)
+        let name = ShareFile.name(title: "A/B: C?", artist: "Ninho", date: date)
+        check(name.hasPrefix("Mixtape – Ninho – A B C") && name.hasSuffix(".png"), "nom lisible", name)
+        check(!name.contains("/") && !name.contains(":") && !name.contains("?"), "aucun caractère interdit", name)
+        check(ShareFile.name(title: nil, artist: nil, date: date).hasPrefix("Mixtape – 19"), "sans titre", ShareFile.name(title: nil, artist: nil, date: date))
+        check(ShareFile.clean(String(repeating: "a", count: 200)).count == 60, "nom coupé à 60 caractères")
     }
 }

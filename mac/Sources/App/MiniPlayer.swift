@@ -107,6 +107,11 @@ struct MiniPlayerView: View {
                 Button { model.actions.openPreferences() } label: {
                     Label(T("Réglages"), systemImage: "gearshape.fill")
                 }
+                if player.track != nil {
+                    Button { model.shareMoment() } label: {
+                        Label(T("Partager ce moment"), systemImage: "square.and.arrow.up")
+                    }
+                }
                 Spacer()
                 Button(T("Quitter")) { model.actions.quit() }
             }
