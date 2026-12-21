@@ -192,6 +192,22 @@ enum MixtapeTests {
         }
         check(EmojiWords.word(at: 1, in: "Oui chaleur, ah") == "chaleur", "ponctuation retirée du mot", EmojiWords.word(at: 1, in: "Oui chaleur, ah") ?? "nil")
         check(EmojiWords.word(at: 9, in: "deux mots") == nil, "index hors de la ligne")
+        // pays : indicatifs, villes, argot, mots écartés
+        func first(_ line: String) -> String? { EmojiWords.picks(line).first?.emoji }
+        check(EmojiWords.normalize("+212") == "212" && EmojiWords.normalize("(212),") == "212", "les chiffres restent dans le mot",
+              EmojiWords.normalize("+212"))
+        check(first("212") == "🇲🇦", "212 → Maroc", first("212") ?? "nil")
+        check(first("on est +212") == "🇲🇦", "+212 → Maroc", first("on est +212") ?? "nil")
+        check(first("212, la famille") == "🇲🇦", "« 212, » → Maroc", first("212, la famille") ?? "nil")
+        check(first("971 dans la place") == "🇬🇵", "971 → Guadeloupe", first("971 dans la place") ?? "nil")
+        check(first("direction Casablanca") == "🇲🇦", "Casablanca → Maroc", first("direction Casablanca") ?? "nil")
+        check(first("Antwerpen centraal") == "🇧🇪", "Antwerpen → Belgique", first("Antwerpen centraal") ?? "nil")
+        check(first("Bruxelles la nuit") == "🇧🇪", "Bruxelles → Belgique", first("Bruxelles la nuit") ?? "nil")
+        check(first("j'arrive d'Anvers") == "🇧🇪", "d'Anvers → Belgique", first("j'arrive d'Anvers") ?? "nil")
+        check(!EmojiWords.picks("nice car").contains { $0.emoji == "🇫🇷" }, "« nice car » : pas de drapeau français")
+        check(EmojiWords.picks("rebeu").isEmpty && EmojiWords.picks("les rebeus").isEmpty, "mot ethnique : aucun emoji")
+        check(first("no cap") == "🧢", "cap → 🧢", first("no cap") ?? "nil")
+        check(first("ik moet gaan") == nil, "néerlandais « moet » : pas de champagne", first("ik moet gaan") ?? "nil")
     }
 
     /// Image 64 × 64 : surtout gris-bleu terne, avec un petit carré rouge vif (≈ 6 %).

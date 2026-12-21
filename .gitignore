@@ -7,3 +7,4 @@ windows/publish/
 windows/dist/
 *.user
 __pycache__/
+tools/out/

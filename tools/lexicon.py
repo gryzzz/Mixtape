@@ -326,3 +326,210 @@ WEAK_LEX = {
 
 _weak_words = {w for ws in WEAK_LEX.values() for w in ws.split()}
 LEXICON = [(e, " ".join(w for w in ws.split() if w not in REMOVE and w not in _weak_words)) for e, ws in LEXICON]
+
+
+# ════════════════════════════════════════════════════════════════════════
+# Mots interdits : mots ethniques ou de « race », insultes racistes, homophobes
+# ou haineuses. Ils ne donnent JAMAIS d'emoji, quelle que soit la liste d'où ils viennent.
+# ════════════════════════════════════════════════════════════════════════
+NEVER = set("""
+rebeu rebeus rebeue rebeues beur beurs beurette beurettes renoi renois renoie renoies
+babtou babtous toubab toubabs kahlouch kahlouche kahlouchs negro negros negre negres negresse
+nigga niggas nigger niggers niggaz niga noich noiche chinetoque chinetoques bougnoule bougnoules
+bicot bicots youpin youpins feuj feujs gaulois gauloise gwer gouer gwers obroni kaaskop kaaskoppen
+roma arabe arabes bounty bamboula
+pd pede pedes tarlouze tarlouzes tapette tapettes fiotte fiottes faggot faggots fag fags
+flikker flikkers mietje ruggetuffer
+""".split())
+REMOVE |= NEVER
+
+# ════════════════════════════════════════════════════════════════════════
+# Corrections des anciennes listes (GROUPS, RAP, lexique) :
+# DROP = mot retiré partout (il veut dire autre chose dans une des trois langues) ;
+# FIXES = mot qui change d'emoji (le sens réel dans les paroles est autre).
+# Ils passent AVANT tout le reste.
+# ════════════════════════════════════════════════════════════════════════
+DROP = {
+    "golf": "golf = le sport en anglais, pas une vague (nl « golf »)",
+    "tire": "anglais « tire » (pneu / fatigué)",
+    "coup": "« tout à coup », « un coup de fil » : trop courant",
+    "coups": "« coups de fil », « à coups de » : trop courant",
+    "court": "« court » = petit / il court (fr)",
+    "sons": "anglais « sons » (fils)",
+    "vol": "« vol » = vol (voleur) en français",
+    "vols": "« vols » = cambriolages en français",
+    "bang": "néerlandais « bang » = avoir peur ; anglais « bang » = coup de feu",
+    "lit": "« lit » (fr) ≠ « lit » (en, génial)",
+    "peche": "« péché » / « pêche » / « pêche (fruit) »",
+    "loop": "anglais « loop » (boucle)",
+    "porte": "« je porte », « il porte » : verbe très courant",
+    "portes": "« tu portes » : verbe très courant",
+    "houden": "néerlandais « houden » = tenir (« houden van » = aimer)",
+    "houdt": "néerlandais « houdt » = tient",
+    "marie": "prénom Marie",
+    "linda": "prénom Linda",
+    "fired": "anglais « fired » = viré",
+    "peine": "« à peine » : trop courant",
+    "content": "anglais « content » (contenu)",
+    "main": "anglais « main » (principal)",
+    "crane": "anglais « crane » (grue)",
+    "late": "anglais « late » = en retard",
+    "morgen": "néerlandais « morgen » = demain (surtout)",
+    "coucher": "« se coucher », « coucher avec »",
+    "spring": "anglais / néerlandais « spring » = sauter",
+    "lente": "« lente » = pas rapide (fr)",
+    "passe": "« il se passe », « passe-moi » : verbe très courant",
+    "champ": "« champ » (champion / champ de blé)",
+    "jack": "prénom Jack",
+    "race": "« race » (fr) : mot à éviter",
+    "slang": "anglais « slang » = argot, pas un serpent",
+    "number": "anglais « number » = numéro de téléphone le plus souvent",
+    "range": "« range ta chambre » / anglais « range »",
+    "sang": "anglais « sang » = a chanté",
+    "moet": "néerlandais « moet » = doit (« ik moet »)",
+    "zat": "néerlandais « zat » = était assis",
+    "waar": "néerlandais « waar » = où (surtout)",
+    "top": "trop vague",
+}
+FIXES = [
+    ("🥶", "cold colder sheesh", "Argot : « cold » = impressionnant / sans pitié, « sheesh » s'écrit avec 🥶 (Wikipedia, List of Generation Z slang)"),
+    ("💧", "drip dripped dripping drippin drippy", "Argot : drip = style vestimentaire, écrit avec 💧 (Wikipedia, List of Generation Z slang)"),
+    ("💥", "boom", "Anglais « boom » (explosion) ; néerlandais « boom » = arbre, rare dans les paroles"),
+    ("⚔️", "opps opp", "opp = adversaire / gang rival, pas la police (Wikipedia, List of Generation Z slang)"),
+    ("💰", "moula oseille bag bags bread", "Argent : demande de l'utilisateur, 💰 = sac d'argent"),
+    ("🍑", "ass", "« ass » = fesses"),
+    ("❤️", "loves", "Anglais « loves » (aimer) bien plus courant que « lovés » (argent)"),
+]
+
+# ════════════════════════════════════════════════════════════════════════
+# Nouveaux mots (argot FR / BE, argot US / UK, straattaal, mots courants).
+# (emoji, mots, langue, source). Ajoutés après tout le reste : un mot déjà rangé
+# garde son emoji (sauf FIXES). Sources principales :
+#   EN : https://en.wikipedia.org/wiki/List_of_Generation_Z_slang
+#   FR : https://www.demotivateur.fr/article/argot-nouveau-vocabulaire-expression-jeune-guide-dictionnaire-6236
+#        et le Wiktionnaire (Catégorie:Termes argotiques en français)
+#   BE : https://cohabs.com/blog/typical-brusseleir-expressions-you-need-to-know
+#   NL : https://onzetaal.nl/uploads/onderwijs/Antwoorden_straattaal-quiz.pdf
+#        https://www.mijnwoordenboek.nl/dialect/Rotterdamse%20straattaal
+# ════════════════════════════════════════════════════════════════════════
+_W = "https://en.wikipedia.org/wiki/List_of_Generation_Z_slang"
+_F = "https://www.demotivateur.fr/article/argot-nouveau-vocabulaire-expression-jeune-guide-dictionnaire-6236"
+_WK = "https://fr.wiktionary.org/wiki/Catégorie:Termes_argotiques_en_français"
+_B = "https://cohabs.com/blog/typical-brusseleir-expressions-you-need-to-know"
+_N = "https://onzetaal.nl/uploads/onderwijs/Antwoorden_straattaal-quiz.pdf"
+_R = "https://www.mijnwoordenboek.nl/dialect/Rotterdamse%20straattaal"
+_D = "Sens courant (dictionnaire)"
+
+NEW = [
+    # ── Argot anglais (US / UK / Gen Z) ──
+    ("🧢", "cap capping capper cappin", "en", _W + " (cap = mentir ; « no cap » = sans mentir)"),
+    ("💅", "slay slayed slaying slays diva", "en", _W + " (slay = assurer)"),
+    ("🤨", "sus sussy suspicious", "en", _W + " (sus = suspect)"),
+    ("🤨", "louche chelou zarbi", "fr", _WK + " (chelou = bizarre)"),
+    ("🧂", "salty", "en", _W + " (salty = aigri, rancunier)"),
+    ("😏", "rizz rizzler", "en", _W + " (rizz = charme)"),
+    ("🥰", "pookie", "en", _W + " (pookie = surnom affectueux)"),
+    ("😐", "mid", "en", _W + " (mid = moyen, bof)"),
+    ("🤫", "lowkey", "en", _W + " (lowkey = discrètement)"),
+    ("🤪", "tweaking tweakin", "en", _W + " (tweaking = agir bizarrement)"),
+    ("☕", "tea", "en", _W + " (tea = potins) ; ☕"),
+    ("👻", "ghosted ghosting", "en", _W + " (ghost = disparaître sans prévenir)"),
+    ("💯", "deadass frfr ong valid", "en", _W + " (deadass / frfr / on god = sérieusement)"),
+    ("🤝", "blud bruv mandem gng", "en", _W + " (blud, bruv = frère / pote)"),
+    ("😍", "gyal peng", "en", "Argot UK : gyal = fille, peng = beau / belle"),
+    ("👋", "wagwan", "en", "Argot UK / jamaïcain : « what's going on » = salut"),
+    ("🔫", "blicky blick chopper choppa", "en", "Argot drill : blick, chopper = arme"),
+    ("🥷", "skimask", "en", "Argot drill : cagoule (ski mask)"),
+    ("🌿", "zaza", "en", "Argot US : zaza = weed de qualité"),
+    ("🔥", "slaps bussin", "en", _W + " (slaps / bussin = excellent)"),
+    ("🥴", "geeked", "en", _W + " (geeked = défoncé / surexcité)"),
+    ("🤥", "liar liars lies lying", "en", _D + " : mensonge"),
+    # ── Argot français / rap FR ──
+    ("💸", "khaliss khalis biftons bifton", "fr", _WK + " (khaliss = argent)"),
+    ("🥃", "tise tiser tisé", "fr", _F + " (la tise = l'alcool)"),
+    ("🌿", "bedo bedos pilon pilons teuchi", "fr", _WK + " (bédo = joint, teuchi = shit)"),
+    ("💊", "taz", "fr", _WK + " (taz = ecstasy)"),
+    ("🔥", "dinguerie chanme peufra masterclass", "fr", _F + " (chanmé, de la peufra = trop bien)"),
+    ("🤯", "dingue dingo", "fr", _D + " : fou"),
+    ("😤", "yomb rageux rageuse", "fr", _F + " (yomb = énervé)"),
+    ("🙄", "relou", "fr", _WK + " (relou = lourd, pénible)"),
+    ("😂", "golri jpp xptdr mdrrr", "fr", _F + " (c'est golri = c'est drôle)"),
+    ("😎", "oklm bg tranquillou", "fr", _F + " (OKLM = au calme)"),
+    ("🤥", "mytho mythos mythomane crari mensonge mensonges menteur menteuse", "fr", _F + " (faire crari = faire semblant)"),
+    ("💪", "deter", "fr", _F + " (déter = motivé)"),
+    ("🐀", "poucave poucaves poukave indic", "fr", _WK + " (poucave = balance, mouchard)"),
+    ("😏", "chiner", "fr", _F + " (chiner = draguer)"),
+    ("😘", "pecho", "fr", _WK + " (pécho = embrasser, séduire)"),
+    ("😴", "pioncer pionce", "fr", _WK + " (pioncer = dormir)"),
+    ("🍔", "grailler graille", "fr", _F + " (grailler = manger)"),
+    ("😍", "zouz", "fr", _F + " (une zouz = une fille)"),
+    ("🌪️", "zbeul bordel", "fr", _WK + " (zbeul = désordre, chaos)"),
+    ("🤫", "soumsoum", "fr", _F + " (en soumsoum = discrètement)"),
+    ("🤷", "balec osef jsp", "fr", _F + " (balec = je m'en fous)"),
+    ("💸", "bicrave bicraver bicraveur", "fr", _F + " (bicrave = vendre sous le manteau)"),
+    ("🚨", "baqueux", "fr", _WK + " (baqueux = policier de la BAC)"),
+    ("🤝", "sahbi srab", "fr", "Darija : sahbi = mon ami, srab = les potes"),
+    ("🙏", "machallah starfoullah astaghfirullah hamdoulillah", "fr", "Arabe : formules religieuses courantes"),
+    ("😈", "sheitan chitane chaytane", "fr", "Arabe : sheitan = le diable"),
+    ("😇", "jannah janna", "fr", "Arabe : jannah = le paradis"),
+    # ── Argot belge / bruxellois ──
+    ("😂", "zwanze", "fr", _B.replace("typical-brusseleir-expressions-you-need-to-know", "") + " (zwanze = humour bruxellois)"),
+    ("🌧️", "drache", "fr", _B + " (drache = grosse averse)"),
+    ("🤝", "fieu", "fr", _B + " (fieu = mec, pote)"),
+    ("😎", "tof", "nl", _B + " (tof = super)"),
+    ("🤯", "amai", "fr/nl", _B + " (amaï = waouh)"),
+    ("🏠", "kot", "fr", "Belgique : kot = chambre d'étudiant"),
+    # ── Straattaal (néerlandais) ──
+    ("💸", "mula floes mbongo doezoe barkie", "nl", _R + " (mula, floes, mbongo = geld)"),
+    ("👊", "fittie fitties beefen", "nl", _N + " (fittie = ruzie, gevecht)"),
+    ("🤝", "drerrie drerries swa kardash bradda niffo", "nl", _N + " / " + _R + " (drerrie, swa, kardash = vriend)"),
+    ("❤️", "dushi", "nl", _N + " (dushi = schatje)"),
+    ("🥴", "loesoe", "nl", _N + " (loesoe = kwijt, dronken)"),
+    ("😂", "fatoe", "nl", _N + " (fatoe = grap)"),
+    ("👋", "ewa fawaka faka wajo", "nl", _N + " (ewa, fawaka = hoi, hoe gaat het)"),
+    ("🚨", "wouten juut", "nl", _R + " (wouten, juut = politie)"),
+    ("🔫", "gannu", "nl", _R + " (gannu = pistool)"),
+    ("🎉", "ollo", "nl", _R + " (ollo = feest)"),
+    ("😍", "chimeid chicky", "nl", _R + " (chimeid, chicky = mooi meisje)"),
+    ("👀", "skiemen", "nl", _R + " (skiemen = kijken)"),
+    ("🚘", "wagie", "nl", "https://onzetaal.nl/tijdschrift/04-2023/artikel/de-taal-van-de-onderwereld (wagie = auto)"),
+    ("💨", "blowen blowtje", "nl", _D + " : blowen = wiet roken"),
+    # ── Mots courants qui manquaient (FR / EN / NL) ──
+    ("🎄", "noel christmas xmas kerst kerstmis sapin", "fr/en/nl", _D + " : Noël"),
+    ("🚲", "velo velos fiets bicycle", "fr/en/nl", _D + " : vélo"),
+    ("🚆", "trein", "nl", _D + " : train (« train » écarté : « en train de »)"),
+    ("🚇", "metro", "fr/en/nl", _D + " : métro"),
+    ("🚕", "taxi uber", "fr/en/nl", _D + " : taxi"),
+    ("🚌", "bus", "fr/en/nl", _D + " : bus"),
+    ("☕", "cafe coffee koffie", "fr/en/nl", _D + " : café"),
+    ("🍬", "bonbon bonbons candy snoep", "fr/en/nl", _D + " : bonbon"),
+    ("🎂", "gateau cake taart", "fr/en/nl", _D + " : gâteau"),
+    ("🍗", "poulet chicken", "fr/en", _D + " : poulet"),
+    ("🌮", "tacos", "fr/en", _D + " : tacos"),
+    ("🥙", "kebab durum", "fr/en/nl", _D + " : kebab"),
+    ("🍟", "frites fries friet", "fr/en/nl", _D + " : frites"),
+    ("🍣", "sushi sushis", "fr/en/nl", _D + " : sushi"),
+    ("😒", "jaloux jalouse jalousie jealous jealousy jaloers jaloezie envieux", "fr/en/nl", _D + " : jalousie"),
+    ("😳", "honte shame schaamte timide shy verlegen", "fr/en/nl", _D + " : honte, gêne"),
+    ("🤗", "calin calins hug hugs knuffel knuffelen", "fr/en/nl", _D + " : câlin"),
+    ("🤞", "promesse promesses promise promised belofte espoir hope", "fr/en/nl", _D + " : promesse, espoir"),
+    ("💯", "verite truth waarheid", "fr/en/nl", _D + " : vérité"),
+    ("💤", "dromen dreaming reves", "fr/en/nl", _D + " : rêver"),
+    ("👑", "trone throne troon", "fr/en/nl", _D + " : trône"),
+    ("🐅", "tigre tiger tijger tigers", "fr/en/nl", _D + " : tigre"),
+    ("🐒", "monkey monkeys", "en", _D + " : singe"),
+    ("👠", "talons heels louboutin", "fr/en", _D + " : talons"),
+    ("🐊", "lacoste crocodile krokodil", "fr/en/nl", "Lacoste = le crocodile"),
+    ("💨", "chicha shisha hookah waterpijp", "fr/en/nl", _D + " : chicha"),
+    ("🕌", "mosquee mosque moskee", "fr/en/nl", _D + " : mosquée"),
+    ("🌙", "ramadan", "fr/en/nl", _D + " : ramadan"),
+    ("📖", "coran quran koran bible bijbel", "fr/en/nl", _D + " : livre saint"),
+    ("⛪", "eglise church kerk", "fr/en/nl", _D + " : église"),
+    ("🕋", "mecque mecca mekka hajj omra umrah", "fr/en/nl", _D + " : La Mecque"),
+    ("📱", "facetime whatsapp", "fr/en/nl", _D + " : téléphone"),
+    ("📺", "youtube netflix", "fr/en/nl", _D + " : vidéo"),
+    ("🎮", "playstation ps5 ps4 fortnite gta manette", "fr/en/nl", _D + " : jeu vidéo"),
+    ("🥊", "mma ufc", "fr/en/nl", _D + " : combat"),
+    ("💪", "gym muscu", "fr/en/nl", _D + " : salle de sport"),
+    ("🎧", "dj", "fr/en/nl", _D + " : DJ"),
+]

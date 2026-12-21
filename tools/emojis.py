@@ -143,13 +143,13 @@ WEAK = {
 
 
 def key(word):
-    """Même nettoyage que dans l'app : minuscules, sans accents (œ reste œ)."""
+    """Même nettoyage que dans l'app : minuscules, sans accents (œ reste œ), lettres et chiffres."""
     import unicodedata
     w = unicodedata.normalize("NFD", word.lower())
-    return "".join(c for c in w if not unicodedata.combining(c) and c.isalpha())
+    return "".join(c for c in w if not unicodedata.combining(c) and (c.isalpha() or c in "0123456789"))
 
 
-def entries(groups=None):
+def base_entries(groups=None):
     seen = {}
     items = list((groups or GROUPS).items())
     if groups is None:
@@ -162,12 +162,66 @@ def entries(groups=None):
     return seen
 
 
+def additions():
+    """[(mot, emoji, type, langue, source)] : villes, argot des pays, indicatifs, nouveaux mots."""
+    out = list(_flags.places())
+    for emoji, words, lang, src in _lexicon.NEW:
+        for w in words.split():
+            out.append((key(w), emoji, "mot", lang, src))
+    return out
+
+
+_BUILT = None
+
+
+def build():
+    """Liste finale et lignes du récapitulatif CSV.
+    Ordre : anciennes listes → nouveaux mots (sans rien écraser) → FIXES → DROP / NEVER."""
+    global _BUILT
+    if _BUILT:
+        return _BUILT
+    m = base_entries()
+    rows = []
+    never = {key(w) for w in _lexicon.NEVER}
+    drop = {key(w): why for w, why in _lexicon.DROP.items()}
+    for w, e, kind, lang, src in additions():
+        if not w or w in never or w in drop:
+            continue
+        if w in m:
+            status = "déjà présent" if m[w] == e else f"gardé {m[w]} (déjà rangé)"
+        else:
+            m[w] = e
+            status = "ajouté"
+        rows.append((w, e, kind, lang, status, src))
+    for e, words, src in _lexicon.FIXES:
+        for w in words.split():
+            w = key(w)
+            old = m.get(w)
+            m[w] = e
+            rows.append((w, e, "correction", "", f"avant : {old}" if old else "ajouté", src))
+    for w, why in drop.items():
+        if w in m:
+            rows.append((w, "", "retiré", "", f"avant : {m.pop(w)}", why))
+    for w in sorted(never):
+        if w in m:
+            rows.append((w, "", "retiré", "", f"avant : {m.pop(w)}", "mot ethnique ou insultant : jamais d'emoji"))
+    _BUILT = (m, rows)
+    return _BUILT
+
+
+def entries(groups=None):
+    if groups is not None:
+        return base_entries(groups)
+    return build()[0]
+
+
 def weak_entries():
     strong = entries()
     weak = dict(entries(WEAK))
     for w, e in entries(_lexicon.WEAK_LEX).items():
         weak.setdefault(w, e)
-    return {w: e for w, e in weak.items() if w not in strong}
+    banned = set(_lexicon.NEVER) | set(_lexicon.DROP)
+    return {w: e for w, e in weak.items() if w not in strong and w not in banned}
 
 
 def swift(m, weak):
@@ -257,7 +311,8 @@ enum EmojiWords {{
         if let cut = w.lastIndex(where: {{ $0 == "'" || $0 == "’" }}) {{
             w = String(w[w.index(after: cut)...])
         }}
-        return String(w.filter {{ $0.isLetter }})
+        // lettres et chiffres : « +212 », « (212) » et « 212, » donnent 212
+        return String(w.filter {{ $0.isLetter || ("0"..."9").contains($0) }})
     }}
 }}
 '''
@@ -363,7 +418,8 @@ namespace Mixtape.Core
             foreach (var c in w.Normalize(NormalizationForm.FormD))
             {{
                 if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-                if (char.IsLetter(c)) sb.Append(c);
+                // lettres et chiffres : « +212 », « (212) » et « 212, » donnent 212
+                if (char.IsLetter(c) || (c >= '0' && c <= '9')) sb.Append(c);
             }}
             return sb.ToString();
         }}
@@ -379,25 +435,50 @@ def twemoji_name(e):
     return "-".join(cps)
 
 
-def download_images():
+def all_emojis():
+    m = entries()
+    return sorted(set(m.values()) | set(weak_entries().values()))
+
+
+def download_images(only_missing=False):
     import subprocess
     out = os.path.join(ROOT, "windows/Mixtape/Emoji")
     os.makedirs(out, exist_ok=True)
-    for e in sorted(set(list(GROUPS) + list(WEAK) + [e for e, _ in _lexicon.LEXICON] + list(_lexicon.WEAK_LEX))):
+    for e in all_emojis():
         name = twemoji_name(e)
-        subprocess.run(["curl", "-sSf", "-o", os.path.join(out, name + ".png"),
-                        f"https://raw.githubusercontent.com/jdecked/twemoji/main/assets/72x72/{name}.png"], check=True)
-    print(f"✓ {len(GROUPS) + len(WEAK)} images")
+        if only_missing and os.path.exists(os.path.join(out, name + ".png")):
+            continue
+        print("  image", e, name)
+        r = subprocess.run(["curl", "-sSf", "-o", os.path.join(out, name + ".png"),
+                            f"https://raw.githubusercontent.com/jdecked/twemoji/main/assets/72x72/{name}.png"],
+                           check=not only_missing)
+        if r.returncode:
+            print("  ⚠️ image introuvable (hors ligne ?) :", e, name)
+    print("✓ images")
+
+
+def write_csv(rows):
+    """Récapitulatif (non suivi par git) : tools/out/emojis-pays.csv"""
+    import csv
+    out = os.path.join(ROOT, "tools/out")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "emojis-pays.csv"), "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["mot", "emoji", "type", "langue", "statut", "source"])
+        w.writerows(rows)
 
 
 if __name__ == "__main__":
     import sys
     if "--images" in sys.argv:
         download_images()
+    else:
+        download_images(only_missing=True)   # nouvelles images seulement
     weak = weak_entries()
     m = entries()
     with open(os.path.join(ROOT, "mac/Sources/Shared/EmojiWords.swift"), "w", encoding="utf-8") as f:
         f.write(swift(m, weak))
     with open(os.path.join(ROOT, "windows/Mixtape/Core/EmojiWords.cs"), "w", encoding="utf-8") as f:
         f.write(csharp(m, weak))
+    write_csv(build()[1])
     print(f"✓ {len(m)} mots")
