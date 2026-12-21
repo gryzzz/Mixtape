@@ -338,9 +338,9 @@ struct SaverRootView: View {
                 }
 
                 FloatingCover(image: cover ? model.art.sharp : nil, driver: model.glowDriver)
-                    .frame(width: 380 * s, height: 380 * s)
+                    .frame(width: 430 * s, height: 430 * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .padding(.trailing, 90 * s)
+                    .padding(.trailing, 140 * s)
                     .padding(.top, 120 * s)
 
                 if let intro = model.introTitle {
@@ -358,7 +358,7 @@ struct SaverRootView: View {
                     .opacity(model.introTitle == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.leading, 140 * s)
-                    .padding(.trailing, (depth ? 780 : (cover ? 500 : 140)) * s)
+                    .padding(.trailing, (depth ? 780 : (cover ? 630 : 140)) * s)
                     .padding(.top, (depth ? 140 : 260) * s)
                     .padding(.bottom, 150 * s)
 

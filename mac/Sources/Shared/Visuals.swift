@@ -614,30 +614,42 @@ struct WordStack: View {
         let rows = self.rows
         VStack(spacing: -fontSize * 0.14) {
             ForEach(0..<rows.count, id: \.self) { r in
-                HStack(spacing: fontSize * 0.2) {
-                    ForEach(rows[r], id: \.index) { item in
-                        let lit = item.index < litWords
-                        let active = item.index == litWords - 1
-                        Text(verbatim: item.word)
-                            .font(.system(size: fontSize, weight: .black).width(.condensed))
-                            .foregroundStyle(active ? accent : Color.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.4)
-                            .opacity(lit ? 1 : 0)
-                            .scaleEffect(lit ? 1 : 0.55, anchor: .bottom)
-                            .blur(radius: lit ? 0 : 6)
-                            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: lit)
-                            .animation(.easeOut(duration: 0.25), value: active)
-                            .overlay(alignment: .topTrailing) {
-                                if let emoji = emojis.first(where: { $0.index == item.index }) {
-                                    EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: lit)
-                                        .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
-                                }
-                            }
+                // La rangée complète, invisible, garde la hauteur et la largeur : le bloc ne saute pas.
+                // Par-dessus, seuls les mots déjà chantés, centrés : pas de trou à droite des mots
+                // qui n'ont pas encore été chantés.
+                ZStack {
+                    HStack(spacing: fontSize * 0.2) {
+                        ForEach(rows[r], id: \.index) { item in word(item.word) }
                     }
+                    .hidden()
+                    HStack(spacing: fontSize * 0.2) {
+                        ForEach(rows[r].filter { $0.index < litWords }, id: \.index) { item in
+                            let active = item.index == litWords - 1
+                            word(item.word)
+                                .foregroundStyle(active ? accent : Color.white)
+                                .animation(.easeOut(duration: 0.25), value: active)
+                                .overlay(alignment: .topTrailing) {
+                                    if let emoji = emojis.first(where: { $0.index == item.index }) {
+                                        EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: true)
+                                            .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
+                                    }
+                                }
+                                .transition(.asymmetric(
+                                    insertion: .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity),
+                                    removal: .opacity))
+                        }
+                    }
+                    .animation(.spring(response: 0.22, dampingFraction: 0.62), value: litWords)
                 }
             }
         }
+    }
+
+    private func word(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: fontSize, weight: .black).width(.condensed))
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
     }
 }
 

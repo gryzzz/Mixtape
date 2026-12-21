@@ -108,6 +108,8 @@ namespace Mixtape.UI
         private TextBlock _karaokeCurrent;
         private readonly Canvas _minimalEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
         private List<TextBlock> _words = new List<TextBlock>();
+        /// <summary>Boîte de chaque mot dans sa rangée (le mot, ou le mot + son emoji) : cachée tant qu'il n'est pas chanté.</summary>
+        private List<FrameworkElement> _wordBoxes = new List<FrameworkElement>();
         private LyricsFrame _frame = new LyricsFrame(-2, "", "", 0);
         private bool _coverEnabled = true;
 
@@ -258,14 +260,14 @@ namespace Mixtape.UI
             // ── Pochette 3D ────────────────────────────────────────
             _cover = new Border
             {
-                Width = 360,
-                Height = 360,
+                Width = 410,
+                Height = 410,
                 CornerRadius = new CornerRadius(18),
                 BorderBrush = Ui.White(0.18),
                 BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 120, 90, 0),
+                Margin = new Thickness(0, 120, 140, 0),
                 Effect = Perf.Shadow(46, 18, 0.55, 270),
                 // L'ombre est dessinée une fois puis réutilisée : le rebond ne la recalcule pas
                 CacheMode = new BitmapCache { RenderAtScale = 1.25, SnapsToDevicePixels = false },
@@ -414,7 +416,8 @@ namespace Mixtape.UI
                 _center.Margin = new Thickness(100, 120, w * DepthLayout.StageWidth, _saver ? 170 : 140);
                 return;
             }
-            double right = CoverVisible ? 500 : 100;
+            // pochette rapprochée des paroles : les deux forment un seul ensemble
+            double right = CoverVisible ? 610 : 100;
             _center.Margin = new Thickness(100, 270, right, _saver ? 170 : 140);
         }
 
@@ -831,6 +834,7 @@ namespace Mixtape.UI
                 if (on && w.Tag as string != "on")
                 {
                     w.Tag = "on";
+                    _wordBoxes[i].Visibility = Visibility.Visible;
                     var st = (ScaleTransform)w.RenderTransform;
                     var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 };
                     st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.7, 1, TimeSpan.FromSeconds(0.24)) { EasingFunction = ease });
@@ -1004,6 +1008,7 @@ namespace Mixtape.UI
         {
             _lyrics.Children.Clear();
             _words = new List<TextBlock>();
+            _wordBoxes = new List<FrameworkElement>();
             ResetEmoji();
             var picks = Settings.Current.EmojisEnabled && frame.Index >= 0
                 ? EmojiWords.Picks(frame.Current) : new List<(int Index, string Emoji)>();
@@ -1026,7 +1031,20 @@ namespace Mixtape.UI
 
             foreach (var row in rows)
             {
-                var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -14, 0, -14) };
+                // Rangée complète invisible : garde la taille du bloc. Par-dessus, seuls les mots
+                // déjà chantés, centrés : pas de trou à droite des mots pas encore chantés.
+                var rowGrid = new Grid { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -14, 0, -14) };
+                var sizer = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Hidden };
+                foreach (var word in row)
+                {
+                    var ghost = Ui.Text(word, 104, FontWeights.Bold, Ui.White(), Ui.Condensed);
+                    ghost.TextTrimming = TextTrimming.None;
+                    ghost.Margin = new Thickness(11, 0, 11, 0);
+                    sizer.Children.Add(ghost);
+                }
+                rowGrid.Children.Add(sizer);
+                var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                rowGrid.Children.Add(panel);
                 foreach (var word in row)
                 {
                     var tb = Ui.Text(word, 104, FontWeights.Bold, Ui.White(), Ui.Condensed);
@@ -1042,12 +1060,19 @@ namespace Mixtape.UI
                         var host = new Grid();
                         host.Children.Add(tb);
                         host.Children.Add(EmojiAnchor(picks[pickAt].Emoji, picks[pickAt].Index, 84, -36, -38));
+                        host.Visibility = Visibility.Collapsed;
                         panel.Children.Add(host);
+                        _wordBoxes.Add(host);
                     }
-                    else panel.Children.Add(tb);
+                    else
+                    {
+                        tb.Visibility = Visibility.Collapsed;
+                        panel.Children.Add(tb);
+                        _wordBoxes.Add(tb);
+                    }
                     _words.Add(tb);
                 }
-                _lyrics.Children.Add(panel);
+                _lyrics.Children.Add(rowGrid);
             }
 
             _nextLine.Text = frame.Next;

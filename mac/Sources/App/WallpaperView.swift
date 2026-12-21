@@ -61,7 +61,7 @@ struct WallpaperView: View {
                     .opacity(model.intro == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.leading, insets.leading + (queueShown ? (depth ? stageWidth : 380) : 100))
-                    .padding(.trailing, insets.trailing + (depth && !queueShown ? stageWidth : (cover ? 470 : 100)))
+                    .padding(.trailing, insets.trailing + (depth && !queueShown ? stageWidth : (cover ? 600 : 100)))
                     .padding(.top, insets.top + (depth ? 120 : 240))
                     .padding(.bottom, insets.bottom + 120)
                     .allowsHitTesting(false)
@@ -69,9 +69,9 @@ struct WallpaperView: View {
             }
 
             FloatingCover(image: cover ? model.shownArt.sharp : nil, driver: model.glowDriver)
-                .frame(width: 380, height: 380)
+                .frame(width: 430, height: 430)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .padding(.trailing, insets.trailing + 70)
+                .padding(.trailing, insets.trailing + 120)
                 .padding(.top, insets.top + 120)
                 .allowsHitTesting(false)
 
@@ -222,9 +222,9 @@ struct PreviewScene: View {
                         .padding(.top, 40 * s)
                 }
                 FloatingCover(image: cover ? model.shownArt.sharp : nil)
-                    .frame(width: 380 * s, height: 380 * s)
+                    .frame(width: 430 * s, height: 430 * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .padding(.trailing, 70 * s)
+                    .padding(.trailing, 120 * s)
                     .padding(.top, 120 * s)
                 Group {
                     if case .synced(let lines) = model.lyrics.state {
@@ -239,7 +239,7 @@ struct PreviewScene: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
                        alignment: model.lyricsStyle == .minimal && model.lyrics.state.isSynced ? .bottom : .center)
                 .padding(.leading, 100 * s)
-                .padding(.trailing, (depth ? 756 : (cover ? 470 : 100)) * s)
+                .padding(.trailing, (depth ? 756 : (cover ? 600 : 100)) * s)
                 .padding(.top, model.lyricsStyle == .minimal ? 0 : (depth ? 120 : 240) * s)
                 .padding(.bottom, (model.lyricsStyle == .minimal ? 50 : 120) * s)
             }
