@@ -99,4 +99,4 @@ jobs:
             - **Mac** (macOS 14 ou plus récent) : `Mixtape-Mac.dmg`
             - **Windows** (10 ou 11) : `Mixtape-Windows-Setup.exe`
 
-            Il faut l'app Spotify. Le guide d'installation est dans le [README](https://github.com/gryzzz/mixtape#installer).
+            Marche avec Spotify, Apple Music et les lecteurs web (YouTube Music, Deezer…) ; sur Windows, avec presque toutes les apps de musique. Le guide d'installation est dans le [README](https://github.com/gryzzz/mixtape#install).

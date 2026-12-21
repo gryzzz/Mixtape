@@ -278,6 +278,10 @@ namespace Mixtape
             {
                 st.EmojisEnabled = !st.EmojisEnabled; st.Save(); ApplyLyricsStyle();
             }) { Checked = st.EmojisEnabled });
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Horloge derrière l'artiste"), null, (s, e) =>
+            {
+                st.DepthEnabled = !st.DepthEnabled; st.Save(); ApplyDepth();
+            }) { Checked = st.DepthEnabled && !UI.Perf.Light, Enabled = !UI.Perf.Light });
             menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Pochette 3D"), null, (s, e) =>
             {
                 st.CoverEnabled = !st.CoverEnabled; st.Save(); ApplyCover();
@@ -300,6 +304,12 @@ namespace Mixtape
         {
             _wallpaper?.Scene.RefreshTheme();
             _mini?.RefreshTheme();
+        }
+
+        public void ApplyDepth()
+        {
+            Player.EnsureDepth();
+            _wallpaper?.Scene.RefreshDepth();
         }
 
         public void ApplyCover()

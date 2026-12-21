@@ -11,6 +11,7 @@ namespace Mixtape.Core
         public bool OnboardingDone { get; set; }
         public bool WallpaperEnabled { get; set; } = true;
         public bool CoverEnabled { get; set; } = true;
+        public bool DepthEnabled { get; set; } = true;       // horloge derrière l'artiste
         public bool BeatEnabled { get; set; } = true;
         public bool EconomyEnabled { get; set; } = true;
         public string LyricsStyle { get; set; } = "giant";   // giant, karaoke, minimal
