@@ -107,6 +107,7 @@ final class AppModel {
         api = SpotifyAPI()
         lyrics = LyricsStore()
         colors = Palette.defaultColors
+        player.api = api
     }
 
     func start() {

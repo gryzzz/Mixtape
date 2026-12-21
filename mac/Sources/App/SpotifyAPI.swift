@@ -403,6 +403,75 @@ final class SpotifyAPI {
         return page?.items.compactMap(\.value) ?? []
     }
 
+    // MARK: Lecture en arrière-plan
+
+    private struct DevicesResponse: Decodable {
+        struct Device: Decodable {
+            let id: String?
+            let name: String
+            let type: String
+            let is_active: Bool
+        }
+        let devices: [Device]
+    }
+
+    /// Lance la lecture sur le Spotify de CE Mac via l'API, sans mettre sa
+    /// fenêtre au premier plan. Renvoie false si ce n'est pas possible
+    /// (pas connecté, Spotify fermé…) : on passe alors par AppleScript.
+    func playInBackground(uri: String, context: String?) async -> Bool {
+        guard isConnected else { return false }
+        do {
+            let res: DevicesResponse? = try await get("/me/player/devices")
+            let computers = (res?.devices ?? []).filter { $0.type.lowercased() == "computer" && $0.id != nil }
+            let macName = (Host.current().localizedName ?? "").lowercased()
+            guard let device = computers.first(where: { $0.name.lowercased() == macName })
+                ?? computers.first(where: \.is_active)
+                ?? (computers.count == 1 ? computers.first : nil),
+                  let deviceID = device.id else { return false }
+
+            var body: [String: Any] = [:]
+            if uri.hasPrefix("spotify:track:") {
+                if let context {
+                    body["context_uri"] = context
+                    body["offset"] = ["uri": uri]
+                } else {
+                    body["uris"] = [uri]
+                }
+            } else {
+                body["context_uri"] = uri
+            }
+            try await sendJSON("PUT", "/me/player/play", ["device_id": deviceID], body: body)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func sendJSON(_ method: String, _ path: String, _ query: [String: String], body: [String: Any]) async throws {
+        var comps = URLComponents(string: "https://api.spotify.com/v1" + path)!
+        comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = comps.url else { return }
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        for attempt in 0..<2 {
+            let token = try await validToken()
+            var req = URLRequest(url: url)
+            req.httpMethod = method
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = payload
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 401 && attempt == 0 {
+                accessToken = nil
+                continue
+            }
+            guard (200..<300).contains(code) else {
+                throw APIError.http(code, String(data: data, encoding: .utf8) ?? "")
+            }
+            return
+        }
+    }
+
     func addToQueue(uri: String) async throws {
         try await send("POST", "/me/player/queue", ["uri": uri])
     }

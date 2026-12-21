@@ -35,6 +35,8 @@ final class SpotifyPlayer {
     private(set) var repeating = false
 
     @ObservationIgnored var onTrackChanged: ((TrackInfo) -> Void)?
+    /// Sert à lancer la lecture sans faire apparaître la fenêtre de Spotify.
+    @ObservationIgnored weak var api: SpotifyAPI?
     @ObservationIgnored private var positionDate = Date()
     @ObservationIgnored private var pollScript: NSAppleScript?
     @ObservationIgnored private var volumeLockUntil = Date.distantPast
@@ -224,20 +226,71 @@ final class SpotifyPlayer {
     /// Joue un titre, éventuellement dans son album pour que la suite continue.
     func play(uri: String, inContext context: String? = nil) {
         guard Self.isSafeURI(uri) else { return }
-        if let context, Self.isSafeURI(context) {
-            tell("play track \"\(uri)\" in context \"\(context)\"")
-        } else {
-            tell("play track \"\(uri)\"")
+        let ctx = context.flatMap { Self.isSafeURI($0) ? $0 : nil }
+        start(uri: uri, context: ctx) { [weak self] in
+            if let ctx {
+                self?.tell("play track \"\(uri)\" in context \"\(ctx)\"")
+            } else {
+                self?.tell("play track \"\(uri)\"")
+            }
         }
-        pollSoon()
     }
 
-    /// Joue un artiste ou un album entier, avec ou sans aléatoire.
+    /// Joue un artiste, un album ou une playlist entière, avec ou sans aléatoire.
     func playContext(_ uri: String, shuffle: Bool) {
         guard Self.isSafeURI(uri) else { return }
         shuffling = shuffle
-        tell("set shuffling to \(shuffle ? "true" : "false")\nplay track \"\(uri)\"")
-        pollSoon()
+        // Changer l'aléatoire ne fait pas apparaître Spotify.
+        tell("set shuffling to \(shuffle ? "true" : "false")")
+        start(uri: uri, context: nil) { [weak self] in
+            self?.tell("play track \"\(uri)\"")
+        }
+    }
+
+    /// Essaie d'abord l'API Spotify (Spotify reste en arrière-plan). Sinon,
+    /// AppleScript « play track », qui met Spotify au premier plan : on le
+    /// renvoie alors aussitôt derrière.
+    private func start(uri: String, context: String?, fallback: @escaping () -> Void) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let api = self.api, await api.playInBackground(uri: uri, context: context) {
+                self.pollSoon()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.poll() }
+                return
+            }
+            self.keepSpotifyBehind(fallback)
+            self.pollSoon()
+        }
+    }
+
+    private static let spotifyID = "com.spotify.client"
+
+    private func keepSpotifyBehind(_ action: () -> Void) {
+        let previous = NSWorkspace.shared.frontmostApplication
+        if previous?.bundleIdentifier == Self.spotifyID {
+            action()     // Spotify était déjà devant : on ne touche à rien.
+            return
+        }
+        let before = NSRunningApplication.runningApplications(withBundleIdentifier: Self.spotifyID).first
+        let wasHidden = before == nil || before!.isHidden || !before!.isFinishedLaunching
+        action()
+        // Spotify se met devant juste après « play track » (ou en démarrant) :
+        // on vérifie plusieurs fois pendant quelques secondes.
+        for delay in [0.1, 0.35, 0.8, 1.6, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard let spotify = NSRunningApplication.runningApplications(withBundleIdentifier: Self.spotifyID).first
+                else { return }
+                if wasHidden {
+                    if !spotify.isHidden { spotify.hide() }
+                } else if spotify.isActive {
+                    if let previous, !previous.isTerminated {
+                        previous.activate(options: [])
+                    } else {
+                        spotify.hide()
+                    }
+                }
+            }
+        }
     }
 
     private static func isSafeURI(_ uri: String) -> Bool {
