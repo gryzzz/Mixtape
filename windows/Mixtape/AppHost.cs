@@ -75,12 +75,10 @@ namespace Mixtape
             };
 
             var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
-            menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
-            menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowSettings());
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add(L.T("Quitter Mixtape"), null, (s, e) => Quit());
             _tray.ContextMenuStrip = menu;
+            // Le menu est refait à chaque ouverture : les coches suivent les réglages
+            menu.Opening += (s, e) => { e.Cancel = false; BuildTrayMenu(menu); };
+            BuildTrayMenu(menu);
         }
 
         private void ToggleMini()
@@ -197,6 +195,59 @@ namespace Mixtape
                         Forms.ToolTipIcon.Warning);
                 }
             }
+        }
+
+        /// <summary>Clic droit sur l'icône : tout ce qu'on change souvent, en un clic.</summary>
+        private void BuildTrayMenu(Forms.ContextMenuStrip menu)
+        {
+            var st = Settings.Current;
+            menu.Items.Clear();
+            var m = Player.Media;
+            menu.Items.Add(m.IsPlaying ? L.T("Pause") : L.T("Lecture"), null, (s, e) => m.PlayPause());
+            menu.Items.Add(L.T("Titre suivant"), null, (s, e) => m.Next());
+            menu.Items.Add(L.T("Titre précédent"), null, (s, e) => m.Previous());
+            if (m.Track != null)
+                menu.Items.Add(Player.Liked == true ? L.T("Retirer de tes Titres likés") : L.T("Ajouter à tes Titres likés"),
+                    null, async (s, e) => await Player.ToggleLikeAsync());
+            menu.Items.Add(new Forms.ToolStripSeparator());
+
+            var styles = new Forms.ToolStripMenuItem(L.T("Style des paroles"));
+            foreach (var (key, title) in new[] { ("giant", L.T("Mots géants")), ("karaoke", L.T("Karaoké")), ("minimal", L.T("Discret")) })
+            {
+                var k = key;
+                styles.DropDownItems.Add(new Forms.ToolStripMenuItem(title, null, (s, e) =>
+                {
+                    st.LyricsStyle = k; st.Save(); ApplyLyricsStyle();
+                }) { Checked = st.LyricsStyle == k });
+            }
+            menu.Items.Add(styles);
+
+            var themes = new Forms.ToolStripMenuItem(L.T("Thème de couleur"));
+            foreach (var key in Themes.All)
+            {
+                var k = key;
+                themes.DropDownItems.Add(new Forms.ToolStripMenuItem(Themes.Title(k), null, (s, e) =>
+                {
+                    st.ColorTheme = k; st.Save(); ApplyTheme();
+                }) { Checked = st.ColorTheme == k });
+            }
+            menu.Items.Add(themes);
+
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Emojis avec les paroles"), null, (s, e) =>
+            {
+                st.EmojisEnabled = !st.EmojisEnabled; st.Save(); ApplyLyricsStyle();
+            }) { Checked = st.EmojisEnabled });
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Pochette 3D"), null, (s, e) =>
+            {
+                st.CoverEnabled = !st.CoverEnabled; st.Save(); ApplyCover();
+            }) { Checked = st.CoverEnabled });
+            menu.Items.Add(new Forms.ToolStripSeparator());
+
+            menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
+            menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
+            menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowSettings());
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add(L.T("Quitter Mixtape"), null, (s, e) => Quit());
         }
 
         public void ApplyLyricsStyle()

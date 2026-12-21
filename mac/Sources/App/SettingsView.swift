@@ -9,7 +9,8 @@ struct SettingsView: View {
     @State var step = 0
     @State var copied = false
 
-    private let stepCount = 5
+    /// Accueil en 2 écrans ; la recherche (écran 2) est un bonus qu'on ouvre si on veut
+    private let stepCount = 2
 
     init(startStep: Int = 0, onClose: @escaping () -> Void) {
         self.startStep = startStep
@@ -22,9 +23,7 @@ struct SettingsView: View {
             Group {
                 switch step {
                 case 0: welcome
-                case 1: spotifyApp
                 case 2: spotifyLogin
-                case 3: screensaver
                 default: done
                 }
             }
@@ -34,10 +33,12 @@ struct SettingsView: View {
 
             HStack(spacing: 6) {
                 Spacer()
-                ForEach(0..<stepCount, id: \.self) { i in
-                    Capsule()
-                        .fill(i == step ? model.palette[0] : Color.white.opacity(0.2))
-                        .frame(width: i == step ? 22 : 8, height: 8)
+                if step < stepCount {
+                    ForEach(0..<stepCount, id: \.self) { i in
+                        Capsule()
+                            .fill(i == step ? model.palette[0] : Color.white.opacity(0.2))
+                            .frame(width: i == step ? 22 : 8, height: 8)
+                    }
                 }
                 Spacer()
             }
@@ -67,17 +68,7 @@ struct SettingsView: View {
 
     private var welcome: some View {
         page("🎧", T("Bienvenue dans Mixtape"),
-             T("Mixtape transforme ton bureau en écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur, grosse horloge et paroles qui s'allument mot par mot. Ça prend 1 minute à régler.")) {
-            HStack {
-                PillButton(title: T("Commencer"), icon: "arrow.right", filled: true) { go(1) }
-            }
-            .padding(.top, 14)
-        }
-    }
-
-    private var spotifyApp: some View {
-        page("🎵", T("Lance un son dans Spotify"),
-             T("Mixtape lit ce que joue l'app Spotify de ton Mac. Ouvre Spotify et lance n'importe quel morceau. Si macOS demande si Mixtape Mac peut contrôler Spotify, clique sur OK.")) {
+             T("Ton bureau devient un écran d'ambiance pour Spotify : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify. Si macOS demande si Mixtape peut contrôler Spotify, clique sur OK.")) {
             Group {
                 switch model.player.status {
                 case .ok:
@@ -100,8 +91,10 @@ struct SettingsView: View {
             .padding(.top, 10)
 
             HStack(spacing: 10) {
-                PillButton(title: T("Ouvrir Spotify"), icon: "play.fill") { SpotifyPlayer.openSpotify() }
-                PillButton(title: T("Continuer"), icon: "arrow.right", filled: true) { go(2) }
+                if model.player.status != .ok {
+                    PillButton(title: T("Ouvrir Spotify"), icon: "play.fill") { SpotifyPlayer.openSpotify() }
+                }
+                PillButton(title: T("Continuer"), icon: "arrow.right", filled: true) { go(1) }
             }
             .padding(.top, 14)
         }
@@ -150,34 +143,30 @@ struct SettingsView: View {
                     if api.isConnected {
                         PillButton(title: T("Déconnecter"), icon: nil) { api.disconnect() }
                     }
-                    PillButton(title: api.isConnected ? T("Continuer") : T("Passer"), icon: "arrow.right") { go(3) }
+                    PillButton(title: T("Retour"), icon: "arrow.left") { go(1) }
                 }
                 .padding(.top, 6)
             }
         }
     }
 
-    private var screensaver: some View {
-        page("🌙", T("Économiseur d'écran"),
-             T("Quand ton Mac est inactif ou verrouillé, Mixtape peut s'afficher en grand. Dans les réglages qui vont s'ouvrir, choisis « Mixtape », puis dans « Écran verrouillé », règle « Lancer l'économiseur d'écran si inactif ».")) {
-            HStack(spacing: 10) {
-                PillButton(title: T("Ouvrir les réglages de l'économiseur"), icon: "moon.fill", filled: true) {
-                    model.actions.openSaverSettings()
-                    go(4)
-                }
-                PillButton(title: T("Passer"), icon: "arrow.right") { go(4) }
-            }
-            .padding(.top, 14)
-        }
-    }
-
     private var done: some View {
         page("✨", T("C'est prêt !"),
-             T("Le fond d'écran Mixtape est derrière tes fenêtres. Clique sur l'icône ♪ dans la barre des menus pour le mini-lecteur et les réglages. Recherche un son n'importe quand avec ⌥ + Espace.")) {
+             T("Le fond d'écran Mixtape est derrière tes fenêtres. Clic droit sur le bureau pour tout changer, icône ♪ dans la barre des menus pour le mini-lecteur, ⌥ + Espace pour chercher un son.")) {
             Toggle(T("Ouvrir au démarrage du Mac"), isOn: Binding(
                 get: { model.launchAtLogin }, set: { _ in model.actions.toggleLogin() }))
                 .toggleStyle(.switch)
                 .padding(.top, 8)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(T("En option")).font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    PillButton(title: T("Économiseur d'écran"), icon: "moon.fill") { model.actions.openSaverSettings() }
+                    PillButton(title: model.api.isConnected ? T("Recherche activée ✓") : T("Activer la recherche"),
+                               icon: "magnifyingglass") { go(2) }
+                }
+            }
+            .padding(.top, 10)
             HStack {
                 PillButton(title: T("Terminer"), icon: "checkmark", filled: true) {
                     UserDefaults.standard.set(true, forKey: "onboardingDone")

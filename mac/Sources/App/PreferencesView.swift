@@ -112,8 +112,8 @@ struct PreferencesView: View {
                    { model.wallpaperVisible }, { _ in model.actions.toggleWallpaper() })
             toggle(T("Horloge derrière l'artiste"), "person.crop.rectangle.stack",
                    { model.depthEnabled }, { model.setDepth($0) })
-            if model.depthEnabled && model.art.cutout != nil && !model.clockReadable {
-                Text(T("Sur cette pochette, l'artiste cacherait l'horloge : elle reste devant."))
+            if model.depthEnabled && model.art.sharp != nil && !model.depthActive {
+                Text(T("Pas d'artiste détouré sur cette pochette : affichage classique."))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 28)

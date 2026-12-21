@@ -31,6 +31,19 @@ final class LyricsStore {
             if currentID == track.id { state = result }
         }
     }
+
+    /// Charge à l'avance les paroles du prochain titre : elles s'affichent dès sa première seconde.
+    func prefetch(id: String, name: String, artist: String, album: String, duration: Double) {
+        guard cache[id] == nil, !prefetching.contains(id) else { return }
+        prefetching.insert(id)
+        Task {
+            let result = await LRCLib.fetch(title: name, artist: artist, album: album, duration: duration)
+            cache[id] = result
+            prefetching.remove(id)
+            if currentID == id, case .loading = state { state = result }
+        }
+    }
+    @ObservationIgnored private var prefetching: Set<String> = []
 }
 
 /// Paroles synchronisées gratuites depuis lrclib.net
@@ -109,7 +122,7 @@ enum LRCLib {
 
     /// Lit le format LRC : « [01:23.45] paroles »
     static func parse(_ lrc: String) -> [LyricLine] {
-        var raw: [(Double, String)] = []
+        var raw: [(Double, String, [Double]?)] = []
         for full in lrc.components(separatedBy: .newlines) {
             var line = Substring(full)
             var times: [Double] = []
@@ -123,11 +136,41 @@ enum LRCLib {
                 times.append(m * 60 + s)
                 line = line[line.index(after: close)...]
             }
-            let text = line.trimmingCharacters(in: .whitespaces)
-            for t in times { raw.append((t, text)) }
+            let (text, wordTimes) = Self.wordTags(String(line))
+            for t in times { raw.append((t, text, wordTimes)) }
         }
         return raw.sorted { $0.0 < $1.0 }
             .enumerated()
-            .map { LyricLine(id: $0.offset, time: $0.element.0, text: $0.element.1) }
+            .map { LyricLine(id: $0.offset, time: $0.element.0, text: $0.element.1, wordTimes: $0.element.2) }
+    }
+
+    /// Paroles « enrichies » : <mm:ss.xx> avant chaque mot. Renvoie le texte propre et l'heure de chaque mot.
+    static func wordTags(_ raw: String) -> (String, [Double]?) {
+        guard raw.contains("<") else { return (raw.trimmingCharacters(in: .whitespaces), nil) }
+        var words: [String] = []
+        var times: [Double] = []
+        var current: Double?
+        var rest = Substring(raw)
+        while !rest.isEmpty {
+            if rest.hasPrefix("<"), let close = rest.firstIndex(of: ">") {
+                let tag = rest[rest.index(after: rest.startIndex)..<close]
+                let parts = tag.split(separator: ":", maxSplits: 1)
+                if parts.count == 2, let m = Double(parts[0]),
+                   let sec = Double(parts[1].replacingOccurrences(of: ",", with: ".")) {
+                    current = m * 60 + sec
+                }
+                rest = rest[rest.index(after: close)...]
+                continue
+            }
+            let end = rest.firstIndex(where: { $0 == "<" }) ?? rest.endIndex
+            for w in rest[..<end].split(separator: " ") where !w.isEmpty {
+                words.append(String(w))
+                times.append(current ?? (times.last ?? 0))
+            }
+            rest = rest[end...]
+        }
+        let text = words.joined(separator: " ")
+        let ok = !words.isEmpty && times.allSatisfy { $0 > 0 }
+        return (text, ok ? times : nil)
     }
 }

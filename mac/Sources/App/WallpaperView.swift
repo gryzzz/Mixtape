@@ -15,19 +15,23 @@ struct WallpaperView: View {
         let queueShown = model.showQueue && model.controlsVisible
 
         ZStack {
-            // Pochette nette en mode « profondeur », floutée sinon
-            AmbientBackground(image: depth ? model.shownArt.sharp : model.shownArt.blurred, colors: model.colors)
+            AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
             EdgeGlow(colors: model.colors, driver: model.glowDriver)
 
-            ClockView(size: depth ? 210 : 170)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .padding(.top, insets.top + (depth ? 30 : 18))
-                .allowsHitTesting(false)
-
-            // L'artiste passe DEVANT l'horloge
-            AmbientBackground(image: depth ? model.shownArt.cutout : nil, colors: [], foreground: true)
-            // Assombrit un peu la photo nette pour que les paroles restent lisibles
-            DepthShade().opacity(depth ? 1 : 0).allowsHitTesting(false)
+            if depth, let sharp = model.shownArt.sharp, let cutout = model.shownArt.cutout,
+               let subject = model.subjectBounds {
+                // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête
+                DepthStage(sharp: sharp, cutout: cutout, subject: subject,
+                           side: queueShown ? .right : .left, accent: model.palette[0])
+                    .padding(.top, insets.top)
+                    .padding(.bottom, insets.bottom)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else {
+                ClockView(size: 170)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, insets.top + 18)
+                    .allowsHitTesting(false)
+            }
 
             if let intro = model.intro {
                 TrackIntro(title: intro.name, artist: intro.artist, accent: model.palette[0])
@@ -56,9 +60,9 @@ struct WallpaperView: View {
                 centerContent
                     .opacity(model.intro == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.leading, insets.leading + (queueShown ? 380 : 100))
-                    .padding(.trailing, insets.trailing + (cover ? 470 : 100))
-                    .padding(.top, insets.top + 240)
+                    .padding(.leading, insets.leading + (depth && !queueShown ? stageWidth : (queueShown ? 380 : 100)))
+                    .padding(.trailing, insets.trailing + (depth && queueShown ? stageWidth : (cover ? 470 : 100)))
+                    .padding(.top, insets.top + (depth ? 120 : 240))
                     .padding(.bottom, insets.bottom + 120)
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -97,6 +101,7 @@ struct WallpaperView: View {
                 .padding(.bottom, insets.bottom + 100)
         }
         .ignoresSafeArea()
+        .contextMenu { DesktopMenu() }
         .animation(.spring(response: 0.45, dampingFraction: 0.9), value: model.showQueue)
         .animation(.easeInOut(duration: 0.4), value: model.showLyrics)
         .animation(.easeInOut(duration: 0.5), value: model.controlsVisible)
@@ -104,6 +109,9 @@ struct WallpaperView: View {
         .animation(.easeInOut(duration: 0.5), value: model.intro?.id)
         .environment(\.colorScheme, .dark)
     }
+
+    /// Place prise par la scène « horloge derrière l'artiste » (la moitié de l'écran)
+    private var stageWidth: CGFloat { (NSScreen.main?.frame.width ?? 1512) * 0.5 }
 
     @ViewBuilder
     private var centerContent: some View {
@@ -129,6 +137,56 @@ struct WallpaperView: View {
     }
 }
 
+// MARK: - Clic droit sur le bureau
+
+/// Tout ce qu'on change souvent, d'un clic droit sur le fond d'écran.
+struct DesktopMenu: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        let playing = model.player.isPlaying
+        Button(playing ? T("Pause") : T("Lecture")) { model.player.playPause() }
+        Button(T("Titre suivant")) { model.player.next() }
+        Button(T("Titre précédent")) { model.player.previous() }
+        if model.player.track != nil {
+            Button(model.liked == true ? T("Retirer de tes Titres likés") : T("Ajouter à tes Titres likés")) {
+                model.toggleLike()
+            }
+        }
+
+        Divider()
+
+        Menu(T("Style des paroles")) {
+            ForEach(LyricsStyle.allCases, id: \.self) { style in
+                Button {
+                    model.setLyricsStyle(style)
+                } label: {
+                    if model.lyricsStyle == style { Label(style.title, systemImage: "checkmark") } else { Text(style.title) }
+                }
+            }
+        }
+        Menu(T("Thème de couleur")) {
+            ForEach(ColorTheme.allCases, id: \.self) { theme in
+                Button {
+                    model.setColorTheme(theme)
+                } label: {
+                    if model.colorTheme == theme { Label(theme.title, systemImage: "checkmark") } else { Text(theme.title) }
+                }
+            }
+        }
+        Toggle(T("Afficher les paroles"), isOn: Binding(get: { model.showLyrics }, set: { model.showLyrics = $0 }))
+        Toggle(T("Emojis avec les paroles"), isOn: Binding(get: { model.emojisEnabled }, set: { model.setEmojis($0) }))
+        Toggle(T("Horloge derrière l'artiste"), isOn: Binding(get: { model.depthEnabled }, set: { model.setDepth($0) }))
+        Toggle(T("Pochette 3D"), isOn: Binding(get: { model.coverEnabled }, set: { model.setCover($0) }))
+
+        Divider()
+
+        Button(T("Rechercher…")) { model.actions.openSearch() }
+        Button(T("Réglages…")) { model.actions.openPreferences() }
+        Button(T("Masquer le fond d'écran")) { model.actions.toggleWallpaper() }
+    }
+}
+
 // MARK: - Aperçu en direct (fenêtre de réglages)
 
 /// Mini version de la scène, à l'échelle, qui suit les réglages en temps réel.
@@ -141,13 +199,16 @@ struct PreviewScene: View {
             let depth = model.depthActive
             let cover = model.coverActive
             ZStack {
-                AmbientBackground(image: depth ? model.shownArt.sharp : model.shownArt.blurred, colors: model.colors)
+                AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
                 EdgeGlow(colors: model.colors, thickness: 120 * s)
-                ClockView(size: (depth ? 210 : 170) * s)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 40 * s)
-                AmbientBackground(image: depth ? model.shownArt.cutout : nil, colors: [], foreground: true)
-                DepthShade().opacity(depth ? 1 : 0)
+                if depth, let sharp = model.shownArt.sharp, let cutout = model.shownArt.cutout,
+                   let subject = model.subjectBounds {
+                    DepthStage(sharp: sharp, cutout: cutout, subject: subject, accent: model.palette[0])
+                } else {
+                    ClockView(size: 170 * s)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, 40 * s)
+                }
                 FloatingCover(image: cover ? model.shownArt.sharp : nil)
                     .frame(width: 380 * s, height: 380 * s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -165,9 +226,9 @@ struct PreviewScene: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
                        alignment: model.lyricsStyle == .minimal && model.lyrics.state.isSynced ? .bottom : .center)
-                .padding(.leading, 100 * s)
+                .padding(.leading, (depth ? 756 : 100) * s)
                 .padding(.trailing, (cover ? 470 : 100) * s)
-                .padding(.top, model.lyricsStyle == .minimal ? 0 : 240 * s)
+                .padding(.top, model.lyricsStyle == .minimal ? 0 : (depth ? 120 : 240) * s)
                 .padding(.bottom, (model.lyricsStyle == .minimal ? 50 : 120) * s)
             }
             .frame(width: geo.size.width, height: geo.size.height)

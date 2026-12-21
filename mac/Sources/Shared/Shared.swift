@@ -10,6 +10,24 @@ struct LyricLine: Identifiable, Equatable, Codable {
     let id: Int
     let time: Double
     let text: String
+    /// Heure de chaque mot, quand les paroles la donnent (format LRC « enrichi » : <mm:ss.xx>)
+    var wordTimes: [Double]? = nil
+}
+
+/// Durée relative d'un mot chanté : à peu près son nombre de syllabes.
+enum SungWord {
+    private static let vowels = Set("aeiouyàâäéèêëîïôöùûüœæáíóúãõåøı")
+
+    static func weight(_ word: String) -> Double {
+        var groups = 0
+        var inVowel = false
+        for c in word.lowercased() {
+            let v = vowels.contains(c)
+            if v && !inVowel { groups += 1 }
+            inVowel = v
+        }
+        return Double(max(1, groups))
+    }
 }
 
 func formatTime(_ seconds: Double) -> String {
@@ -93,6 +111,31 @@ struct ProcessedArtwork: @unchecked Sendable {
 
 /// Flou + couleurs calculés UNE fois par morceau, en arrière-plan.
 enum ArtworkProcessing {
+    /// Cadre de l'artiste détouré dans la pochette (0…1, origine en haut à gauche).
+    static func subjectBounds(cutout: CGImage) -> CGRect? {
+        let n = 64
+        guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n,
+                                  space: CGColorSpaceCreateDeviceGray(),
+                                  bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+        else { return nil }
+        ctx.interpolationQuality = .low
+        ctx.draw(cutout, in: CGRect(x: 0, y: 0, width: n, height: n))
+        guard let data = ctx.data else { return nil }
+        let alpha = data.bindMemory(to: UInt8.self, capacity: n * n)
+        var minX = n, minY = n, maxX = -1, maxY = -1
+        for y in 0..<n {
+            for x in 0..<n where alpha[y * n + x] > 110 {
+                minX = min(minX, x); maxX = max(maxX, x)
+                minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return nil }
+        let r = CGRect(x: CGFloat(minX) / CGFloat(n), y: CGFloat(minY) / CGFloat(n),
+                       width: CGFloat(maxX - minX + 1) / CGFloat(n), height: CGFloat(maxY - minY + 1) / CGFloat(n))
+        // un sujet minuscule ne fait pas une belle scène
+        return r.height > 0.25 && r.width > 0.12 ? r : nil
+    }
+
     /// Part de l'horloge cachée par l'artiste détouré, pour un écran de ce format (largeur / hauteur).
     /// La pochette carrée remplit la largeur : seule sa bande du milieu est visible.
     static func clockHiddenFraction(cutout: CGImage, screenAspect: CGFloat) -> CGFloat {
@@ -294,18 +337,37 @@ struct LyricsFrame: Equatable {
         }
         let i = lo
         let line = lines[i]
-        let words = max(1, line.text.split(separator: " ").count)
-        let nextTime = i + 1 < lines.count ? lines[i + 1].time : line.time + 4
-        let span = min(nextTime - line.time, max(1.2, Double(words) * 0.42))
-        let progress = span > 0 ? min(1, max(0, (position - line.time) / span)) : 1
         return LyricsFrame(
             index: i,
             previous: i > 0 ? display(lines[i - 1].text) : "",
             current: display(line.text),
             next: i + 1 < lines.count ? display(lines[i + 1].text) : "",
-            litWords: Int((Double(words) * progress).rounded(.up))
+            litWords: litWords(line, next: i + 1 < lines.count ? lines[i + 1].time : nil, position: position)
         )
     }
 
     private static func display(_ text: String) -> String { text.isEmpty ? "♪" : text }
+
+    /// Combien de mots de la ligne sont déjà chantés.
+    /// Avec l'heure de chaque mot (paroles enrichies) : exact. Sinon, les mots se partagent
+    /// le temps de la ligne selon leur nombre de syllabes, comme quand on chante.
+    private static func litWords(_ line: LyricLine, next: Double?, position: Double) -> Int {
+        let words = line.text.split(separator: " ")
+        guard !words.isEmpty else { return 1 }
+        if let times = line.wordTimes, times.count == words.count {
+            return max(1, times.filter { $0 <= position }.count)
+        }
+        let weights = words.map { SungWord.weight(String($0)) }
+        let total = weights.reduce(0, +)
+        let gap = (next ?? line.time + 5) - line.time
+        // ~0,2 s par syllabe, sans dépasser l'écart avec la ligne suivante
+        let span = min(gap * 0.92, max(0.8, total * 0.2))
+        let elapsed = position - line.time
+        var start = 0.0, lit = 0
+        for w in weights {
+            if elapsed >= span * start / total { lit += 1 } else { break }
+            start += w
+        }
+        return max(1, lit)
+    }
 }

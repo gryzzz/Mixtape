@@ -160,6 +160,21 @@ T = {
 "Connecte Spotify dans les réglages pour liker des titres": ("Connect Spotify in settings to like songs", "Verbind Spotify in de instellingen om nummers te liken"),
 "Reconnecte Spotify dans les réglages pour liker des titres": ("Reconnect Spotify in settings to like songs", "Verbind Spotify opnieuw in de instellingen om nummers te liken"),
 "Sur cette pochette, l'artiste cacherait l'horloge : elle reste devant.": ("On this artwork the artist would hide the clock, so it stays in front.", "Op deze hoes zou de artiest de klok verbergen, dus die blijft vooraan."),
+"Pas d'artiste détouré sur cette pochette : affichage classique.": ('No cut-out artist on this artwork: classic view.', 'Geen uitgeknipte artiest op deze hoes: klassieke weergave.'),
+'Pause': ('Pause', 'Pauze'),
+'Titre suivant': ('Next song', 'Volgend nummer'),
+'Titre précédent': ('Previous song', 'Vorig nummer'),
+'Afficher les paroles': ('Show lyrics', 'Songtekst tonen'),
+'Rechercher…': ('Search…', 'Zoeken…'),
+'Réglages…': ('Settings…', 'Instellingen…'),
+"Masquer le fond d'écran": ('Hide wallpaper', 'Achtergrond verbergen'),
+"Ton bureau devient un écran d'ambiance pour Spotify : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify. Si macOS demande si Mixtape peut contrôler Spotify, clique sur OK.": ('Your desktop becomes a mood screen for Spotify: artwork, glow, clock and word-by-word lyrics. Just play a song in Spotify. If macOS asks whether Mixtape may control Spotify, click OK.', 'Je bureaublad wordt een sfeerscherm voor Spotify: hoes, gloed, klok en songtekst woord voor woord. Speel gewoon een nummer af in Spotify. Vraagt macOS of Mixtape Spotify mag bedienen, klik dan op OK.'),
+"Ton bureau devient un écran d'ambiance pour Spotify : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify.": ('Your desktop becomes a mood screen for Spotify: artwork, glow, clock and word-by-word lyrics. Just play a song in Spotify.', 'Je bureaublad wordt een sfeerscherm voor Spotify: hoes, gloed, klok en songtekst woord voor woord. Speel gewoon een nummer af in Spotify.'),
+"Le fond d'écran Mixtape est derrière tes fenêtres. Clic droit sur le bureau pour tout changer, icône ♪ dans la barre des menus pour le mini-lecteur, ⌥ + Espace pour chercher un son.": ('The Mixtape wallpaper is behind your windows. Right-click the desktop to change anything, the ♪ icon in the menu bar for the mini player, ⌥ + Space to search a song.', 'De Mixtape-achtergrond staat achter je vensters. Rechtsklik op het bureaublad om alles te wijzigen, het ♪-icoon in de menubalk voor de minispeler, ⌥ + spatie om een nummer te zoeken.'),
+"Le fond d'écran Mixtape est derrière tes icônes. Clic gauche sur l'icône Mixtape près de l'horloge pour le mini-lecteur, clic droit pour tout changer. Recherche un son avec ": ('The Mixtape wallpaper is behind your icons. Left-click the Mixtape icon near the clock for the mini player, right-click to change anything. Search a song with ', 'De Mixtape-achtergrond staat achter je pictogrammen. Klik links op het Mixtape-icoon bij de klok voor de minispeler, rechts om alles te wijzigen. Zoek een nummer met '),
+'En option': ('Optional', 'Optioneel'),
+'Recherche activée ✓': ('Search on ✓', 'Zoeken aan ✓'),
+'Activer la recherche': ('Turn on search', 'Zoeken inschakelen'),
 }
 
 import os, json, sys

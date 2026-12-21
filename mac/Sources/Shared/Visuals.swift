@@ -625,8 +625,8 @@ struct WordStack: View {
                             .minimumScaleFactor(0.4)
                             .opacity(lit ? 1 : 0)
                             .scaleEffect(lit ? 1 : 0.55, anchor: .bottom)
-                            .blur(radius: lit ? 0 : 10)
-                            .animation(.spring(response: 0.3, dampingFraction: 0.62), value: lit)
+                            .blur(radius: lit ? 0 : 6)
+                            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: lit)
                             .animation(.easeOut(duration: 0.25), value: active)
                             .overlay(alignment: .topTrailing) {
                                 if let emoji = emojis.first(where: { $0.index == item.index }) {
@@ -835,6 +835,112 @@ struct MinimalLyricsView: View, Equatable {
         .transition(.opacity.combined(with: .offset(y: 10 * scale)))
         .animation(.easeOut(duration: 0.3), value: index)
         .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
+    }
+}
+
+// MARK: - Scène « horloge derrière l'artiste »
+
+/// La pochette devient une scène : une carte posée au sol, l'artiste qui sort du cadre,
+/// et la grande horloge derrière sa tête.
+struct DepthStage: View {
+    enum Side { case left, right }
+
+    let sharp: CGImage
+    let cutout: CGImage
+    /// Cadre de l'artiste dans la pochette (0…1, origine en haut à gauche)
+    let subject: CGRect
+    var side: Side = .left
+    var accent: Color = .white
+
+    @State private var float = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let W = geo.size.width, H = geo.size.height
+            let l = Self.layout(W: W, H: H, subject: subject, side: side)
+            let crop = CGRect(x: l.cropL * CGFloat(sharp.width), y: l.cropTop * CGFloat(sharp.height),
+                              width: l.cropW * CGFloat(sharp.width), height: (1 - l.cropTop) * CGFloat(sharp.height))
+            let card = sharp.cropping(to: crop.integral) ?? sharp
+
+            ZStack(alignment: .topLeading) {
+                // lumière derrière la carte et ombre au sol
+                Ellipse()
+                    .fill(RadialGradient(colors: [accent.opacity(0.55), .clear], center: .center,
+                                         startRadius: 0, endRadius: l.cardW * 0.9))
+                    .frame(width: l.cardW * 1.9, height: l.cardH * 1.5)
+                    .position(x: l.cardX + l.cardW / 2, y: l.cardY + l.cardH * 0.45)
+                    .blendMode(.plusLighter)
+                Ellipse()
+                    .fill(Color.black.opacity(0.55))
+                    .frame(width: l.cardW * 1.1, height: l.cardH * 0.09)
+                    .blur(radius: 22)
+                    .position(x: l.cardX + l.cardW / 2, y: l.cardY + l.cardH + l.cardH * 0.03)
+
+                // l'horloge, derrière l'artiste
+                ClockView(size: l.clock)
+                    .fixedSize()
+                    .position(x: l.cardX + l.cardW / 2, y: l.clockY)
+
+                Group {
+                    // la carte : la pochette sous le haut de la tête
+                    Image(decorative: card, scale: 1)
+                        .resizable()
+                        .frame(width: l.cardW, height: l.cardH)
+                        .clipShape(RoundedRectangle(cornerRadius: l.cardW * 0.035, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: l.cardW * 0.035, style: .continuous)
+                            .strokeBorder(.white.opacity(0.22), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.55), radius: 40, y: 24)
+                        .position(x: l.cardX + l.cardW / 2, y: l.cardY + l.cardH / 2)
+
+                    // l'artiste, à la même échelle : tout ce qui dépasse sort du cadre
+                    Image(decorative: cutout, scale: 1)
+                        .resizable()
+                        .frame(width: l.F, height: l.F)
+                        .mask(alignment: .top) {
+                            Rectangle().frame(height: max(0, l.cardY + l.cardH - l.oy))
+                        }
+                        .shadow(color: .black.opacity(0.45), radius: 18, y: 10)
+                        .position(x: l.ox + l.F / 2, y: l.oy + l.F / 2)
+                }
+                .offset(y: float ? -6 : 6)
+            }
+            .frame(width: W, height: H)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) { float = true }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    struct Layout {
+        var F: CGFloat, ox: CGFloat, oy: CGFloat
+        var cropL: CGFloat, cropTop: CGFloat, cropW: CGFloat
+        var cardX: CGFloat, cardY: CGFloat, cardW: CGFloat, cardH: CGFloat
+        var clock: CGFloat, clockY: CGFloat
+    }
+
+    /// Place la carte et l'artiste sur un tiers de l'écran, l'horloge derrière la tête.
+    static func layout(W: CGFloat, H: CGFloat, subject s: CGRect, side: Side) -> Layout {
+        // la carte commence un peu sous le haut de la tête : la tête dépasse
+        let cropTop = min(0.5, max(0.1, s.minY + s.height * 0.3))
+        let cropW: CGFloat = 0.86
+        let cropL = min(1 - cropW, max(0, s.midX - cropW / 2))
+        let cardHn = 1 - cropTop
+        var F = 0.6 * H / cardHn
+        F = min(F, 0.42 * W / cropW)
+        let cardW = cropW * F, cardH = cardHn * F
+        // l'artiste sur la ligne des tiers
+        let subjectX = (side == .left ? 0.3 : 0.7) * W
+        var cardX = subjectX - (s.midX - cropL) * F
+        cardX = min(W - cardW - 0.04 * W, max(0.04 * W, cardX))
+        let cardY = 0.88 * H - cardH
+        let ox = cardX - cropL * F, oy = cardY - cropTop * F
+        // l'horloge : sa moitié basse passe derrière la tête
+        let clock = min(0.3 * H, 0.32 * W)
+        let headTop = oy + s.minY * F
+        let clockY = min(cardY - clock * 0.05, max(0.06 * H + clock * 0.55, headTop + clock * 0.1))
+        return Layout(F: F, ox: ox, oy: oy, cropL: cropL, cropTop: cropTop, cropW: cropW,
+                      cardX: cardX, cardY: cardY, cardW: cardW, cardH: cardH, clock: clock, clockY: clockY)
     }
 }
 

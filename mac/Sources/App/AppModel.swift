@@ -36,7 +36,7 @@ final class AppModel {
     var thumbnail: NSImage?
     var art: ProcessedArtwork = .empty {
         didSet {
-            clockReadable = ArtworkProcessing.clockStaysReadable(cutout: art.cutout)
+            subjectBounds = art.cutout.flatMap { ArtworkProcessing.subjectBounds(cutout: $0) }
             refreshShownArt()
         }
     }
@@ -118,10 +118,12 @@ final class AppModel {
     @ObservationIgnored private var beating = false
 
     /// Vrai quand l'horloge passe derrière l'artiste (sujet détecté sur la pochette).
-    /// L'artiste devant l'horloge, seulement si l'horloge reste lisible
-    var depthActive: Bool { depthEnabled && art.cutout != nil && clockReadable }
-    var coverActive: Bool { coverEnabled && art.sharp != nil }
-    private(set) var clockReadable = true
+    /// Scène « horloge derrière l'artiste » : il faut un artiste bien détouré
+    var depthActive: Bool { depthEnabled && art.cutout != nil && art.sharp != nil && subjectBounds != nil }
+    /// La pochette 3D flottante (dans la scène, la pochette est déjà au centre)
+    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+    /// Cadre de l'artiste dans la pochette
+    private(set) var subjectBounds: CGRect?
 
     init() {
         player = SpotifyPlayer()
@@ -137,7 +139,7 @@ final class AppModel {
         player.startListening()
         player.poll()
 
-        let t = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         RunLoop.main.add(t, forMode: .common)
@@ -193,6 +195,8 @@ final class AppModel {
         loadArtwork(track)
         lyrics.load(for: track)
         refreshLiked()
+        // la file d'attente donne le titre suivant : ses paroles sont chargées d'avance
+        refreshQueueSoon()
         bpm = 0
         beatOffset = 0
         let id = track.id
@@ -395,6 +399,11 @@ final class AppModel {
             do {
                 let q = try await api.queue()
                 if q != queue { queue = q }
+                if let next = q.first {
+                    lyrics.prefetch(id: next.uri, name: next.name,
+                                    artist: next.artists.first?.name ?? next.artistNames,
+                                    album: next.album?.name ?? "", duration: Double(next.duration_ms) / 1000)
+                }
                 queueError = nil
             } catch {
                 queueError = error.localizedDescription

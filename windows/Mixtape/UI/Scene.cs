@@ -563,9 +563,10 @@ namespace Mixtape.UI
                     w.Tag = "on";
                     var st = (ScaleTransform)w.RenderTransform;
                     var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 };
-                    st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromSeconds(0.35)) { EasingFunction = ease });
-                    st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromSeconds(0.35)) { EasingFunction = ease });
-                    w.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.25)));
+                    st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.7, 1, TimeSpan.FromSeconds(0.24)) { EasingFunction = ease });
+                    st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.7, 1, TimeSpan.FromSeconds(0.24)) { EasingFunction = ease });
+                    // visible tout de suite : le mot apparaît pile avec la voix
+                    w.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromSeconds(0.12)));
                 }
             }
         }

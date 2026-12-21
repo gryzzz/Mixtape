@@ -15,7 +15,8 @@ namespace Mixtape.UI
         private readonly StackPanel _dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         private readonly DispatcherTimer _live = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private int _step;
-        private const int StepCount = 5;
+        // Accueil en 2 écrans (bienvenue + c'est prêt) ; la recherche (2) est un bonus
+        private const int StepCount = 2;
         private Action _liveUpdate;
 
         public Onboarding(AppHost host, bool startAtSpotify)
@@ -54,14 +55,12 @@ namespace Mixtape.UI
             _liveUpdate = null;
             _page.Content = step switch
             {
-                0 => Welcome(),
-                1 => SpotifyApp(),
+                0 => SpotifyApp(),
                 2 => SpotifyLogin(),
-                3 => Screensaver(),
                 _ => Done(),
             };
             _dots.Children.Clear();
-            for (int i = 0; i < StepCount; i++)
+            for (int i = 0; i < (step < StepCount ? StepCount : 0); i++)
                 _dots.Children.Add(new Border
                 {
                     Width = i == step ? 22 : 8,
@@ -101,18 +100,10 @@ namespace Mixtape.UI
             return row;
         }
 
-        private UIElement Welcome()
-        {
-            var p = Page("🎧", L.T("Bienvenue dans Mixtape"),
-                L.T("Mixtape transforme ton bureau en écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur, grosse horloge et paroles qui s'allument mot par mot. Ça prend 1 minute à régler."));
-            p.Children.Add(Buttons(Ui.Pill(L.T("Commencer"), () => GoTo(1), true, "\uE72A")));
-            return p;
-        }
-
         private UIElement SpotifyApp()
         {
-            var p = Page("🎵", L.T("Lance un son dans Spotify"),
-                L.T("Mixtape lit ce que joue l'app Spotify de ton PC. Ouvre Spotify et lance n'importe quel morceau."));
+            var p = Page("🎧", L.T("Bienvenue dans Mixtape"),
+                L.T("Ton bureau devient un écran d'ambiance pour Spotify : pochette, halo, horloge et paroles mot par mot. Lance juste un morceau dans Spotify."));
             var status = Ui.Text("", 14, FontWeights.SemiBold);
             status.Margin = new Thickness(0, 18, 0, 0);
             p.Children.Add(status);
@@ -132,7 +123,7 @@ namespace Mixtape.UI
             };
             p.Children.Add(Buttons(
                 Ui.Pill(L.T("Ouvrir Spotify"), () => SpotifyApi.OpenUrl("spotify:"), false, "\uE768"),
-                Ui.Pill(L.T("Continuer"), () => GoTo(2), true, "\uE72A")));
+                Ui.Pill(L.T("Continuer"), () => GoTo(1), true, "\uE72A")));
             return p;
         }
 
@@ -182,27 +173,23 @@ namespace Mixtape.UI
                 Settings.Current.Save();
                 api.Connect();
             }, true, "\uE71B");
-            var buttons = Buttons(connect, Ui.Pill(api.IsConnected ? L.T("Continuer") : L.T("Passer"), () => GoTo(3), false, "\uE72A"));
+            var buttons = Buttons(connect, Ui.Pill(L.T("Retour"), () => GoTo(1), false, "\uE72A"));
             if (api.IsConnected) buttons.Children.Insert(1, Ui.Pill(L.T("Déconnecter"), () => { api.Disconnect(); GoTo(2); }, false));
             p.Children.Add(buttons);
             return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         }
 
-        private UIElement Screensaver()
-        {
-            var p = Page("🌙", L.T("Économiseur d'écran"),
-                L.T("Quand ton PC est inactif, Mixtape peut s'afficher en grand : pochette, halo, horloge et paroles. Windows ouvrira ses réglages pour que tu confirmes."));
-            p.Children.Add(Buttons(
-                Ui.Pill(L.T("Installer l'économiseur"), () => { Native.InstallScreensaver(); GoTo(4); }, true, "\uE7F4"),
-                Ui.Pill(L.T("Passer"), () => GoTo(4), false, "\uE72A")));
-            return p;
-        }
-
         private UIElement Done()
         {
             var p = Page("✨", L.T("C'est prêt !"),
-                L.T("Le fond d'écran Mixtape est derrière tes icônes. Clique sur l'icône Mixtape près de l'horloge de Windows pour le mini-lecteur et les réglages. Recherche un son n'importe quand avec ") + _host.HotKeyLabel + ".");
+                L.T("Le fond d'écran Mixtape est derrière tes icônes. Clic gauche sur l'icône Mixtape près de l'horloge pour le mini-lecteur, clic droit pour tout changer. Recherche un son avec ") + _host.HotKeyLabel + ".");
             p.Children.Add(Ui.Switch(L.T("Ouvrir au démarrage de Windows"), () => Native.LaunchAtLogin, v => Native.LaunchAtLogin = v));
+            var option = Ui.Text(L.T("En option"), 12, FontWeights.Bold, Ui.White(0.6));
+            option.Margin = new Thickness(0, 18, 0, 0);
+            p.Children.Add(option);
+            p.Children.Add(Buttons(
+                Ui.Pill(L.T("Économiseur d'écran"), () => Native.InstallScreensaver(), false, "\uE7F4"),
+                Ui.Pill(_host.Api.IsConnected ? L.T("Recherche activée ✓") : L.T("Activer la recherche"), () => GoTo(2), false, "\uE721")));
             p.Children.Add(Buttons(Ui.Pill(L.T("Terminer"), Close, true, "\uE73E")));
             return p;
         }

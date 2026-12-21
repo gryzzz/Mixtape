@@ -69,9 +69,9 @@ final class SaverModel {
     var introArtist = ""
     @ObservationIgnored private var introTask: Task<Void, Never>?
 
-    var depthActive: Bool { depthEnabled && art.cutout != nil && clockReadable }
-    var coverActive: Bool { coverEnabled && art.sharp != nil }
-    var clockReadable: Bool { ArtworkProcessing.clockStaysReadable(cutout: art.cutout) }
+    var depthActive: Bool { depthEnabled && art.cutout != nil && art.sharp != nil && subjectBounds != nil }
+    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+    var subjectBounds: CGRect? { art.cutout.flatMap { ArtworkProcessing.subjectBounds(cutout: $0) } }
 
     let glowDriver = GlowDriver()
     @ObservationIgnored private var timer: Timer?
@@ -301,16 +301,19 @@ struct SaverRootView: View {
             let cover = model.coverActive
 
             ZStack {
-                AmbientBackground(image: depth ? model.art.sharp : model.art.blurred, colors: model.colors)
+                AmbientBackground(image: model.art.blurred, colors: model.colors)
                 EdgeGlow(colors: model.colors, thickness: 120 * s, driver: model.glowDriver)
 
-                ClockView(size: (depth ? 210 : 170) * s)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, 60 * s)
-
-                // L'artiste passe devant l'horloge
-                AmbientBackground(image: depth ? model.art.cutout : nil, colors: [], foreground: true)
-                DepthShade().opacity(depth ? 1 : 0)
+                if depth, let sharp = model.art.sharp, let cutout = model.art.cutout,
+                   let subject = model.subjectBounds {
+                    // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête
+                    DepthStage(sharp: sharp, cutout: cutout, subject: subject,
+                               accent: Color(nsColor: model.colors[0]))
+                } else {
+                    ClockView(size: 170 * s)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, 60 * s)
+                }
 
                 FloatingCover(image: cover ? model.art.sharp : nil, driver: model.glowDriver)
                     .frame(width: 380 * s, height: 380 * s)
@@ -332,9 +335,9 @@ struct SaverRootView: View {
                 center(scale: s)
                     .opacity(model.introTitle == nil ? 1 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.leading, 140 * s)
+                    .padding(.leading, (depth ? 780 : 140) * s)
                     .padding(.trailing, (cover ? 500 : 140) * s)
-                    .padding(.top, 260 * s)
+                    .padding(.top, (depth ? 140 : 260) * s)
                     .padding(.bottom, 150 * s)
 
                 if let state = model.state, state.running {

@@ -13,6 +13,27 @@ namespace Mixtape.Core
     {
         public double Time;
         public string Text;
+        /// <summary>Heure de chaque mot, quand les paroles la donnent (format LRC « enrichi » : &lt;mm:ss.xx&gt;).</summary>
+        public double[] WordTimes;
+    }
+
+    /// <summary>Durée relative d'un mot chanté : à peu près son nombre de syllabes.</summary>
+    public static class SungWord
+    {
+        private const string Vowels = "aeiouyàâäéèêëîïôöùûüœæáíóúãõåøı";
+
+        public static double Weight(string word)
+        {
+            int groups = 0;
+            bool inVowel = false;
+            foreach (var c in word.ToLowerInvariant())
+            {
+                bool v = Vowels.IndexOf(c) >= 0;
+                if (v && !inVowel) groups++;
+                inVowel = v;
+            }
+            return Math.Max(1, groups);
+        }
     }
 
     public enum LyricsKind { Loading, Synced, PlainOnly, Instrumental, NotFound }
@@ -141,10 +162,49 @@ namespace Mixtape.Core
                     times.Add(m * 60 + s);
                     line = line.Substring(close + 1);
                 }
-                var text = line.Trim();
-                foreach (var t in times) raw.Add(new LyricLine { Time = t, Text = text });
+                var (text, wordTimes) = WordTags(line);
+                foreach (var t in times) raw.Add(new LyricLine { Time = t, Text = text, WordTimes = wordTimes });
             }
             return raw.OrderBy(l => l.Time).ToList();
+        }
+
+        /// <summary>Paroles « enrichies » : &lt;mm:ss.xx&gt; avant chaque mot. Texte propre + heure de chaque mot.</summary>
+        public static (string text, double[] times) WordTags(string raw)
+        {
+            if (raw.IndexOf('<') < 0) return (raw.Trim(), null);
+            var words = new List<string>();
+            var times = new List<double>();
+            double? current = null;
+            int i = 0;
+            while (i < raw.Length)
+            {
+                if (raw[i] == '<')
+                {
+                    int close = raw.IndexOf('>', i);
+                    if (close > i)
+                    {
+                        var parts = raw.Substring(i + 1, close - i - 1).Split(new[] { ':' }, 2);
+                        if (parts.Length == 2
+                            && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var m)
+                            && double.TryParse(parts[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var sec))
+                            current = m * 60 + sec;
+                        i = close + 1;
+                        continue;
+                    }
+                }
+                int end = raw.IndexOf('<', i);
+                if (end < 0) end = raw.Length;
+                if (end == i) end = i + 1;
+                foreach (var w in raw.Substring(i, end - i).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    words.Add(w);
+                    times.Add(current ?? (times.Count > 0 ? times[times.Count - 1] : 0));
+                }
+                i = end;
+            }
+            var text = string.Join(" ", words);
+            bool ok = words.Count > 0 && times.TrueForAll(t => t > 0);
+            return (text, ok ? times.ToArray() : null);
         }
     }
 
@@ -179,13 +239,40 @@ namespace Mixtape.Core
                 if (lines[mid].Time <= position) lo = mid; else hi = mid - 1;
             }
             var line = lines[lo];
-            int words = Math.Max(1, line.Text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length);
-            double nextTime = lo + 1 < lines.Count ? lines[lo + 1].Time : line.Time + 4;
-            double span = Math.Min(nextTime - line.Time, Math.Max(1.2, words * 0.42));
-            double progress = span > 0 ? Math.Clamp((position - line.Time) / span, 0, 1) : 1;
+            double? next = lo + 1 < lines.Count ? lines[lo + 1].Time : (double?)null;
             return new LyricsFrame(lo, Display(line.Text),
                 lo + 1 < lines.Count ? Display(lines[lo + 1].Text) : "",
-                (int)Math.Ceiling(words * progress));
+                LitWords(line, next, position));
+        }
+
+        /// <summary>
+        /// Combien de mots de la ligne sont déjà chantés. Avec l'heure de chaque mot : exact.
+        /// Sinon les mots se partagent le temps de la ligne selon leurs syllabes, comme quand on chante.
+        /// </summary>
+        private static int LitWords(LyricLine line, double? next, double position)
+        {
+            var words = line.Text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) return 1;
+            if (line.WordTimes != null && line.WordTimes.Length == words.Length)
+            {
+                int n = 0;
+                foreach (var t in line.WordTimes) if (t <= position) n++;
+                return Math.Max(1, n);
+            }
+            double total = 0;
+            var weights = new double[words.Length];
+            for (int k = 0; k < words.Length; k++) { weights[k] = SungWord.Weight(words[k]); total += weights[k]; }
+            double gap = (next ?? line.Time + 5) - line.Time;
+            double span = Math.Min(gap * 0.92, Math.Max(0.8, total * 0.2));
+            double elapsed = position - line.Time;
+            double start = 0;
+            int lit = 0;
+            foreach (var w in weights)
+            {
+                if (elapsed >= span * start / total) lit++; else break;
+                start += w;
+            }
+            return Math.Max(1, lit);
         }
     }
 }
