@@ -85,6 +85,13 @@ Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morce
 curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
 ```
 
+**Avec Homebrew :**
+
+```
+brew tap gryzzz/mixtape https://github.com/gryzzz/mixtape
+brew install --cask mixtape
+```
+
 **Ou à la main :**
 1. Télécharge **`Mixtape-Mac.dmg`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
 2. Glisse **Mixtape Mac** dans **Applications**.
@@ -93,6 +100,16 @@ curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | ba
 5. Les écrans d'accueil te guident pour le reste.
 
 ### Windows (10 ou 11)
+**Avec [Scoop](https://scoop.sh) :**
+
+```
+scoop bucket add mixtape https://github.com/gryzzz/mixtape
+scoop install mixtape
+```
+
+winget (`winget install gryzzz.Mixtape`) arrive bientôt.
+
+**Ou à la main :**
 1. Télécharge **`Mixtape-Windows-Setup.exe`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
 2. Si Edge dit que le fichier « n'est pas fréquemment téléchargé », clique sur **…** puis **Conserver**.
 3. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.

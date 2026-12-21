@@ -119,6 +119,13 @@ You need a music app: Spotify, Apple Music or a web player (see [Supported music
 curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
 ```
 
+**With Homebrew:**
+
+```
+brew tap gryzzz/mixtape https://github.com/gryzzz/mixtape
+brew install --cask mixtape
+```
+
 **Or by hand:**
 1. Download **`Mixtape-Mac.dmg`** from the [latest release](https://github.com/gryzzz/mixtape/releases/latest).
 2. Drag **Mixtape Mac** into **Applications**.
@@ -126,6 +133,16 @@ curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | ba
 4. Open the app. If macOS says it can't be verified, go to **System Settings › Privacy & Security** and click **Open Anyway**. Only once: the app isn't signed by Apple.
 
 ### Windows (10 or 11)
+**With [Scoop](https://scoop.sh):**
+
+```
+scoop bucket add mixtape https://github.com/gryzzz/mixtape
+scoop install mixtape
+```
+
+winget (`winget install gryzzz.Mixtape`) is coming soon.
+
+**Or by hand:**
 1. Download **`Mixtape-Windows-Setup.exe`** from the [latest release](https://github.com/gryzzz/mixtape/releases/latest).
 2. If Edge says the file "isn't commonly downloaded", click **…** then **Keep**.
 3. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The app isn't signed.
