@@ -11,7 +11,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 GROUPS = {
-    "❤️": "amour aime aimer love lover liefde hou houden coeur heart hart cheri cherie baby bebe darling",
+    "❤️": "cœur amour aime aimer love lover liefde hou houden coeur heart hart cheri cherie baby bebe darling",
     "💔": "brise broken heartbreak kapot larmes tears tranen pleure pleurer cry crying huilen",
     "🔥": "feu fire flamme flame flames brule bruler burn burning vuur hot chaud heet",
     "💸": "argent money cash oseille thune billets dollars euros geld paper bands",
@@ -39,11 +39,10 @@ GROUPS = {
     "🙏": "dieu god prie pray priere bidden",
     "💀": "mort dead dood death mourir die sterven",
     "🔫": "gun flingue arme",
-    "👀": "yeux eyes ogen regard look kijk regarde",
     "💋": "bisou kiss kus bouche lips",
     "🌹": "rose roses fleur flower bloem",
-    "🧠": "tete mind head hoofd",
-    "⏰": "temps time tijd heure clock",
+    "🧠": "cerveau brain mind",
+    "⏰": "horloge clock minuit chrono",
     "🏙️": "ville city stad rue street straat quartier hood",
     "🏠": "maison home huis thuis",
     "👻": "fantome ghost spook",
@@ -54,7 +53,6 @@ GROUPS = {
     "⚡": "eclair lightning electrique electric energie energy",
     "🌍": "monde world wereld terre earth",
     "🔑": "cle key sleutel",
-    "📱": "telephone phone telefoon",
     "🎮": "jeu game spel",
     "🍀": "chance luck geluk",
     "🖤": "noir black zwart sombre dark",
@@ -65,39 +63,129 @@ GROUPS = {
     "🐺": "loup wolf meute pack",
     "🦁": "lion leeuw",
     "🕊️": "paix peace vrede libre free vrij",
-    "💯": "vrai real echt",
     "🥶": "glace frozen",
 }
 
+# ── Rap français, argot (et un peu de rap anglais / néerlandais) ──
+RAP = {
+    "💸": "moula biff bif thunes maille lovés loves kichta liasse liasses billet flouze fric pognon tune benef racks doekoe poen",
+    "🏎️": "lambo lamborghini ferrari porsche bolide gamos mclaren",
+    "🚘": "gova bentley mercedes merco audi bmw range waggie",
+    "🏍️": "becane moto tmax bike cross kawasaki yamaha",
+    "🚨": "keuf keufs condé conde flic flics schmitt police politie gyrophare sirene",
+    "⛓️": "zonzon taule cellule mitard prison chaine chaines chains",
+    "🔒": "menottes enferme",
+    "🏚️": "bendo binks trap hall",
+    "🏙️": "tieks bloc cite teci",
+    "🤝": "frerot frero frérot khey kho poto potes reuf frere frangin bro brother broer mattie gang equipe team",
+    "👪": "mif famille family familie",
+    "👩‍👦": "daronne maman mama mere mother moeder",
+    "👨": "daron pere father vader",
+    "⛏️": "charbon charbonne charbonner grind hustle",
+    "💼": "taff taffer bosser boulot travail werk business",
+    "🌿": "beuh weed zeb joint spliff",
+    "💨": "fumee fume smoke rook",
+    "🔫": "glock kalash kalashnikov calibre shooter",
+    "😤": "seum rage haine hate haat nerveux",
+    "😩": "hess galere galère",
+    "😍": "belle jolie mignonne beaute bae shawty",
+    "👟": "baskets sneakers nike jordan requin",
+    "👜": "gucci prada vuitton dior chanel",
+    "🎙️": "studio freestyle couplet refrain",
+    "💿": "album disque platine certif",
+    "⚔️": "guerre war oorlog bataille combat",
+    "👊": "bagarre embrouille clash fight baston",
+    "🙏": "hamdoulah hamdoullah hamdulillah inchallah bismillah",
+    "🌴": "bled miami marbella palmier",
+    "🏖️": "plage vacances beach",
+    "🥃": "vodka whisky henny hennessy alcool",
+    "🍾": "teille",
+    "⌚": "rolex montre patek",
+    "🩸": "sang blood bloed",
+    "😱": "cauchemar nightmare",
+    "👶": "gosse gamin gamins enfant enfants kid kids",
+    "⚽": "foot football ballon psg",
+    "🗼": "paris",
+    "⚓": "marseille",
+    "🇧🇪": "bruxelles brussel bxl belgique",
+    "🐐": "goat chevre",
+    "🔌": "plug",
+    "😎": "sauce",
+    "📸": "insta photo snap",
+    "🥀": "seul solo alone",
+    "🔥": "lit",
+}
 
-def entries():
+for _e, _w in RAP.items():
+    GROUPS[_e] = (GROUPS.get(_e, "") + " " + _w).strip()
+
+# Mots très courants : un emoji seulement si la ligne n'a aucun mot plus fort.
+WEAK = {
+    "💯": "vrai real echt sah wallah wolla",
+    "👋": "wesh salam yo hello",
+    "👀": "yeux eyes ogen regard look kijk regarde",
+    "⏰": "temps time tijd heure",
+    "🧠": "tete head hoofd",
+    "📱": "telephone phone telefoon tel bigo portable",
+    "🌱": "vie life leven",
+}
+
+
+def key(word):
+    """Même nettoyage que dans l'app : minuscules, sans accents (œ reste œ)."""
+    import unicodedata
+    w = unicodedata.normalize("NFD", word.lower())
+    return "".join(c for c in w if not unicodedata.combining(c) and c.isalpha())
+
+
+def entries(groups=None):
     seen = {}
-    for emoji, words in GROUPS.items():
+    for emoji, words in (groups or GROUPS).items():
         for w in words.split():
-            if w not in seen:
+            w = key(w)
+            if w and w not in seen:
                 seen[w] = emoji
     return seen
 
 
-def swift(m):
+def weak_entries():
+    strong = entries()
+    return {w: e for w, e in entries(WEAK).items() if w not in strong}
+
+
+def swift(m, weak):
     body = ",\n".join(f'        "{k}": "{v}"' for k, v in sorted(m.items()))
+    wbody = ",\n".join(f'        "{k}": "{v}"' for k, v in sorted(weak.items()))
     return f'''// Fichier généré par tools/emojis.py : ne pas modifier à la main.
 import Foundation
 
-/// Mots des paroles qui font jaillir un emoji (FR / EN / NL).
+/// Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).
 enum EmojiWords {{
     static let map: [String: String] = [
 {body}
     ]
 
-    /// Le premier mot de la ligne qui a un emoji (au plus un par ligne).
+    /// Mots très courants : seulement si la ligne n'a aucun mot plus fort.
+    static let weak: [String: String] = [
+{wbody}
+    ]
+
+    private static var cache: [String: (index: Int, emoji: String)?] = [:]
+
+    /// L'emoji de la ligne (au plus un par ligne) et l'indice du mot qui le déclenche.
     static func pick(_ line: String) -> (index: Int, emoji: String)? {{
-        let words = line.split(separator: " ")
-        for (i, raw) in words.enumerated() {{
-            let w = normalize(String(raw))
-            guard w.count >= 2 else {{ continue }}
-            if let e = map[w] {{ return (i, e) }}
-            if w.count > 3, w.hasSuffix("s"), let e = map[String(w.dropLast())] {{ return (i, e) }}
+        if let hit = cache[line] {{ return hit }}
+        let words = line.split(separator: " ").map {{ normalize(String($0)) }}
+        let result = find(words, in: map) ?? find(words, in: weak)
+        if cache.count > 400 {{ cache.removeAll() }}
+        cache[line] = result
+        return result
+    }}
+
+    private static func find(_ words: [String], in table: [String: String]) -> (index: Int, emoji: String)? {{
+        for (i, w) in words.enumerated() where w.count >= 2 {{
+            if let e = table[w] {{ return (i, e) }}
+            if w.count > 3, w.hasSuffix("s"), let e = table[String(w.dropLast())] {{ return (i, e) }}
         }}
         return nil
     }}
@@ -114,8 +202,9 @@ enum EmojiWords {{
 '''
 
 
-def csharp(m):
+def csharp(m, weak):
     body = ",\n".join(f'            ["{k}"] = "{v}"' for k, v in sorted(m.items()))
+    wbody = ",\n".join(f'            ["{k}"] = "{v}"' for k, v in sorted(weak.items()))
     return f'''// Fichier généré par tools/emojis.py : ne pas modifier à la main.
 using System.Collections.Generic;
 using System.Globalization;
@@ -123,7 +212,7 @@ using System.Text;
 
 namespace Mixtape.Core
 {{
-    /// <summary>Mots des paroles qui font jaillir un emoji (FR / EN / NL).</summary>
+    /// <summary>Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).</summary>
     public static class EmojiWords
     {{
         public static readonly Dictionary<string, string> Map = new Dictionary<string, string>
@@ -131,17 +220,36 @@ namespace Mixtape.Core
 {body}
         }};
 
-        /// <summary>Le premier mot de la ligne qui a un emoji (au plus un par ligne).</summary>
+        /// <summary>Mots très courants : seulement si la ligne n'a aucun mot plus fort.</summary>
+        public static readonly Dictionary<string, string> Weak = new Dictionary<string, string>
+        {{
+{wbody}
+        }};
+
+        private static readonly Dictionary<string, (int Index, string Emoji)?> Cache = new Dictionary<string, (int, string)?>();
+
+        /// <summary>L'emoji de la ligne (au plus un par ligne) et l'indice du mot qui le déclenche.</summary>
         public static (int Index, string Emoji)? Pick(string line)
         {{
             if (string.IsNullOrEmpty(line)) return null;
-            var words = line.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+            if (Cache.TryGetValue(line, out var hit)) return hit;
+            var raw = line.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+            var words = new string[raw.Length];
+            for (int i = 0; i < raw.Length; i++) words[i] = Normalize(raw[i]);
+            var result = Find(words, Map) ?? Find(words, Weak);
+            if (Cache.Count > 400) Cache.Clear();
+            Cache[line] = result;
+            return result;
+        }}
+
+        private static (int Index, string Emoji)? Find(string[] words, Dictionary<string, string> table)
+        {{
             for (int i = 0; i < words.Length; i++)
             {{
-                var w = Normalize(words[i]);
+                var w = words[i];
                 if (w.Length < 2) continue;
-                if (Map.TryGetValue(w, out var e)) return (i, e);
-                if (w.Length > 3 && w.EndsWith("s") && Map.TryGetValue(w.Substring(0, w.Length - 1), out e)) return (i, e);
+                if (table.TryGetValue(w, out var e)) return (i, e);
+                if (w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)) return (i, e);
             }}
             return null;
         }}
@@ -175,20 +283,21 @@ def download_images():
     import subprocess
     out = os.path.join(ROOT, "windows/Mixtape/Emoji")
     os.makedirs(out, exist_ok=True)
-    for e in GROUPS:
+    for e in list(GROUPS) + list(WEAK):
         name = twemoji_name(e)
         subprocess.run(["curl", "-sSf", "-o", os.path.join(out, name + ".png"),
                         f"https://raw.githubusercontent.com/jdecked/twemoji/main/assets/72x72/{name}.png"], check=True)
-    print(f"✓ {len(GROUPS)} images")
+    print(f"✓ {len(GROUPS) + len(WEAK)} images")
 
 
 if __name__ == "__main__":
     import sys
     if "--images" in sys.argv:
         download_images()
+    weak = weak_entries()
     m = entries()
     with open(os.path.join(ROOT, "mac/Sources/Shared/EmojiWords.swift"), "w", encoding="utf-8") as f:
-        f.write(swift(m))
+        f.write(swift(m, weak))
     with open(os.path.join(ROOT, "windows/Mixtape/Core/EmojiWords.cs"), "w", encoding="utf-8") as f:
-        f.write(csharp(m))
+        f.write(csharp(m, weak))
     print(f"✓ {len(m)} mots")

@@ -538,7 +538,7 @@ struct LyricsDisplay: View {
     var emojis = true
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.08)) { context in
+        TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.05)) { context in
             // Léger décalage en avance : le mot apparaît pile avec la voix
             let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
             StackedLyricsView(data: frame, fontSize: fontSize, accent: accent, emojis: emojis)
@@ -711,7 +711,7 @@ struct StyledLyrics: View {
             LyricsDisplay(lines: lines, position: position, fontSize: 104 * scale, accent: accent,
                           paused: paused, emojis: emojis)
         case .karaoke, .minimal:
-            TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.08)) { context in
+            TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.05)) { context in
                 let frame = LyricsFrame.make(lines: lines, position: position(context.date) + 0.2)
                 if style == .karaoke {
                     KaraokeLyricsView(lines: lines, index: frame.index, litWords: frame.litWords,

@@ -45,12 +45,13 @@ and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> 
 Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on your wallpaper**, behind your windows, like a music video playing on your desk. Glance away from your work and you know exactly where you are in the song.
 
 - 🎤 **Lyrics as a show**: giant words that pop in one by one, a karaoke mode, or a minimal line at the bottom.
-- 🔥 **Emojis that react to the lyrics**: sing "fire", "love", "night" or "money" and a 🔥 ❤️ 🌙 💸 jumps out next to the word (French, English and Dutch).
+- 🔥 **Emojis that react to the lyrics**: sing "fire", "love", "night" or "money" and a 🔥 ❤️ 🌙 💸 jumps out next to the word. 500+ words in French (rap slang included: *moula*, *frérot*, *tieks*, *keufs*…), English and Dutch, one emoji per line max.
 - 💓 **Moves to the beat**: the glow and the floating 3D cover pulse to the tempo, without any screen recording permission.
 - 🎨 **Color themes**: colors from the artwork, neon, black & white, or your own color.
 - 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows. Play songs, albums, artists, playlists or add to the queue.
 - ❤️ **Like button**: add the current song to your Liked Songs in one click.
 - 🌙 **Screen saver** with the same look, **mini player** in the menu bar / system tray.
+- 🎯 **Tight sync**: positions are timestamped and corrected only when the drift is visible, with network latency compensated, so words light up on the beat.
 - 🔋 **Battery friendly**: animations pause when the desktop is hidden, an app is full screen, or Spotify has been paused for 5 minutes.
 
 ## Features

@@ -98,7 +98,12 @@ final class SpotifyPlayer {
         }
 
         var err: NSDictionary?
-        guard let result = pollScript?.executeAndReturnError(&err) else {
+        // La position renvoyée correspond au milieu de l'appel AppleScript : on note
+        // l'heure avant et après pour la dater précisément (paroles mieux synchronisées).
+        let started = Date()
+        let output = pollScript?.executeAndReturnError(&err)
+        let measuredAt = started.addingTimeInterval(Date().timeIntervalSince(started) / 2)
+        guard let result = output else {
             let code = err?[NSAppleScript.errorNumber] as? Int ?? 0
             switch code {
             case -1743: status = .notAuthorized
@@ -139,10 +144,10 @@ final class SpotifyPlayer {
 
         let playing = f[0] == "playing"
         let newPosition = Self.number(f[7])
-        let predicted = currentPosition(at: Date())
-        if playing != isPlaying || abs(predicted - newPosition) > 0.35 || changed {
+        let predicted = currentPosition(at: measuredAt)
+        if playing != isPlaying || abs(predicted - newPosition) > 0.25 || changed {
             position = newPosition
-            positionDate = Date()
+            positionDate = measuredAt
         }
         isPlaying = playing
 

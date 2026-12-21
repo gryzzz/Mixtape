@@ -60,15 +60,7 @@ namespace Mixtape.Core
             // le titre a pu être liké depuis l'app Spotify
             if (_ticks % 30 == 0) await RefreshLikedAsync();
             // Avec l'API Spotify connectée, la position est plus précise
-            if (Api != null && Api.IsConnected && _ticks % 3 == 0 && Media.Track != null)
-            {
-                try
-                {
-                    var state = await Api.PlayerState();
-                    if (state.HasValue) Media.SyncPosition(state.Value.position, state.Value.playing);
-                }
-                catch { }
-            }
+            if (_ticks % 3 == 0) await SyncFromApiAsync();
         }
 
         private async void OnTrackChanged()
@@ -81,6 +73,7 @@ namespace Mixtape.Core
             _likedUri = null;
             LikedChanged?.Invoke();
             _ = RefreshLikedSoon(track.Id);
+            _ = SyncSoon(track.Id);
 
             Lyrics = new LyricsResult { Kind = LyricsKind.Loading };
             LyricsChanged?.Invoke();
@@ -129,7 +122,50 @@ namespace Mixtape.Core
             }
         }
 
+        // ── Synchronisation précise ─────────────────────────────────
+
+        /// <summary>
+        /// Position exacte depuis l'API Spotify. On compense le temps de l'aller-retour réseau :
+        /// la position reçue date d'environ la moitié de ce temps.
+        /// </summary>
+        private async Task SyncFromApiAsync()
+        {
+            if (Api == null || !Api.IsConnected || Media.Track == null) return;
+            try
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var track = Media.Track;
+                var state = await Api.PlayerStateWithName();
+                watch.Stop();
+                if (!state.HasValue || track != Media.Track) return;
+                // Un autre appareil (téléphone…) ou un autre titre : on ne touche à rien
+                if (!SameTitle(state.Value.name, track.Title)) return;
+                double latency = Math.Min(watch.Elapsed.TotalSeconds, 2.0) / 2;
+                double pos = state.Value.position + (state.Value.playing ? latency : 0);
+                Media.SyncPosition(pos, state.Value.playing);
+            }
+            catch { }
+        }
+
         // ── J'aime ──────────────────────────────────────────────────
+
+        private static string Simple(string s) =>
+            new string((s ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+
+        private static bool SameTitle(string a, string b)
+        {
+            var x = Simple(a);
+            var y = Simple(b);
+            if (x.Length == 0 || y.Length == 0) return false;
+            return x == y || x.StartsWith(y) || y.StartsWith(x);
+        }
+
+        private async Task SyncSoon(string id)
+        {
+            // un titre qui démarre : position exacte tout de suite, sans attendre 3 s
+            await Task.Delay(700);
+            if (_currentId == id) await SyncFromApiAsync();
+        }
 
         private async Task RefreshLikedSoon(string id)
         {

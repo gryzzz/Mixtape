@@ -28,6 +28,8 @@ namespace Mixtape.Core
         private GlobalSystemMediaTransportControlsSession _session;
         private double _position;
         private DateTime _positionAt = DateTime.UtcNow;
+        // Dernière position précise reçue de l'API Spotify
+        private DateTime _apiSyncedAt = DateTime.MinValue;
         private bool _polling;
 
         public TrackInfo Track { get; private set; }
@@ -57,6 +59,7 @@ namespace Mixtape.Core
         {
             _position = seconds;
             _positionAt = DateTime.UtcNow;
+            _apiSyncedAt = DateTime.UtcNow;
             if (IsPlaying != playing)
             {
                 IsPlaying = playing;
@@ -133,7 +136,12 @@ namespace Mixtape.Core
                 }
 
                 var predicted = PositionAt(DateTime.UtcNow);
-                if (changed || playing != IsPlaying || Math.Abs(predicted - position) > 2.0)
+                // Windows met à jour la position de Spotify par à-coups : on garde notre horloge
+                // et on ne corrige que si l'écart se voit. Si l'API vient de donner une position
+                // précise, on ne corrige plus que les vrais sauts (quelqu'un a avancé le morceau).
+                bool apiFresh = (DateTime.UtcNow - _apiSyncedAt).TotalSeconds < 7;
+                double tolerance = apiFresh ? 2.0 : 0.4;
+                if (changed || playing != IsPlaying || Math.Abs(predicted - position) > tolerance)
                 {
                     _position = position;
                     _positionAt = DateTime.UtcNow;
@@ -156,6 +164,7 @@ namespace Mixtape.Core
             _position = PositionAt(DateTime.UtcNow);
             _positionAt = DateTime.UtcNow;
             IsPlaying = !IsPlaying;
+            _apiSyncedAt = DateTime.MinValue;
             StateChanged?.Invoke();
             try { await _session.TryTogglePlayPauseAsync(); } catch { }
         }

@@ -19,6 +19,7 @@ namespace Mixtape
             if (mode.StartsWith("/p")) return 0;   // petit aperçu : rien à dessiner
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            Mixtape.UI.Perf.Init();
 
             if (mode.StartsWith("/s"))
             {

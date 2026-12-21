@@ -125,9 +125,12 @@ final class SaverModel {
         return duration > 0 ? min(p, duration) : p
     }
 
+    @ObservationIgnored private var fetchStarted = Date()
+
     private func fetch() {
         guard !fetching else { return }
         fetching = true
+        fetchStarted = Date()
         LocalClient.get(port: 8899, path: "/state") { [weak self] data in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.received(data) }
@@ -149,8 +152,14 @@ final class SaverModel {
             state = nil   // force le redessin dans la bonne langue
         }
 
-        basePosition = s.position
-        baseDate = Date()
+        // La position a été mesurée vers le milieu de la requête. On ne corrige que si l'écart
+        // se voit, pour éviter que les mots « reculent » à chaque mise à jour.
+        let measuredAt = fetchStarted.addingTimeInterval(Date().timeIntervalSince(fetchStarted) / 2)
+        let predicted = position(at: measuredAt)
+        if s.playing != playing || abs(predicted - s.position) > 0.25 {
+            basePosition = s.position
+            baseDate = measuredAt
+        }
         playing = s.playing
         duration = s.duration
         bpm = s.bpm ?? 0

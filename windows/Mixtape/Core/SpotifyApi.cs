@@ -404,6 +404,21 @@ namespace Mixtape.Core
             return (p.GetDouble() / 1000.0, playing);
         }
 
+        /// <summary>Position, lecture en cours et nom du titre (pour vérifier qu'on parle du même morceau).</summary>
+        public async Task<(double position, bool playing, string name)?> PlayerStateWithName()
+        {
+            using var doc = await Send(HttpMethod.Get, "/me/player");
+            if (doc == null) return null;
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("progress_ms", out var p) || p.ValueKind != JsonValueKind.Number) return null;
+            bool playing = root.TryGetProperty("is_playing", out var ip) && ip.ValueKind == JsonValueKind.True;
+            string name = "";
+            if (root.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object
+                && item.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String)
+                name = n.GetString();
+            return (p.GetDouble() / 1000.0, playing, name);
+        }
+
         // ── Lecture du JSON ─────────────────────────────────────────
 
         private static IEnumerable<JsonElement> Items(JsonElement page) =>

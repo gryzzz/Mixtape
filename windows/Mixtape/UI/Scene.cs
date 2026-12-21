@@ -61,9 +61,13 @@ namespace Mixtape.UI
         private readonly Border _badge;
         private readonly TextBlock _badgeTitle, _badgeArtist;
 
-        private readonly DispatcherTimer _lyricsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+        // Paroles vérifiées toutes les 40 ms, juste avant l'affichage : le mot s'allume pile à temps
+        private readonly DispatcherTimer _lyricsTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
         private readonly DispatcherTimer _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        private readonly DispatcherTimer _beatTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+        private readonly DispatcherTimer _beatTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Perf.Light ? 50 : 33) };
+        // Le halo grandit avec le rythme par une échelle (pas de nouveau calcul de mise en page)
+        private readonly ScaleTransform _sTop = new ScaleTransform(1, 1), _sBottom = new ScaleTransform(1, 1),
+                                        _sLeft = new ScaleTransform(1, 1), _sRight = new ScaleTransform(1, 1);
         private readonly ScaleTransform _bounce = new ScaleTransform(1, 1);
         private bool _beating;
         private bool _frozen;
@@ -125,6 +129,10 @@ namespace Mixtape.UI
 
             // ── Halo ───────────────────────────────────────────────
             foreach (var r in new[] { _gTop, _gBottom, _gLeft, _gRight }) _glow.Children.Add(r);
+            _gTop.RenderTransformOrigin = new Point(0.5, 0); _gTop.RenderTransform = _sTop;
+            _gBottom.RenderTransformOrigin = new Point(0.5, 1); _gBottom.RenderTransform = _sBottom;
+            _gLeft.RenderTransformOrigin = new Point(0, 0.5); _gLeft.RenderTransform = _sLeft;
+            _gRight.RenderTransformOrigin = new Point(1, 0.5); _gRight.RenderTransform = _sRight;
             Children.Add(_glow);
             Ambient(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
 
@@ -139,7 +147,7 @@ namespace Mixtape.UI
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 56, 0, 0),
-                Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 3, Opacity = 0.35 },
+                Effect = Perf.Shadow(24, 3, 0.35),
                 IsHitTestVisible = false,
             };
             clock.Children.Add(_date);
@@ -172,7 +180,7 @@ namespace Mixtape.UI
             _karaoke.RenderTransform = _karaokeShift;
             _center.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _karaoke });
             _center.Children.Add(_titleCard);
-            _center.Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 };
+            _center.Effect = Perf.Shadow(12, 3, 0.45);
             _center.IsHitTestVisible = false;
             Children.Add(_center);
 
@@ -194,7 +202,7 @@ namespace Mixtape.UI
                 Margin = new Thickness(160, 0, 160, saver ? 150 : 60),
                 Visibility = Visibility.Collapsed,
                 IsHitTestVisible = false,
-                Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.4 },
+                Effect = Perf.Shadow(12, 3, 0.4),
             };
             Children.Add(_minimal);
 
@@ -212,7 +220,7 @@ namespace Mixtape.UI
             _intro.Children.Add(_introArtist);
             _intro.RenderTransformOrigin = new Point(0.5, 0.5);
             _intro.RenderTransform = _introScale;
-            _intro.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.5 };
+            _intro.Effect = Perf.Shadow(18, 3, 0.5);
             _intro.Margin = new Thickness(120, 260, 120, 140);
             Children.Add(_intro);
             _introTimer.Tick += (s2, e2) => { _introTimer.Stop(); HideIntro(); };
@@ -228,7 +236,9 @@ namespace Mixtape.UI
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 120, 90, 0),
-                Effect = new DropShadowEffect { BlurRadius = 46, ShadowDepth = 18, Direction = 270, Opacity = 0.55 },
+                Effect = Perf.Shadow(46, 18, 0.55, 270),
+                // L'ombre est dessinée une fois puis réutilisée : le rebond ne la recalcule pas
+                CacheMode = new BitmapCache { RenderAtScale = 1.25, SnapsToDevicePixels = false },
                 Opacity = 0,
                 IsHitTestVisible = false,
                 RenderTransformOrigin = new Point(0.5, 0.5),
@@ -293,17 +303,15 @@ namespace Mixtape.UI
                 }
                 double v = TempoService.Level(_np.Position, _np.Bpm, _np.BeatOffset);
                 _glow.Opacity = 0.45 + 0.55 * v;
-                double t = 120 * (0.85 + 0.4 * v);
-                _gTop.Height = t;
-                _gBottom.Height = t;
-                _gLeft.Width = t;
-                _gRight.Width = t;
+                double k = 0.85 + 0.4 * v;
+                _sTop.ScaleY = _sBottom.ScaleY = k;
+                _sLeft.ScaleX = _sRight.ScaleX = k;
                 _bounce.ScaleX = _bounce.ScaleY = 1 + 0.04 * v;
             }
             else if (_beating)
             {
                 _beating = false;
-                _gTop.Height = _gBottom.Height = _gLeft.Width = _gRight.Width = 120;
+                _sTop.ScaleY = _sBottom.ScaleY = _sLeft.ScaleX = _sRight.ScaleX = 1;
                 _bounce.ScaleX = _bounce.ScaleY = 1;
                 Ui.Animate(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
             }
