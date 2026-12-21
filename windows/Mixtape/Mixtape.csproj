@@ -24,6 +24,13 @@
   <ItemGroup>
     <Resource Include="mixtape.ico" />
     <Resource Include="Emoji\*.png" />
+    <!-- Modèle U²-Netp (Apache 2.0) pour détourer l'artiste : embarqué dans Mixtape.exe -->
+    <EmbeddedResource Include="Models\u2netp.onnx" LogicalName="Mixtape.u2netp.onnx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Exécute le modèle de détourage (CPU). La DLL native est incluse dans Mixtape.exe à la publication. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
   </ItemGroup>
 
 </Project>

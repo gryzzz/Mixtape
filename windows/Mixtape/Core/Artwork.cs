@@ -18,6 +18,17 @@ namespace Mixtape.Core
         public BitmapSource Sharp;
         public BitmapSource Blurred;
         public Color[] Colors = Array.Empty<Color>();
+
+        // ── Scène « horloge derrière l'artiste » ──
+        /// <summary>Empreinte de l'image : clé du cache du détourage.</summary>
+        public string Key;
+        /// <summary>Pochette en 320 × 320 pour le modèle de détourage.</summary>
+        public BitmapSource MaskInput;
+        /// <summary>Morceau auquel appartient cette pochette.</summary>
+        public string TrackId;
+        /// <summary>Images de la scène (null : pas d'artiste détouré, ou pas encore calculé).</summary>
+        public DepthArt Depth;
+        public bool DepthDone, DepthPending;
     }
 
     public static class ArtworkService
@@ -110,7 +121,14 @@ namespace Mixtape.Core
                 var sharp = Decode(data, 1600);
                 var blurred = Decode(data, 40);
                 var tiny = Decode(data, 32);
-                return new ArtworkResult { Sharp = sharp, Blurred = blurred, Colors = ExtractColors(tiny) };
+                BitmapSource maskInput = null;
+                try { maskInput = DecodeSquare(data, SubjectCutout.ModelSize); } catch { }
+                return new ArtworkResult
+                {
+                    Sharp = sharp, Blurred = blurred, Colors = ExtractColors(tiny),
+                    Key = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(data)),
+                    MaskInput = maskInput,
+                };
             }
             catch { return null; }
         }
@@ -122,6 +140,20 @@ namespace Mixtape.Core
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.StreamSource = new MemoryStream(data);
             bmp.DecodePixelWidth = width;
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+
+        /// <summary>Image étirée en carré (taille d'entrée du modèle de détourage).</summary>
+        private static BitmapSource DecodeSquare(byte[] data, int size)
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.StreamSource = new MemoryStream(data);
+            bmp.DecodePixelWidth = size;
+            bmp.DecodePixelHeight = size;
             bmp.EndInit();
             bmp.Freeze();
             return bmp;

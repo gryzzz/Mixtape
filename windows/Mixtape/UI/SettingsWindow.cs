@@ -181,11 +181,30 @@ namespace Mixtape.UI
                 Child = previewGrid,
             });
 
-            root.Children.Add(Card(
+            // Horloge derrière l'artiste : indisponible en mode léger (carte graphique limitée)
+            var depthSwitch = Ui.Switch(L.T("Horloge derrière l'artiste"), () => s.DepthEnabled && !Perf.Light, v =>
+            {
+                if (Perf.Light) return;
+                s.DepthEnabled = v; s.Save(); _host.ApplyDepth(); _preview?.RefreshDepth();
+                ShowTab(0);
+            });
+            if (Perf.Light) { depthSwitch.IsEnabled = false; depthSwitch.Opacity = 0.45; }
+            var art = _host.Player.Art;
+            TextBlock depthHint = null;
+            if (!Perf.Light && s.DepthEnabled && art?.Sharp != null && art.DepthDone && art.Depth == null)
+            {
+                depthHint = Ui.Text(L.T("Pas d'artiste détouré sur cette pochette : affichage classique."), 11, FontWeights.Normal, Ui.White(0.5));
+                depthHint.TextWrapping = TextWrapping.Wrap;
+                depthHint.Margin = new Thickness(8, 0, 4, 4);
+            }
+
+            root.Children.Add(Card(new UIElement[] {
                 Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }),
+                depthSwitch,
+                depthHint ?? (UIElement)new Border(),
                 Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); if (_preview != null) _preview.CoverEnabled = v; }),
                 Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
-                Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); })));
+                Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); }) }));
 
             // Thème de couleur
             var themes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };

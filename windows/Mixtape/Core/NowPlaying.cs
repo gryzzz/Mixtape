@@ -22,6 +22,8 @@ namespace Mixtape.Core
 
         public event Action TrackChanged;
         public event Action ArtworkChanged;
+        /// <summary>Le détourage de la pochette en cours est prêt (ou a échoué).</summary>
+        public event Action DepthChanged;
         public event Action LyricsChanged;
         public event Action StateChanged;
         public event Action LikedChanged;
@@ -87,8 +89,10 @@ namespace Mixtape.Core
                 var quick = await Task.Run(() => ArtworkService.Process(track.Thumbnail));
                 if (_currentId == track.Id && quick != null)
                 {
+                    quick.TrackId = track.Id;
                     Art = quick;
                     ArtworkChanged?.Invoke();
+                    EnsureDepth();
                 }
             }
 
@@ -116,10 +120,32 @@ namespace Mixtape.Core
                 var sharp = await Task.Run(() => ArtworkService.Process(hd));
                 if (_currentId == track.Id && sharp != null)
                 {
+                    sharp.TrackId = track.Id;
                     Art = sharp;
                     ArtworkChanged?.Invoke();
+                    EnsureDepth();
                 }
             }
+        }
+
+        // ── Horloge derrière l'artiste ──────────────────────────────
+
+        /// <summary>
+        /// Détoure l'artiste de la pochette en cours, une seule fois et en arrière-plan,
+        /// si le mode est activé (jamais en mode léger). Rien ne bloque l'affichage.
+        /// </summary>
+        public async void EnsureDepth()
+        {
+            var art = Art;
+            if (art == null || art.DepthDone || art.DepthPending) return;
+            if (!Settings.Current.DepthEnabled || Mixtape.UI.Perf.Light) return;
+            art.DepthPending = true;
+            DepthArt depth = null;
+            try { depth = await Task.Run(() => SubjectCutout.Prepare(art)); } catch { }
+            art.Depth = depth;
+            art.DepthDone = true;
+            art.DepthPending = false;
+            if (ReferenceEquals(Art, art)) DepthChanged?.Invoke();
         }
 
         // ── Synchronisation précise ─────────────────────────────────

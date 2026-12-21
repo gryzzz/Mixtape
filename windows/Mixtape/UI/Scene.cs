@@ -38,6 +38,24 @@ namespace Mixtape.UI
 
         private readonly TextBlock _date;
         private readonly TextBlock _time;
+        private readonly StackPanel _clock;
+
+        // ── Scène « horloge derrière l'artiste » (images pré-calculées dans SubjectCutout) ──
+        private readonly Grid _depth = new Grid { IsHitTestVisible = false, Opacity = 0, Visibility = Visibility.Collapsed };
+        private readonly Canvas _depthBack = new Canvas();
+        private readonly Canvas _depthFront = new Canvas();
+        private readonly Canvas _depthClockHost = new Canvas();
+        private readonly Image _depthBackdrop = new Image { Stretch = Stretch.Fill };
+        private readonly Image _depthShadow = new Image { Stretch = Stretch.Fill };
+        private readonly Image _depthCutout = new Image { Stretch = Stretch.Fill };
+        private readonly StackPanel _depthClock = new StackPanel();
+        private readonly TextBlock _depthDate, _depthTime;
+        private readonly ScaleTransform _breathe = new ScaleTransform(1, 1);
+        private DepthLayout.Result _depthLayout;
+        private DepthArt _shownDepth;
+        private string _shownDepthTrack;
+        private bool _shownMono;
+        private bool _depthOn;
 
         private readonly Grid _center = new Grid();
         private readonly Viewbox _lyricsBox = new Viewbox { StretchDirection = StretchDirection.DownOnly };
@@ -136,13 +154,18 @@ namespace Mixtape.UI
             Children.Add(_glow);
             Ambient(_glow, OpacityProperty, 0.55, 1.0, 2.8, true, true);
 
+            // ── Horloge derrière l'artiste ─────────────────────────
+            _depthDate = Ui.Text("", 15, FontWeights.SemiBold, Ui.White(0.8));
+            _depthTime = Ui.Text("", 176, FontWeights.SemiBold, Ui.White(), Ui.Condensed);
+            BuildDepthStage();
+
             // ── Horloge ────────────────────────────────────────────
             _date = Ui.Text("", 15, FontWeights.SemiBold, Ui.White(0.8));
             _date.HorizontalAlignment = HorizontalAlignment.Center;
             _time = Ui.Text("", 176, FontWeights.SemiBold, Ui.White(), Ui.Condensed);
             _time.HorizontalAlignment = HorizontalAlignment.Center;
             _time.Margin = new Thickness(0, -18, 0, 0);
-            var clock = new StackPanel
+            _clock = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -150,9 +173,9 @@ namespace Mixtape.UI
                 Effect = Perf.Shadow(24, 3, 0.35),
                 IsHitTestVisible = false,
             };
-            clock.Children.Add(_date);
-            clock.Children.Add(_time);
-            Children.Add(clock);
+            _clock.Children.Add(_date);
+            _clock.Children.Add(_time);
+            Children.Add(_clock);
 
             // ── Paroles / titre ────────────────────────────────────
             _nextLine = Ui.Text("", 26, FontWeights.Bold, Ui.White(0.38), Ui.Condensed);
@@ -277,7 +300,9 @@ namespace Mixtape.UI
 
             _np.TrackChanged += OnTrack;
             _np.ArtworkChanged += OnArtwork;
+            _np.DepthChanged += UpdateDepth;
             _np.LyricsChanged += OnLyrics;
+            SizeChanged += (s, e) => { LayoutDepth(); ApplyLayout(); };
             _lyricsTimer.Tick += (s, e) => UpdateLyrics();
             _clockTimer.Tick += (s, e) => UpdateClock();
             UpdateClock();
@@ -362,6 +387,7 @@ namespace Mixtape.UI
         {
             _np.TrackChanged -= OnTrack;
             _np.ArtworkChanged -= OnArtwork;
+            _np.DepthChanged -= UpdateDepth;
             _np.LyricsChanged -= OnLyrics;
             _lyricsTimer.Stop();
             _clockTimer.Stop();
@@ -369,12 +395,159 @@ namespace Mixtape.UI
             _introTimer.Stop();
         }
 
-        private bool CoverVisible => _coverEnabled && _np.Art?.Sharp != null;
+        // La pochette 3D laisse la place à la scène « horloge derrière l'artiste »
+        private bool CoverVisible => _coverEnabled && _np.Art?.Sharp != null && !_depthOn;
 
         private void ApplyLayout()
         {
+            if (_depthOn)
+            {
+                // Paroles à gauche, l'artiste et l'horloge occupent la moitié droite
+                double w = ActualWidth > 0 ? ActualWidth : (double.IsNaN(Width) ? 1512 : Width);
+                _center.Margin = new Thickness(100, 120, w * DepthLayout.StageWidth, _saver ? 170 : 140);
+                return;
+            }
             double right = CoverVisible ? 500 : 100;
             _center.Margin = new Thickness(100, 270, right, _saver ? 170 : 140);
+        }
+
+        // ── Horloge derrière l'artiste ─────────────────────────────
+
+        /// <summary>
+        /// Couches, du fond vers l'avant (comme DepthStage sur Mac) : pochette nette fondue,
+        /// voile du haut, grande horloge, ombre + artiste détouré, voiles côté paroles et en bas.
+        /// Aucun effet calculé à l'écran : masques, fondus et ombre sont déjà dans les images.
+        /// </summary>
+        private void BuildDepthStage()
+        {
+            RenderOptions.SetBitmapScalingMode(_depthBackdrop, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(_depthCutout, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(_depthShadow, BitmapScalingMode.Linear);
+            _depthBack.Children.Add(_depthBackdrop);
+            _depthFront.Children.Add(_depthShadow);
+            _depthFront.Children.Add(_depthCutout);
+            // la pochette et l'artiste « respirent » ensemble (centre réglé dans LayoutDepth)
+            _depthBack.RenderTransform = _breathe;
+            _depthFront.RenderTransform = _breathe;
+
+            _depthDate.HorizontalAlignment = HorizontalAlignment.Center;
+            _depthTime.HorizontalAlignment = HorizontalAlignment.Center;
+            _depthDate.TextTrimming = TextTrimming.None;
+            _depthTime.TextTrimming = TextTrimming.None;
+            _depthClock.Children.Add(_depthDate);
+            _depthClock.Children.Add(_depthTime);
+            _depthClock.Effect = Perf.Shadow(16, 4, 0.3, 270);
+            _depthClock.SizeChanged += (s, e) => PlaceDepthClock();
+            _depthClockHost.Children.Add(_depthClock);
+
+            // léger voile pour que l'horloge blanche se lise sur une pochette claire
+            var topVeil = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 0.5) };
+            topVeil.GradientStops.Add(new GradientStop(Color.FromArgb(71, 0, 0, 0), 0));
+            topVeil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1));
+            topVeil.Freeze();
+            // côté paroles (à gauche) : on assombrit pour qu'elles restent lisibles
+            var sideVeil = new LinearGradientBrush { StartPoint = new Point(0.58, 0.5), EndPoint = new Point(0, 0.5) };
+            sideVeil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0));
+            sideVeil.GradientStops.Add(new GradientStop(Color.FromArgb(115, 0, 0, 0), 1));
+            sideVeil.Freeze();
+            var bottomVeil = new LinearGradientBrush { StartPoint = new Point(0.5, 0.7), EndPoint = new Point(0.5, 1) };
+            bottomVeil.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0));
+            bottomVeil.GradientStops.Add(new GradientStop(Color.FromArgb(115, 0, 0, 0), 1));
+            bottomVeil.Freeze();
+
+            _depth.Children.Add(_depthBack);
+            _depth.Children.Add(new Rectangle { Fill = topVeil });
+            _depth.Children.Add(_depthClockHost);
+            _depth.Children.Add(_depthFront);
+            _depth.Children.Add(new Rectangle { Fill = sideVeil });
+            _depth.Children.Add(new Rectangle { Fill = bottomVeil });
+            Children.Add(_depth);
+
+            if (!Perf.Light)
+            {
+                Ambient(_breathe, ScaleTransform.ScaleXProperty, 1.0, 1.025, 9, true, true);
+                Ambient(_breathe, ScaleTransform.ScaleYProperty, 1.0, 1.025, 9, true, true);
+            }
+        }
+
+        private static bool DepthAllowed => Settings.Current.DepthEnabled && !Perf.Light;
+
+        /// <summary>Le réglage « Horloge derrière l'artiste » a changé.</summary>
+        public void RefreshDepth()
+        {
+            _np.EnsureDepth();
+            UpdateDepth();
+        }
+
+        /// <summary>Choisit les images à montrer et passe en douceur d'un mode à l'autre.</summary>
+        private void UpdateDepth()
+        {
+            var art = _np.Art;
+            DepthArt d = null;
+            if (DepthAllowed && art != null)
+            {
+                if (art.Depth != null) d = art.Depth;
+                // pochette HD en cours de détourage : on garde celle du même morceau en attendant
+                else if (!art.DepthDone && _shownDepth != null && art.TrackId != null && art.TrackId == _shownDepthTrack)
+                    d = _shownDepth;
+            }
+
+            bool mono = Themes.Mono;
+            if (d != null && (d != _shownDepth || mono != _shownMono))
+            {
+                _depthBackdrop.Source = mono ? d.GrayBackdrop : d.Backdrop;
+                _depthCutout.Source = mono ? d.GrayCutout : d.Cutout;
+                _depthShadow.Source = d.Shadow;
+                _shownMono = mono;
+                _shownDepthTrack = art?.TrackId;
+            }
+            _shownDepth = d;
+            LayoutDepth();
+
+            bool on = d != null;
+            if (on != _depthOn)
+            {
+                _depthOn = on;
+                if (on) _depth.Visibility = Visibility.Visible;
+                Ui.FadeTo(_depth, on ? 1 : 0, 0.6);
+                Ui.FadeTo(_clock, on ? 0 : 1, 0.6);
+            }
+            Ui.FadeTo(_cover, CoverVisible ? 1 : 0, 0.6);
+            ApplyLayout();
+        }
+
+        /// <summary>Place les couches selon DepthLayout (appelé quand la taille ou la pochette change).</summary>
+        private void LayoutDepth()
+        {
+            double W = ActualWidth, H = ActualHeight;
+            if (_shownDepth == null || W <= 0 || H <= 0) return;
+            var l = DepthLayout.Compute(W, H, _shownDepth.Subject, left: false);
+            _depthLayout = l;
+            foreach (var img in new[] { _depthBackdrop, _depthCutout, _depthShadow })
+            {
+                img.Width = l.Size;
+                img.Height = l.Size;
+                Canvas.SetLeft(img, l.X);
+                Canvas.SetTop(img, l.Y);
+            }
+            Canvas.SetTop(_depthShadow, l.Y + 8);   // ombre portée vers le bas
+            _breathe.CenterX = l.AnchorX * W;
+            _breathe.CenterY = 0.9 * H;
+
+            _depthDate.FontSize = Math.Max(9, l.Clock * 0.09);
+            _depthTime.FontSize = l.Clock;
+            _depthTime.Margin = new Thickness(0, -l.Clock * 0.1, 0, 0);
+            PlaceDepthClock();
+        }
+
+        /// <summary>Centre l'horloge sur le point calculé (sa largeur change avec l'heure).</summary>
+        private void PlaceDepthClock()
+        {
+            if (_shownDepth == null) return;
+            _depthClock.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var size = _depthClock.DesiredSize;
+            Canvas.SetLeft(_depthClock, _depthLayout.ClockX - size.Width / 2);
+            Canvas.SetTop(_depthClock, _depthLayout.ClockY - size.Height / 2);
         }
 
         // ── Mises à jour ───────────────────────────────────────────
@@ -384,8 +557,10 @@ namespace Mixtape.UI
             var now = DateTime.Now;
             var time = now.ToString("H:mm");
             if (_time.Text != time) _time.Text = time;
+            if (_depthTime.Text != time) _depthTime.Text = time;
             var date = string.Join("\u2009", now.ToString("dddd d MMMM", L.Culture).ToUpper(L.Culture).ToCharArray());
             if (_date.Text != date) _date.Text = date;
+            if (_depthDate.Text != date) _depthDate.Text = date;
         }
 
         private void OnTrack()
@@ -457,8 +632,7 @@ namespace Mixtape.UI
                 SetColors(Themes.Current(art.Colors));
             }
             else SetColors(Themes.Current(null));
-            Ui.FadeTo(_cover, CoverVisible ? 1 : 0, 0.6);
-            ApplyLayout();
+            UpdateDepth();   // s'occupe aussi de la pochette 3D et de la mise en page
         }
 
         /// <summary>Le thème de couleur a changé dans les réglages.</summary>

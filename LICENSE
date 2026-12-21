@@ -25,3 +25,13 @@ SOFTWARE.
 The emoji images in windows/Mixtape/Emoji come from Twemoji
 (https://github.com/jdecked/twemoji), copyright Twitter, Inc and other
 contributors, licensed under CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+The artist cut-out model windows/Mixtape/Models/u2netp.onnx is U²-Netp from
+U²-Net (https://github.com/xuebinqin/U-2-Net), copyright Xuebin Qin and
+contributors, licensed under the Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). The ONNX export is the one
+distributed by rembg (https://github.com/danielgatis/rembg, MIT). It is used
+unmodified.
+
+The Windows app bundles ONNX Runtime (https://github.com/microsoft/onnxruntime),
+copyright Microsoft Corporation, licensed under the MIT License.

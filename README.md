@@ -71,7 +71,7 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Add to queue, ❤️ Like | ✅ | ✅ |
 | Settings with live preview, 1-click updates | ✅ | ✅ |
 | Battery saver | ✅ | ✅ |
-| Clock behind the artist (subject cut-out) | ✅ | — |
+| Clock behind the artist (subject cut-out) | ✅ | ✅ |
 | English, Français, Nederlands | ✅ | ✅ |
 
 ## Install
@@ -131,6 +131,7 @@ Every push to `main` builds both apps on GitHub Actions. Changing the number in 
 ## Credits
 
 - Lyrics: [LRCLIB](https://lrclib.net) · Tempo: [Deezer](https://developers.deezer.com) · HD artwork: iTunes Search
+- Artist cut-out on Windows: [U²-Net](https://github.com/xuebinqin/U-2-Net) (U²-Netp model, Apache 2.0) run with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT)
 - Emoji images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Mixtape is not affiliated with Spotify. Spotify is a trademark of Spotify AB.
 
