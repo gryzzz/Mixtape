@@ -92,8 +92,17 @@ namespace Mixtape
 
         private void SetupTray()
         {
+            // La petite image du .ico (16 px, M simplifié) plutôt que l'icône 32 px réduite : plus nette
             System.Drawing.Icon icon = null;
-            try { icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath); } catch { }
+            try
+            {
+                var res = Application.GetResourceStream(new Uri("pack://application:,,,/mixtape.ico"));
+                if (res != null)
+                    using (var s = res.Stream) icon = new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize);
+            }
+            catch { }
+            if (icon == null)
+                try { icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath); } catch { }
             _tray = new Forms.NotifyIcon
             {
                 Icon = icon ?? System.Drawing.SystemIcons.Application,
