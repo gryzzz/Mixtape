@@ -654,3 +654,80 @@ struct LyricsFrame: Equatable {
         return max(1, lit)
     }
 }
+
+// MARK: - Styles « Machine à écrire » et « Clip de rap » (logique pure, reprise sur Windows)
+
+/// Machine à écrire : combien de lettres de la ligne sont déjà tapées.
+/// Chaque mot commence à s'écrire quand il s'allume (heure du mot si les paroles la donnent,
+/// sinon partage du temps de la ligne par syllabes, comme `LyricsFrame.litWords`), puis ses lettres
+/// arrivent vite (≤ 0,4 s pour le mot entier, sans déborder sur le mot suivant).
+enum Typewriter {
+    /// Texte affiché : les mots séparés par une seule espace (« ♪ » pour une ligne vide).
+    static func text(_ line: LyricLine) -> String {
+        let words = line.text.split(separator: " ").map(String.init)
+        return words.isEmpty ? "♪" : words.joined(separator: " ")
+    }
+
+    /// Heure où chaque mot commence à s'écrire, et fin de la ligne chantée.
+    static func wordStarts(_ line: LyricLine, next: Double?) -> (starts: [Double], end: Double) {
+        let words = line.text.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return ([], line.time) }
+        if let times = line.wordTimes, times.count == words.count {
+            let last = times[times.count - 1]
+            let end = max(last + 0.3, min(next ?? last + 1, last + 1))
+            return (times, end)
+        }
+        let weights = words.map { SungWord.weight($0) }
+        let total = max(0.0001, weights.reduce(0, +))
+        let gap = (next ?? line.time + 5) - line.time
+        let span = min(gap * 0.92, max(0.8, total * 0.2))
+        var starts: [Double] = []
+        var acc = 0.0
+        for w in weights {
+            starts.append(line.time + span * acc / total)
+            acc += w
+        }
+        return (starts, line.time + span)
+    }
+
+    /// Nombre de lettres (espaces comprises) de `text(line)` à afficher à `position`.
+    static func characters(_ line: LyricLine, next: Double?, position: Double) -> Int {
+        let words = line.text.split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return 1 }   // « ♪ » tout de suite
+        guard position >= line.time else { return 0 }
+        let (starts, end) = wordStarts(line, next: next)
+        var count = 0
+        for k in 0..<words.count {
+            if position < starts[k] { break }
+            if k > 0 { count += 1 }   // l'espace avant le mot
+            let length = words[k].count
+            let stop = k + 1 < words.count ? starts[k + 1] : end
+            let duration = min(0.4, max(0.04, (stop - starts[k]) * 0.85))
+            let fraction = min(1, (position - starts[k]) / duration)
+            let typed = min(length, max(1, Int((Double(length) * fraction).rounded(.up))))
+            count += typed
+            if typed < length { break }
+        }
+        return max(1, count)
+    }
+}
+
+/// Clip de rap : les mots arrivent par petits paquets (3 mots ou ~14 lettres au plus),
+/// comme les sous-titres des clips et des vidéos TikTok.
+enum RapChunk {
+    /// Mots affichés (indices dans la ligne) quand `lit` mots sont chantés :
+    /// du début du paquet du dernier mot chanté jusqu'à lui.
+    static func range(words: [String], lit: Int) -> Range<Int> {
+        guard !words.isEmpty else { return 0..<0 }
+        let last = min(words.count, max(1, lit)) - 1
+        var start = 0, count = 0, length = 0
+        for i in 0...last {
+            if count > 0 && (length + words[i].count > 14 || count >= 3) {
+                start = i; count = 0; length = 0
+            }
+            count += 1
+            length += words[i].count + 1
+        }
+        return start..<(last + 1)
+    }
+}

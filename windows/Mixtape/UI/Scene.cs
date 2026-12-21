@@ -75,6 +75,26 @@ namespace Mixtape.UI
         private readonly TranslateTransform _karaokeShift = new TranslateTransform();
         private readonly Border _minimal;
         private readonly TextBlock _minimalText;
+
+        // Style « Vague » : toute la ligne, chaque mot ondule (TranslateTransform animée, sans mise en page)
+        private readonly StackPanel _wave = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        private readonly List<TextBlock> _waveWords = new List<TextBlock>();
+        private readonly List<(TranslateTransform Move, DoubleAnimation Anim)> _waveMotion = new List<(TranslateTransform, DoubleAnimation)>();
+        private int _waveLit = -1;
+        // Style « Machine à écrire » : 4 morceaux de texte réutilisés (fini, en cours, curseur, reste invisible)
+        private readonly Border _typer;
+        private readonly TextBlock _typerText;
+        private readonly System.Windows.Documents.Run _typedDone = new System.Windows.Documents.Run(),
+            _typedNow = new System.Windows.Documents.Run(), _typedCursor = new System.Windows.Documents.Run("▏"),
+            _typedRest = new System.Windows.Documents.Run { Foreground = Brushes.Transparent };
+        private readonly Canvas _typerEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        private int _typed = -1;
+        private bool _cursorOn;
+        // Style « Clip de rap » : 3 mots au plus, en capitales, inclinés
+        private readonly StackPanel _rap = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        private readonly RotateTransform _rapTilt = new RotateTransform();
+        private int _rapStart = -1, _rapShown;
+        private IReadOnlyList<(int Index, string Emoji)> _rapPicks = new List<(int Index, string Emoji)>();
         private readonly StackPanel _intro = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0, IsHitTestVisible = false };
         private readonly TextBlock _introTitle, _introArtist;
         private readonly ScaleTransform _introScale = new ScaleTransform(1, 1);
@@ -211,6 +231,39 @@ namespace Mixtape.UI
             _center.Children.Add(_lyricsBox);
             _karaoke.RenderTransform = _karaokeShift;
             _center.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _karaoke });
+            _center.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _wave });
+
+            _typerText = new TextBlock
+            {
+                FontFamily = new FontFamily("Cascadia Mono, Consolas, Courier New"),
+                FontSize = 56,
+                FontWeight = FontWeights.Bold,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                MaxWidth = 1300,
+            };
+            _typerText.Inlines.Add(_typedDone);
+            _typerText.Inlines.Add(_typedNow);
+            _typerText.Inlines.Add(_typedCursor);
+            _typerText.Inlines.Add(_typedRest);
+            var typerGrid = new Grid();
+            typerGrid.Children.Add(_typerText);
+            typerGrid.Children.Add(_typerEmojiHost);
+            _typer = new Border
+            {
+                Child = typerGrid,
+                CornerRadius = new CornerRadius(14),
+                Background = Ui.Black(0.28),
+                Padding = new Thickness(28, 14, 28, 16),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            _center.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _typer });
+
+            _rap.RenderTransformOrigin = new Point(0.5, 0.5);
+            _rap.RenderTransform = _rapTilt;
+            _rap.Effect = Perf.Shadow(2, 6, 0.7, 290);   // ombre dure décalée, façon sous-titre de clip
+            _center.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _rap });
             _center.Children.Add(_titleCard);
             _center.Effect = Perf.Shadow(12, 3, 0.45);
             _center.IsHitTestVisible = false;
@@ -373,6 +426,7 @@ namespace Mixtape.UI
             {
                 _lyricsTimer.Stop();
                 _beatTimer.Stop();
+                foreach (var w in _waveMotion) w.Move.BeginAnimation(TranslateTransform.YProperty, null);
                 foreach (var a in _ambient)
                 {
                     if (a.target is UIElement ui) ui.BeginAnimation(a.prop, null);
@@ -382,6 +436,7 @@ namespace Mixtape.UI
             else
             {
                 foreach (var a in _ambient) Ui.Animate(a.target, a.prop, a.from, a.to, a.seconds, true, true);
+                foreach (var w in _waveMotion) w.Move.BeginAnimation(TranslateTransform.YProperty, w.Anim);
                 _beating = false;
                 _lyricsTimer.Start();
                 _beatTimer.Start();
@@ -701,7 +756,7 @@ namespace Mixtape.UI
             Ui.FadeTo(_minimal, 1, 0.6);
         }
 
-        /// <summary>Style des paroles : giant (mots géants), karaoke ou minimal (discret).</summary>
+        /// <summary>Style des paroles : giant (mots géants), karaoke, minimal (discret), wave (vague), typewriter (machine à écrire) ou rap (clip de rap).</summary>
         public void RefreshStyle()
         {
             _frame = new LyricsFrame(-2, "", "", 0);
@@ -795,6 +850,10 @@ namespace Mixtape.UI
             var style = _saver && StyleKey == "minimal" ? "karaoke" : StyleKey;
             _lyricsBox.Visibility = synced && style == "giant" ? Visibility.Visible : Visibility.Collapsed;
             _karaoke.Visibility = synced && style == "karaoke" ? Visibility.Visible : Visibility.Collapsed;
+            _wave.Visibility = synced && style == "wave" ? Visibility.Visible : Visibility.Collapsed;
+            _typer.Visibility = synced && style == "typewriter" ? Visibility.Visible : Visibility.Collapsed;
+            _rap.Visibility = synced && style == "rap" ? Visibility.Visible : Visibility.Collapsed;
+            if (style != "wave") StopWave();
             _minimal.Visibility = synced && style == "minimal" ? Visibility.Visible : Visibility.Collapsed;
             _titleCard.Visibility = synced && style != "minimal" ? Visibility.Collapsed : Visibility.Visible;
             _subtitle.Text = r?.Kind switch
@@ -813,15 +872,20 @@ namespace Mixtape.UI
         {
             var r = _np.Lyrics;
             if (r == null || r.Kind != LyricsKind.Synced || r.Lines.Count == 0) return;
-            var frame = LyricsFrame.Make(r.Lines, _np.LyricsPosition);
+            double position = _np.LyricsPosition;
+            var frame = LyricsFrame.Make(r.Lines, position);
+            var style = _saver && StyleKey == "minimal" ? "karaoke" : StyleKey;
+            // la machine à écrire avance lettre par lettre, entre deux mots : elle trie elle-même
+            if (style == "typewriter") { UpdateTypewriter(r.Lines, frame, position); return; }
             if (frame.Equals(_frame)) return;
 
             bool newLine = frame.Index != _frame.Index;
             _frame = frame;
 
-            var style = _saver && StyleKey == "minimal" ? "karaoke" : StyleKey;
             if (style == "karaoke") { UpdateKaraoke(r.Lines, frame, newLine); return; }
             if (style == "minimal") { UpdateMinimal(frame, newLine); return; }
+            if (style == "wave") { UpdateWave(frame, newLine); return; }
+            if (style == "rap") { UpdateRap(frame, newLine); return; }
 
             if (newLine) BuildLine(frame);
 
@@ -1003,6 +1067,215 @@ namespace Mixtape.UI
                 _minimal.Opacity = 0;
                 Ui.FadeTo(_minimal, 1, 0.3);
             }
+        }
+
+        // ── Style « Vague » ────────────────────────────────────────
+
+        private void StopWave()
+        {
+            foreach (var w in _waveMotion) w.Move.BeginAnimation(TranslateTransform.YProperty, null);
+            _waveMotion.Clear();
+        }
+
+        /// <summary>Vague : la ligne entière, les mots ondulent avec un léger décalage, le mot chanté en couleur.</summary>
+        private void UpdateWave(LyricsFrame frame, bool newLine)
+        {
+            if (newLine) BuildWave(frame);
+            int lit = frame.Index < 0 ? _waveWords.Count : frame.Lit;
+            if (lit == _waveLit && !newLine) return;
+            _waveLit = lit;
+            for (int i = 0; i < _waveWords.Count; i++)
+            {
+                var tb = _waveWords[i];
+                bool active = frame.Index >= 0 && i == lit - 1;
+                bool sung = i < lit;
+                string state = active ? "active" : sung ? "on" : "off";
+                if (tb.Tag as string == state) continue;
+                bool wasActive = tb.Tag as string == "active";
+                tb.Tag = state;
+                tb.Foreground = active ? _accent : Ui.White(sung ? 1 : 0.42);
+                if (active || wasActive)
+                {
+                    var grow = (ScaleTransform)((TransformGroup)tb.RenderTransform).Children[0];
+                    var to = active ? 1.12 : 1;
+                    var d = TimeSpan.FromSeconds(0.22);
+                    var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                    grow.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(to, d) { EasingFunction = ease });
+                    grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(to, d) { EasingFunction = ease });
+                }
+            }
+            if (frame.Index >= 0) FireEmojis(lit);
+        }
+
+        private void BuildWave(LyricsFrame frame)
+        {
+            StopWave();
+            _wave.Children.Clear();
+            _waveWords.Clear();
+            _waveLit = -1;
+            ResetEmoji();
+            IReadOnlyList<(int Index, string Emoji)> picks = Settings.Current.EmojisEnabled && frame.Index >= 0
+                ? EmojiWords.Picks(frame.Current) : new List<(int Index, string Emoji)>();
+            var words = frame.Current.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            StackPanel row = null;
+            int length = 0, inRow = 0;
+            for (int i = 0; i < words.Length; i++)
+            {
+                // rangées d'environ 24 lettres (5 mots au plus)
+                if (row == null || (inRow > 0 && (length + words[i].Length > 24 || inRow >= 5)))
+                {
+                    row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
+                    _wave.Children.Add(row);
+                    length = 0; inRow = 0;
+                }
+                var tb = Ui.Text(words[i], 66, FontWeights.Black, Ui.White(0.42), Ui.Condensed);
+                tb.TextTrimming = TextTrimming.None;
+                tb.Margin = new Thickness(8, 6, 8, 6);
+                var move = new TranslateTransform();
+                tb.RenderTransformOrigin = new Point(0.5, 1);
+                tb.RenderTransform = new TransformGroup { Children = { new ScaleTransform(1, 1), move } };
+                if (!Perf.Light) tb.CacheMode = new BitmapCache();
+                // monte et descend en boucle, chaque mot un peu après le précédent
+                var anim = new DoubleAnimation(4.5, -7.5, TimeSpan.FromSeconds(1.25))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    BeginTime = TimeSpan.FromSeconds(i * 0.16),
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                };
+                _waveMotion.Add((move, anim));
+                if (!_frozen) move.BeginAnimation(TranslateTransform.YProperty, anim);
+
+                int pickAt = PickAt(picks, i);
+                if (pickAt >= 0)
+                {
+                    var host = new Grid();
+                    host.Children.Add(tb);
+                    host.Children.Add(EmojiAnchor(picks[pickAt].Emoji, picks[pickAt].Index, 46, -20, -30));
+                    row.Children.Add(host);
+                }
+                else row.Children.Add(tb);
+                _waveWords.Add(tb);
+                length += words[i].Length + 1;
+                inRow++;
+            }
+            if (!_introVisible)
+            {
+                _wave.Opacity = 0;
+                Ui.FadeTo(_wave, 1, 0.3);
+            }
+        }
+
+        // ── Style « Machine à écrire » ─────────────────────────────
+
+        /// <summary>Machine à écrire : la ligne s'écrit lettre par lettre au rythme du chant, curseur qui clignote.</summary>
+        private void UpdateTypewriter(List<LyricLine> lines, LyricsFrame frame, double position)
+        {
+            bool newLine = frame.Index != _frame.Index;
+            _frame = frame;
+            var line = frame.Index >= 0 && frame.Index < lines.Count ? lines[frame.Index] : null;
+            double? next = frame.Index >= 0 && frame.Index + 1 < lines.Count ? lines[frame.Index + 1].Time : (double?)null;
+            string text = line != null ? Typewriter.Text(line) : frame.Current;
+            int typed = line != null ? Typewriter.Characters(line, next, position) : int.MaxValue;
+            bool cursor = Environment.TickCount64 / 500 % 2 == 0;
+
+            if (newLine)
+            {
+                ResetEmoji();
+                _typerEmojiHost.Children.Clear();
+                if (Settings.Current.EmojisEnabled && frame.Index >= 0)
+                {
+                    var picks = EmojiWords.Picks(frame.Current);
+                    for (int k = 0; k < picks.Count; k++)
+                    {
+                        var el = NewEmoji(picks[k].Emoji, 46, picks[k].Index);
+                        Canvas.SetLeft(el, 10 + k * 52);
+                        Canvas.SetTop(el, -34);
+                        _typerEmojiHost.Children.Add(el);
+                    }
+                }
+                if (!_introVisible)
+                {
+                    _typer.Opacity = 0;
+                    Ui.FadeTo(_typer, 1, 0.25);
+                }
+            }
+            if (frame.Index >= 0) FireEmojis(frame.Lit);
+            if (!newLine && typed == _typed && cursor == _cursorOn) return;
+            _typed = typed;
+            _cursorOn = cursor;
+
+            int length = Typewriter.Length(text);
+            int n = Math.Min(typed, length);
+            string shown = Typewriter.Prefix(text, n);
+            int cut = shown.LastIndexOf(' ') + 1;
+            // le reste de la ligne est là mais invisible : le bloc ne bouge pas pendant la frappe
+            _typedDone.Text = shown.Substring(0, cut);
+            _typedDone.Foreground = Ui.White();
+            _typedNow.Text = shown.Substring(cut);
+            _typedNow.Foreground = n >= length ? Ui.White() : _accent;
+            _typedCursor.Foreground = cursor ? _accent : Brushes.Transparent;
+            _typedRest.Text = text.Substring(shown.Length);
+        }
+
+        // ── Style « Clip de rap » ──────────────────────────────────
+
+        /// <summary>Clip de rap : 3 mots au plus, en capitales, inclinés, qui arrivent un par un avec un impact.</summary>
+        private void UpdateRap(LyricsFrame frame, bool newLine)
+        {
+            var words = frame.Current.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var (start, end) = frame.Index < 0 ? (0, words.Length) : RapChunk.Range(words, frame.Lit);
+            if (newLine || start != _rapStart)
+            {
+                _rap.Children.Clear();
+                ResetEmoji();
+                _rapStart = start;
+                _rapShown = start;
+                _rapPicks = Settings.Current.EmojisEnabled && frame.Index >= 0
+                    ? EmojiWords.Picks(frame.Current) : new List<(int Index, string Emoji)>();
+                _rapTilt.Angle = (Math.Max(frame.Index, 0) + start) % 2 == 0 ? -6 : 4;
+            }
+            for (int i = _rapShown; i < end; i++) _rap.Children.Add(RapWord(words[i], i));
+            _rapShown = Math.Max(_rapShown, end);
+            if (frame.Index >= 0) FireEmojis(frame.Lit);
+        }
+
+        private static int PickAt(IReadOnlyList<(int Index, string Emoji)> picks, int word)
+        {
+            for (int k = 0; k < picks.Count; k++) if (picks[k].Index == word) return k;
+            return -1;
+        }
+
+        private FrameworkElement RapWord(string word, int index)
+        {
+            var tb = Ui.Text(word.ToUpperInvariant(), 118, FontWeights.Black, index % 2 == 0 ? Ui.White() : _accent, Ui.Condensed);
+            tb.TextTrimming = TextTrimming.None;
+            tb.HorizontalAlignment = HorizontalAlignment.Center;
+            tb.Margin = new Thickness(0, -16, 0, -16);
+            var scale = new ScaleTransform(1.45, 1.45);
+            var shake = new TranslateTransform();
+            tb.RenderTransformOrigin = new Point(0.5, 0.5);
+            tb.RenderTransform = new TransformGroup { Children = { scale, shake } };
+            // impact : grossi puis remis à sa taille, avec une petite secousse qui s'amortit
+            var d = TimeSpan.FromSeconds(0.3);
+            var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.45, 1, d) { EasingFunction = ease });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.45, 1, d) { EasingFunction = ease });
+            var jolt = new DoubleAnimationUsingKeyFrames();
+            double a = 6;
+            jolt.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            jolt.KeyFrames.Add(new LinearDoubleKeyFrame(a, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.05))));
+            jolt.KeyFrames.Add(new LinearDoubleKeyFrame(-a * 0.7, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.11))));
+            jolt.KeyFrames.Add(new LinearDoubleKeyFrame(a * 0.4, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.18))));
+            jolt.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(d)));
+            shake.BeginAnimation(TranslateTransform.XProperty, jolt);
+
+            int pickAt = PickAt(_rapPicks, index);
+            if (pickAt < 0) return tb;
+            var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+            host.Children.Add(tb);
+            host.Children.Add(EmojiAnchor(_rapPicks[pickAt].Emoji, index, 70, -24, -10));
+            return host;
         }
 
         /// <summary>Range les mots en lignes de ~14 caractères (3 mots maximum).</summary>

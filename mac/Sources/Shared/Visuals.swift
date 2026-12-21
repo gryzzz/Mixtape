@@ -685,13 +685,17 @@ struct NowPlayingTitle: View {
 // MARK: - Styles de paroles
 
 enum LyricsStyle: String, CaseIterable, Codable {
-    case giant, karaoke, minimal
+    // Valeurs enregistrées dans les réglages : ne pas renommer les anciennes
+    case giant, karaoke, minimal, wave, typewriter, rap
 
     var title: String {
         switch self {
         case .giant: return T("Mots géants")
         case .karaoke: return T("Karaoké")
         case .minimal: return T("Discret")
+        case .wave: return T("Vague")
+        case .typewriter: return T("Machine à écrire")
+        case .rap: return T("Clip de rap")
         }
     }
 
@@ -729,14 +733,35 @@ struct StyledLyrics: View {
         case .giant:
             LyricsDisplay(lines: lines, position: { sung($0) }, fontSize: 104 * scale, accent: accent,
                           paused: paused, emojis: emojis)
-        case .karaoke, .minimal:
+        default:
             TimelineView(.periodic(from: .now, by: paused ? 3600 : 0.05)) { context in
-                let frame = LyricsFrame.make(lines: lines, position: sung(context.date))
-                if style == .karaoke {
+                let now = sung(context.date)
+                let frame = LyricsFrame.make(lines: lines, position: now)
+                switch style {
+                case .karaoke:
                     KaraokeLyricsView(lines: lines, index: frame.index, litWords: frame.litWords,
                                       scale: scale, accent: accent, emojis: emojis)
                         .equatable()
-                } else {
+                case .wave:
+                    WaveLyricsView(text: frame.current, index: frame.index, litWords: frame.litWords,
+                                   scale: scale, accent: accent, emojis: emojis, paused: paused)
+                        .equatable()
+                case .typewriter:
+                    let line = frame.index >= 0 && frame.index < lines.count ? lines[frame.index] : nil
+                    let next = frame.index + 1 < lines.count ? lines[frame.index + 1].time : nil
+                    TypewriterLyricsView(
+                        text: line.map(Typewriter.text) ?? frame.current, index: frame.index,
+                        typed: line.map { Typewriter.characters($0, next: next, position: now) } ?? Int.max,
+                        litWords: frame.litWords,
+                        // le curseur clignote deux fois par seconde (fixe en mode économie)
+                        cursorOn: paused || Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0,
+                        scale: scale, accent: accent, emojis: emojis)
+                        .equatable()
+                case .rap:
+                    RapLyricsView(text: frame.current, index: frame.index, litWords: frame.litWords,
+                                  scale: scale, accent: accent, emojis: emojis)
+                        .equatable()
+                default:
                     MinimalLyricsView(text: frame.current, index: frame.index, litWords: frame.litWords,
                                       scale: scale, accent: accent, emojis: emojis)
                         .equatable()
@@ -856,6 +881,229 @@ struct MinimalLyricsView: View, Equatable {
         .transition(.opacity.combined(with: .offset(y: 10 * scale)))
         .animation(.easeOut(duration: 0.3), value: index)
         .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
+    }
+}
+
+// MARK: - Vague : les mots ondulent doucement
+
+/// Toute la ligne est affichée ; chaque mot monte et descend avec un léger décalage,
+/// le mot chanté passe en couleur d'accent. Le mouvement est une animation en boucle
+/// (Core Animation) : pas de redessin à chaque image.
+struct WaveLyricsView: View, Equatable {
+    let text: String
+    let index: Int
+    let litWords: Int
+    let scale: CGFloat
+    let accent: Color
+    var emojis = true
+    var paused = false
+
+    /// Rangées d'environ 24 lettres (5 mots au plus).
+    private var rows: [[WordItem]] {
+        var rows: [[WordItem]] = []
+        var current: [WordItem] = []
+        var length = 0
+        for (i, word) in text.split(separator: " ").map(String.init).enumerated() {
+            if !current.isEmpty && (length + word.count > 24 || current.count >= 5) {
+                rows.append(current); current = []; length = 0
+            }
+            current.append(WordItem(index: i, word: word))
+            length += word.count + 1
+        }
+        if !current.isEmpty { rows.append(current) }
+        return rows
+    }
+
+    var body: some View {
+        let rows = self.rows
+        let size = 66 * scale
+        let picks = emojis && index >= 0 ? EmojiWords.picks(text) : []
+        VStack(spacing: 6 * scale) {
+            ForEach(0..<rows.count, id: \.self) { r in
+                HStack(spacing: size * 0.24) {
+                    ForEach(rows[r], id: \.index) { item in
+                        let sung = index < 0 || item.index < litWords
+                        let active = index >= 0 && item.index == litWords - 1
+                        WaveWord(word: item.word, delay: Double(item.index) * 0.16,
+                                 amplitude: size * 0.11, still: paused)
+                            .font(.system(size: size, weight: .black).width(.condensed))
+                            .foregroundStyle(active ? accent : Color.white.opacity(sung ? 1 : 0.42))
+                            .scaleEffect(active ? 1.12 : 1, anchor: .bottom)
+                            .animation(.easeOut(duration: 0.25), value: active)
+                            .overlay(alignment: .topTrailing) {
+                                if let pick = picks.first(where: { $0.index == item.index }) {
+                                    EmojiBurst(emoji: pick.emoji, size: size * 0.7, active: litWords > pick.index)
+                                        .offset(x: size * 0.42, y: -size * 0.42)
+                                }
+                            }
+                    }
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .multilineTextAlignment(.center)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.45), radius: 12, y: 3)
+        .id(index)
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 24 * scale)),
+                                removal: .opacity.combined(with: .offset(y: -24 * scale))))
+        .animation(.easeInOut(duration: 0.35), value: index)
+    }
+}
+
+/// Un mot qui ondule (monte puis descend, en boucle).
+private struct WaveWord: View {
+    let word: String
+    let delay: Double
+    let amplitude: CGFloat
+    var still = false
+    @State private var up = false
+
+    var body: some View {
+        Text(verbatim: word)
+            .offset(y: up ? -amplitude : amplitude * 0.6)
+            .onAppear {
+                guard !still else { return }
+                withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true).delay(delay)) { up = true }
+            }
+    }
+}
+
+// MARK: - Machine à écrire : la ligne s'écrit lettre par lettre
+
+/// Les lettres arrivent au rythme du chant (voir `Typewriter.characters`), un curseur clignote
+/// au bout. Le reste de la ligne est déjà là, transparent : le bloc ne bouge pas pendant la frappe.
+struct TypewriterLyricsView: View, Equatable {
+    let text: String
+    let index: Int
+    let typed: Int
+    let litWords: Int
+    let cursorOn: Bool
+    let scale: CGFloat
+    let accent: Color
+    var emojis = true
+
+    var body: some View {
+        let chars = Array(text)
+        let n = max(0, min(typed, chars.count))
+        let shown = String(chars[..<n])
+        let rest = String(chars[n...])
+        // le mot en cours de frappe en couleur d'accent, les mots finis en blanc
+        let cut = shown.lastIndex(of: " ").map { shown.index(after: $0) } ?? shown.startIndex
+        let done = String(shown[..<cut])
+        let typing = String(shown[cut...])
+        let finished = n >= chars.count
+        let picks = emojis && index >= 0 ? EmojiWords.picks(text) : []
+
+        (Text(verbatim: done).foregroundColor(.white)
+            + Text(verbatim: typing).foregroundColor(finished ? .white : accent)
+            + Text(verbatim: "▏").foregroundColor(cursorOn ? accent : .clear)
+            + Text(verbatim: rest).foregroundColor(.clear))
+            .font(.system(size: 56 * scale, weight: .bold, design: .monospaced))
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .minimumScaleFactor(0.45)
+            .overlay(alignment: .topTrailing) {
+                if !picks.isEmpty {
+                    HStack(spacing: 6 * scale) {
+                        ForEach(picks, id: \.self) { pick in
+                            EmojiBurst(emoji: pick.emoji, size: 46 * scale, active: litWords > pick.index)
+                        }
+                    }
+                    .offset(x: (CGFloat(picks.count) * 52 + 6) * scale, y: -30 * scale)
+                }
+            }
+            .padding(.horizontal, 28 * scale)
+            .padding(.vertical, 16 * scale)
+            .background(RoundedRectangle(cornerRadius: 14 * scale).fill(Color.black.opacity(0.28)))
+            .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
+            .id(index)
+            .transition(.opacity)
+            .animation(.easeOut(duration: 0.25), value: index)
+    }
+}
+
+// MARK: - Clip de rap : gros mots en capitales, un par un, avec un impact
+
+/// Façon sous-titres de clip / TikTok : 3 mots au plus à l'écran (voir `RapChunk`), en capitales,
+/// inclinés, blanc et couleur d'accent en alternance ; chaque mot arrive avec un petit choc.
+struct RapLyricsView: View, Equatable {
+    let text: String
+    let index: Int
+    let litWords: Int
+    let scale: CGFloat
+    let accent: Color
+    var emojis = true
+
+    var body: some View {
+        let words = text.split(separator: " ").map(String.init)
+        let chunk = index < 0 ? 0..<words.count : RapChunk.range(words: words, lit: litWords)
+        let key = "\(index)-\(chunk.lowerBound)"
+        // inclinaison qui change d'un paquet à l'autre
+        let tilt: Double = (max(index, 0) + chunk.lowerBound) % 2 == 0 ? -6 : 4
+        let picks = emojis && index >= 0 ? EmojiWords.picks(text) : []
+        let size = 118 * scale
+
+        VStack(spacing: -size * 0.16) {
+            ForEach(Array(chunk), id: \.self) { i in
+                RapWord(word: words[i].uppercased(with: L10n.locale),
+                        color: i % 2 == 0 ? .white : accent, size: size)
+                    .overlay(alignment: .topTrailing) {
+                        if let pick = picks.first(where: { $0.index == i }) {
+                            EmojiBurst(emoji: pick.emoji, size: size * 0.6, active: true)
+                                .offset(x: size * 0.4, y: -size * 0.2)
+                        }
+                    }
+            }
+        }
+        .rotationEffect(.degrees(tilt))
+        .compositingGroup()
+        // ombre dure décalée + ombre douce, comme un sous-titre de clip
+        .shadow(color: .black.opacity(0.75), radius: 0, x: 4 * scale, y: 6 * scale)
+        .shadow(color: .black.opacity(0.35), radius: 16, y: 4)
+        .id(key)
+        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+        .animation(.easeOut(duration: 0.12), value: key)
+    }
+}
+
+/// Un mot qui arrive avec un impact : grossi puis remis à sa taille, avec une petite secousse.
+private struct RapWord: View {
+    let word: String
+    let color: Color
+    let size: CGFloat
+    @State private var hit: CGFloat = 0
+
+    var body: some View {
+        Text(verbatim: word)
+            .font(.system(size: size, weight: .black).width(.condensed))
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.35)
+            .modifier(ImpactEffect(progress: hit, shake: size * 0.05))
+            .onAppear { withAnimation(.easeOut(duration: 0.3)) { hit = 1 } }
+    }
+}
+
+/// Échelle 1,45 → 1 et secousse horizontale qui s'amortit, sur une seule valeur animée.
+private struct ImpactEffect: GeometryEffect {
+    var progress: CGFloat
+    var shake: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        let rest = 1 - min(1, max(0, progress))
+        let s = 1 + 0.45 * rest
+        let dx = sin(progress * .pi * 6) * shake * rest
+        let t = CGAffineTransform(translationX: size.width / 2 + dx, y: size.height / 2)
+            .scaledBy(x: s, y: s)
+            .translatedBy(x: -size.width / 2, y: -size.height / 2)
+        return ProjectionTransform(t)
     }
 }
 

@@ -244,17 +244,20 @@ namespace Mixtape.UI
             }
             root.Children.Add(themeCard);
 
-            var styles = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var (key, label) in new[] { ("giant", L.T("Mots géants")), ("karaoke", L.T("Karaoké")), ("minimal", L.T("Discret")) })
+            // 6 styles : ils passent à la ligne s'il n'y a pas la place
+            var styles = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var key in Settings.LyricsStyles)
             {
                 var k = key;
-                styles.Children.Add(Choice(label, s.LyricsStyle == k, () =>
+                var choice = Choice(Settings.LyricsStyleName(key), s.LyricsStyle == k, () =>
                 {
                     s.LyricsStyle = k;
                     s.Save();
                     _host.ApplyLyricsStyle();
                     ShowTab(0);
-                }));
+                });
+                choice.Margin = new Thickness(0, 0, 8, 8);
+                styles.Children.Add(choice);
             }
             var styleCard = Card(Ui.Text(L.T("Style des paroles"), 13, FontWeights.SemiBold), styles);
 

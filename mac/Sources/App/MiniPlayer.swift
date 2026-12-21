@@ -97,7 +97,7 @@ struct MiniPlayerView: View {
                 Picker("", selection: Binding(get: { model.lyricsStyle }, set: { model.setLyricsStyle($0) })) {
                     ForEach(LyricsStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)   // 6 styles : trop serré en segments
                 .labelsHidden()
             }
 
