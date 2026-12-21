@@ -24,27 +24,100 @@ namespace Mixtape.UI
             ShowInTaskbar = false;
             ShowActivated = false;
             Background = Brushes.Black;
-            Left = -32000;
-            Top = -32000;
-            Width = 400;
-            Height = 300;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            // Taille de l'écran dès le départ (en unités WPF) : WPF ne la remet pas à 400 × 300 après coup
+            var b = Bounds();
+            var scale = Dpi();
+            Left = b.Left / scale;
+            Top = b.Top / scale;
+            Width = b.Width / scale;
+            Height = b.Height / scale;
             Scene = new Scene(np, saver: false) { CoverEnabled = coverEnabled };
             Content = Scene;
             SourceInitialized += (s, e) => Attach();
+            // WPF finit de placer la fenêtre après SourceInitialized : on la recale une fois affichée
+            Loaded += (s, e) => Dispatcher.BeginInvoke(new Action(Settle), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+            // Surveille : Explorer redémarré, ou plan B à garder tout au fond
+            _watch.Tick += (s, e) => Watch();
+            _watch.Start();
         }
 
-        private void Attach()
+        private readonly System.Windows.Threading.DispatcherTimer _watch =
+            new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        private bool _fallback;
+
+        private System.Drawing.Rectangle Bounds()
         {
             var screens = Forms.Screen.AllScreens;
             var screen = _screenIndex >= 0 && _screenIndex < screens.Length ? screens[_screenIndex] : Forms.Screen.PrimaryScreen;
-            var virt = Forms.SystemInformation.VirtualScreen;
-            var b = screen.Bounds;
-            var hwnd = new WindowInteropHelper(this).Handle;
-            Attached = Native.AttachToDesktop(hwnd, b.Left - virt.Left, b.Top - virt.Top, b.Width, b.Height);
+            return screen.Bounds;
+        }
+
+        private static double Dpi()
+        {
+            try
+            {
+                using var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero);
+                return Math.Max(1, g.DpiX / 96.0);
+            }
+            catch { return 1; }
+        }
+
+        private IntPtr Handle => new WindowInteropHelper(this).Handle;
+
+        private void Attach()
+        {
+            try
+            {
+                var virt = Forms.SystemInformation.VirtualScreen;
+                var b = Bounds();
+                Attached = Native.AttachToDesktop(Handle, b.Left - virt.Left, b.Top - virt.Top, b.Width, b.Height);
+            }
+            catch (Exception e)
+            {
+                Log.Error("rattachement au bureau", e);
+                Attached = false;
+            }
+            if (!Attached) Fallback();
+        }
+
+        private void Settle()
+        {
+            var b = Bounds();
+            if (Attached)
+            {
+                var virt = Forms.SystemInformation.VirtualScreen;
+                Native.Reposition(Handle, b.Left - virt.Left, b.Top - virt.Top, b.Width, b.Height);
+                if (!Native.StillAttached(Handle)) { Attached = false; Fallback(); }
+            }
+            else Native.PlaceAtBottom(Handle, b.Left, b.Top, b.Width, b.Height);
+            Log.Write($"Fond d'écran : {(Attached ? "derrière les icônes" : "plan B (tout au fond)")} {b.Width}×{b.Height}");
+        }
+
+        private void Fallback()
+        {
+            _fallback = true;
+            var b = Bounds();
+            Native.PlaceAtBottom(Handle, b.Left, b.Top, b.Width, b.Height);
+        }
+
+        private void Watch()
+        {
+            if (Handle == IntPtr.Zero) return;
+            if (_fallback) { Native.SendToBottom(Handle); return; }
+            if (Attached && !Native.StillAttached(Handle))
+            {
+                // Explorer a redémarré : on se rattache
+                Log.Write("Bureau perdu (Explorer redémarré ?) : nouveau rattachement");
+                Attach();
+                Settle();
+            }
         }
 
         protected override void OnClosed(EventArgs e)
         {
+            _watch.Stop();
             Scene.Detach();
             base.OnClosed(e);
             Native.RefreshWallpaper();
@@ -57,14 +130,14 @@ namespace Mixtape.UI
         private Point? _firstMouse;
         private readonly Scene _scene;
 
-        public SaverWindow(NowPlaying np, Forms.Screen screen, bool primary)
+        public SaverWindow(NowPlaying np, Forms.Screen screen, bool primary, bool immersive = false)
         {
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             Topmost = true;
             ShowInTaskbar = false;
             Background = Brushes.Black;
-            Cursor = Cursors.None;
+            Cursor = immersive ? Cursors.Arrow : Cursors.None;
             WindowStartupLocation = WindowStartupLocation.Manual;
 
             // Coordonnées de l'écran converties en unités WPF
@@ -81,6 +154,15 @@ namespace Mixtape.UI
             }
 
             Loaded += (s, e) => WindowState = WindowState.Maximized;
+            if (immersive)
+            {
+                // Plein écran choisi par l'utilisateur : on ne sort qu'avec Échap, F11 ou un double-clic
+                Title = "Mixtape";
+                KeyDown += (s, e) => { if (e.Key == Key.Escape || e.Key == Key.F11) Close(); };
+                MouseDoubleClick += (s, e) => Close();
+                Deactivated += (s, e) => Close();
+                return;
+            }
             MouseMove += (s, e) =>
             {
                 var p = e.GetPosition(this);
@@ -92,5 +174,11 @@ namespace Mixtape.UI
         }
 
         private static void Quit() => Application.Current.Shutdown();
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _scene?.Detach();
+            base.OnClosed(e);
+        }
     }
 }

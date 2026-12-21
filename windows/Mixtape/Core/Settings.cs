@@ -18,6 +18,10 @@ namespace Mixtape.Core
         public string ColorTheme { get; set; } = "artwork";  // artwork, neon, mono, custom
         public string CustomColor { get; set; } = "#338CFF";
         public bool EmojisEnabled { get; set; } = true;
+        /// <summary>Halo coloré sur les bords de l'écran (coupé par défaut : l'image va jusqu'aux bords)</summary>
+        public bool EdgeGlow { get; set; } = false;
+        /// <summary>Mots dont l'emoji a été retiré à la main (clic droit sur l'icône)</summary>
+        public System.Collections.Generic.List<string> EmojiBlocked { get; set; } = new System.Collections.Generic.List<string>();
         public int ScreenIndex { get; set; }
         public string Language { get; set; } = "auto";   // auto, fr, en, nl
         /// <summary>Source de la musique : « auto » (celle qui joue, Spotify d'abord) ou un service (« spotify », « deezer », « browser »…).</summary>

@@ -21,6 +21,11 @@ final class HotKey {
                modifiers: UInt32(controlKey | optionKey | cmdKey), action: action)
     }
 
+    /// ⌃⌥⌘ + F (plein écran)
+    static func fullScreen(_ action: @escaping () -> Void) -> HotKey {
+        HotKey(keyCode: UInt32(kVK_ANSI_F), modifiers: UInt32(controlKey | optionKey | cmdKey), action: action)
+    }
+
     init(keyCode: UInt32, modifiers: UInt32, action: @escaping () -> Void) {
         self.action = action
         Self.count += 1

@@ -23,9 +23,11 @@ namespace Mixtape
             // ne doit pas fermer le fond d'écran
             app.DispatcherUnhandledException += (s, e) =>
             {
-                System.Diagnostics.Debug.WriteLine(e.Exception);
+                Log.Error("interface", e.Exception);
                 e.Handled = true;
             };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("app", e.ExceptionObject as Exception ?? new Exception("?"));
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => { Log.Error("tâche", e.Exception); e.SetObserved(); };
             Mixtape.UI.Perf.Init();
 
             if (mode.StartsWith("/s"))
@@ -54,7 +56,18 @@ namespace Mixtape
             {
                 try { created = mutex.WaitOne(TimeSpan.FromSeconds(5)); } catch (AbandonedMutexException) { created = true; }
             }
-            if (!created) return 0;
+            if (!created)
+            {
+                // Mixtape tourne déjà : on lui demande d'ouvrir ses réglages au lieu de ne rien faire
+                try
+                {
+                    using var show = EventWaitHandle.OpenExisting("Mixtape.ShowSettings");
+                    show.Set();
+                }
+                catch { }
+                return 0;
+            }
+            Log.Write($"Démarrage Mixtape {typeof(Program).Assembly.GetName().Version} sur Windows {Environment.OSVersion.Version}");
 
             var host = new AppHost();
             app.Startup += (s, e) => host.Start();

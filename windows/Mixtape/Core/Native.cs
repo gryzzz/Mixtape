@@ -110,51 +110,117 @@ namespace Mixtape.Core
 
         public static IntPtr DesktopHost { get; private set; }
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetParent(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const int WS_EX_NOACTIVATE = 0x08000000;
+        private const int WS_EX_APPWINDOW = 0x00040000;
+        private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+
         /// <summary>
         /// Place une fenêtre derrière les icônes du bureau (technique « WorkerW »).
         /// Gère Windows 10/11 et le nouveau fonctionnement de Windows 11 24H2.
         /// x, y, w, h : position en pixels, relative au coin haut-gauche de l'ensemble des écrans.
+        /// Vérifie le résultat : renvoie false si la fenêtre n'est pas vraiment rattachée au bureau.
         /// </summary>
         public static bool AttachToDesktop(IntPtr hwnd, int x, int y, int w, int h)
         {
             var progman = FindWindow("Progman", null);
-            if (progman == IntPtr.Zero) return false;
+            if (progman == IntPtr.Zero) { Log.Write("Bureau : Progman introuvable"); return false; }
 
             // Demande à Explorer de créer la couche « WorkerW » derrière les icônes
             SendMessageTimeout(progman, 0x052C, new IntPtr(0xD), new IntPtr(0x1), 0, 1000, out _);
             SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0, 1000, out _);
 
-            // Ancien fonctionnement : WorkerW est une fenêtre à part, juste après celle qui contient les icônes
+            // Windows 11 24H2 et plus récent : les icônes (SHELLDLL_DefView) restent DANS Progman,
+            // et la couche WorkerW est une fille de Progman.
+            var defInProgman = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+
+            // Ancien fonctionnement : les icônes partent dans une WorkerW à part ; la couche du fond
+            // est la WorkerW suivante. On ne la cherche que dans ce cas : sur 24H2, la « WorkerW suivante »
+            // est une fenêtre cachée sans rapport (le fond d'écran devenait invisible).
             IntPtr workerw = IntPtr.Zero;
-            EnumWindows((top, _) =>
+            if (defInProgman == IntPtr.Zero)
             {
-                var shell = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
-                if (shell != IntPtr.Zero)
-                    workerw = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
-                return true;
-            }, IntPtr.Zero);
+                EnumWindows((top, _) =>
+                {
+                    if (top == progman) return true;
+                    var shell = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
+                    if (shell != IntPtr.Zero)
+                    {
+                        workerw = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
+                        return false;
+                    }
+                    return true;
+                }, IntPtr.Zero);
+            }
 
             int style = GetWindowLong(hwnd, GWL_STYLE);
             SetWindowLong(hwnd, GWL_STYLE, (style & ~WS_POPUP) | WS_CHILD);
 
-            if (workerw != IntPtr.Zero)
+            if (workerw != IntPtr.Zero && IsWindowVisible(workerw))
             {
                 SetParent(hwnd, workerw);
                 SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
                 DesktopHost = workerw;
-                return true;
+                bool ok = GetParent(hwnd) == workerw;
+                Log.Write($"Bureau : WorkerW à part → {(ok ? "ok" : "échec")}");
+                if (ok) return true;
             }
 
-            // Windows 11 24H2 : WorkerW et les icônes sont à l'intérieur de Progman
-            var defView = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+            // 24H2 : on se glisse dans Progman, juste sous les icônes
             int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
             SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
             SetLayeredWindowAttributes(hwnd, 0, 255, 0x2);
             SetParent(hwnd, progman);
-            SetWindowPos(hwnd, defView != IntPtr.Zero ? defView : IntPtr.Zero, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            var def = defInProgman != IntPtr.Zero ? defInProgman : FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+            SetWindowPos(hwnd, def != IntPtr.Zero ? def : IntPtr.Zero, x, y, w, h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW | (def != IntPtr.Zero ? 0 : SWP_NOZORDER));
+            // la couche WorkerW de Progman passe sous nous
+            var inner = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+            if (inner != IntPtr.Zero) SetWindowPos(inner, HWND_BOTTOM, 0, 0, 0, 0, 0x0001 | 0x0002 | SWP_NOACTIVATE);
             DesktopHost = progman;
-            return true;
+            bool attached = GetParent(hwnd) == progman;
+            Log.Write($"Bureau : dans Progman (icônes {(def != IntPtr.Zero ? "trouvées" : "introuvables")}) → {(attached ? "ok" : "échec")}");
+            return attached;
         }
+
+        /// <summary>Replace la fenêtre rattachée (WPF la redimensionne parfois après coup).</summary>
+        public static void Reposition(IntPtr hwnd, int x, int y, int w, int h)
+        {
+            if (DesktopHost == IntPtr.Zero) return;
+            var def = FindWindowEx(DesktopHost, IntPtr.Zero, "SHELLDLL_DefView", null);
+            SetWindowPos(hwnd, def != IntPtr.Zero ? def : IntPtr.Zero, x, y, w, h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW | (def != IntPtr.Zero ? 0 : SWP_NOZORDER));
+        }
+
+        /// <summary>Vrai si la fenêtre est toujours rattachée au bureau (Explorer peut redémarrer).</summary>
+        public static bool StillAttached(IntPtr hwnd) =>
+            DesktopHost != IntPtr.Zero && IsWindow(DesktopHost) && GetParent(hwnd) == DesktopHost;
+
+        /// <summary>
+        /// Plan B si le bureau refuse : fenêtre normale plein écran, tout au fond, sous toutes les autres,
+        /// absente d'Alt+Tab et de la barre des tâches. Les icônes du bureau sont alors cachées.
+        /// x, y, w, h en pixels écran.
+        /// </summary>
+        public static void PlaceAtBottom(IntPtr hwnd, int x, int y, int w, int h)
+        {
+            SetParent(hwnd, IntPtr.Zero);
+            int style = GetWindowLong(hwnd, GWL_STYLE);
+            SetWindowLong(hwnd, GWL_STYLE, (style & ~WS_CHILD) | WS_POPUP);
+            int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+            SetWindowLong(hwnd, GWL_EXSTYLE, (ex & ~WS_EX_APPWINDOW & ~WS_EX_LAYERED) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+            DesktopHost = IntPtr.Zero;
+            SetWindowPos(hwnd, HWND_BOTTOM, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+
+        /// <summary>Renvoie la fenêtre tout au fond (plan B), sans l'activer.</summary>
+        public static void SendToBottom(IntPtr hwnd) =>
+            SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, 0x0001 | 0x0002 | SWP_NOACTIVATE);
 
         /// <summary>Redessine le vrai fond d'écran (à la fermeture).</summary>
         public static void RefreshWallpaper()

@@ -20,6 +20,7 @@ struct AppActions {
     var openSearch: () -> Void = {}
     var closeSearch: () -> Void = {}
     var toggleWallpaper: () -> Void = {}
+    var toggleFullScreen: () -> Void = {}
     var openSaverSettings: () -> Void = {}
     var toggleLogin: () -> Void = {}
     var quit: () -> Void = {}
@@ -52,6 +53,10 @@ final class AppModel {
     private(set) var customColor: NSColor = ColorTheme.savedCustom
     // Emojis qui jaillissent avec les paroles
     private(set) var emojisEnabled: Bool = UserDefaults.standard.object(forKey: "emojisEnabled") as? Bool ?? true
+    /// Halo coloré sur les bords : coupé par défaut, l'image va jusqu'aux bords de l'écran
+    private(set) var edgeGlow: Bool = UserDefaults.standard.bool(forKey: "edgeGlow")
+    /// Plein écran : Mixtape passe par-dessus la barre des menus, le Dock et les fenêtres
+    var fullScreen = false
     // Le titre en cours est-il dans « Titres likés » ? (nil = inconnu)
     var liked: Bool?
     @ObservationIgnored private var likedTrackID = ""
@@ -245,6 +250,20 @@ final class AppModel {
         emojisEnabled = on
         UserDefaults.standard.set(on, forKey: "emojisEnabled")
     }
+
+    func setEdgeGlow(_ on: Bool) {
+        edgeGlow = on
+        UserDefaults.standard.set(on, forKey: "edgeGlow")
+    }
+
+    /// Retire l'emoji d'un mot (il ne reviendra plus) : clic droit sur le bureau.
+    func blockEmoji(word: String) {
+        EmojiWords.block(word)
+        emojiBlockVersion += 1
+    }
+
+    /// Change quand un mot perd son emoji : force le menu et les paroles à se redessiner
+    var emojiBlockVersion = 0
 
     // MARK: J'aime
 
@@ -540,6 +559,8 @@ final class AppModel {
             lyricsStyle: lyricsStyle.rawValue,
             mono: colorTheme == .mono,
             emojis: emojisEnabled,
+            edgeGlow: edgeGlow,
+            emojiBlocked: Array(EmojiWords.blocked).sorted(),
             lyricsShift: sync.shift
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)

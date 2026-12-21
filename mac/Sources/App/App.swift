@@ -106,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openSearch: { [weak self] in self?.showSearch() },
             closeSearch: { [weak self] in self?.hideSearch() },
             toggleWallpaper: { [weak self] in self?.toggleWallpaper() },
+            toggleFullScreen: { [weak self] in self?.toggleFullScreen() },
             openSaverSettings: {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.ScreenSaver-Settings.extension") {
                     NSWorkspace.shared.open(url)
@@ -125,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         nudgeKeys = [
             HotKey.lyricsNudge(forward: true) { [weak self] in self?.model.nudgeLyrics(0.1) },
             HotKey.lyricsNudge(forward: false) { [weak self] in self?.model.nudgeLyrics(-0.1) },
+            HotKey.fullScreen { [weak self] in self?.toggleFullScreen() },
         ]
 
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
@@ -201,6 +203,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: Plein écran
+
+    private var fullScreenMonitors: [Any] = []
+
+    /// Plein écran : la scène passe par-dessus les fenêtres, la barre des menus et le Dock.
+    /// On sort avec Échap, ⌃⌥⌘F, un double-clic, ou en passant à une autre app.
+    func toggleFullScreen() {
+        if model.fullScreen { exitFullScreen() } else { enterFullScreen() }
+    }
+
+    private func enterFullScreen() {
+        if wallpaper?.isVisible != true { showWallpaper() }
+        guard let window = wallpaper, let screen = targetScreen else { return }
+        popover?.performClose(nil)
+        model.fullScreen = true
+        window.level = .screenSaver
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        window.setFrame(screen.frame, display: true)
+        model.insets = EdgeInsets(top: 24, leading: 0, bottom: 24, trailing: 0)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+
+        if let keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 { self?.exitFullScreen(); return nil }   // Échap
+            return event
+        }) { fullScreenMonitors.append(keys) }
+        if let clicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] event in
+            if event.clickCount == 2 { self?.exitFullScreen(); return nil }
+            return event
+        }) { fullScreenMonitors.append(clicks) }
+        NotificationCenter.default.addObserver(self, selector: #selector(appResigned),
+                                               name: NSApplication.didResignActiveNotification, object: nil)
+        model.showToast(T("Plein écran : Échap pour sortir"))
+    }
+
+    @objc private func appResigned() {
+        if model.fullScreen { exitFullScreen() }
+    }
+
+    private func exitFullScreen() {
+        guard model.fullScreen else { return }
+        model.fullScreen = false
+        fullScreenMonitors.forEach { NSEvent.removeMonitor($0) }
+        fullScreenMonitors = []
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+        NSApp.presentationOptions = []
+        guard let window = wallpaper else { return }
+        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        if let screen = targetScreen {
+            window.setFrame(screen.frame, display: true)
+            updateInsets(for: screen)
+        }
+        window.orderFrontRegardless()
+    }
+
     private func updateInsets(for screen: NSScreen) {
         let full = screen.frame, visible = screen.visibleFrame
         model.insets = EdgeInsets(
@@ -214,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func screensChanged() {
         guard let screen = targetScreen, let window = wallpaper else { return }
         window.setFrame(screen.frame, display: true)
+        if model.fullScreen { return }
         updateInsets(for: screen)
     }
 

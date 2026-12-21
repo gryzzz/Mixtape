@@ -174,6 +174,24 @@ final class LyricsSync {
 
 extension AppModel {
     /// Position à utiliser pour les paroles : Spotify + décalages.
+    /// Les mots de la ligne en cours (et de la précédente) qui ont un emoji : pour en retirer un au clic droit.
+    var currentEmojiWords: [(word: String, emoji: String)] {
+        _ = emojiBlockVersion
+        guard case .synced(let lines) = lyrics.state, !lines.isEmpty else { return [] }
+        let pos = lyricsPosition(at: Date())
+        let index = lines.lastIndex(where: { $0.time <= pos }) ?? -1
+        var out: [(word: String, emoji: String)] = []
+        for i in [index - 1, index] where i >= 0 && i < lines.count {
+            let text = lines[i].text
+            for pick in EmojiWords.picks(text) {
+                guard let word = EmojiWords.word(at: pick.index, in: text), !word.isEmpty,
+                      !out.contains(where: { $0.word.lowercased() == word.lowercased() }) else { continue }
+                out.append((word: word, emoji: pick.emoji))
+            }
+        }
+        return out
+    }
+
     func lyricsPosition(at date: Date) -> Double {
         player.currentPosition(at: date) + sync.shift
     }

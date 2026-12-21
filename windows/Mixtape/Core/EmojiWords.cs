@@ -2958,6 +2958,34 @@ namespace Mixtape.Core
         private static readonly List<(int Index, string Emoji)> None = new List<(int, string)>();
         private static readonly Dictionary<string, List<(int Index, string Emoji)>> Cache = new Dictionary<string, List<(int, string)>>();
 
+        /// <summary>Mots dont l'emoji a été retiré à la main (gardés dans les réglages).</summary>
+        public static readonly HashSet<string> Blocked = new HashSet<string>();
+
+        /// <summary>Retire l'emoji de ce mot pour toujours. Renvoie la forme gardée.</summary>
+        public static string Block(string word)
+        {
+            var w = Normalize(word);
+            if (w.Length == 0) return w;
+            Blocked.Add(w);
+            Cache.Clear();
+            return w;
+        }
+
+        public static void SetBlocked(IEnumerable<string> words)
+        {
+            Blocked.Clear();
+            if (words != null) foreach (var w in words) Blocked.Add(w);
+            Cache.Clear();
+        }
+
+        /// <summary>Le mot (tel qu'écrit dans la ligne) qui déclenche l'emoji.</summary>
+        public static string WordAt(int index, string line)
+        {
+            var raw = (line ?? "").Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+            if (index < 0 || index >= raw.Length) return null;
+            return raw[index].Trim(',', '.', '!', '?', ';', ':', '(', ')', '"', '«', '»', '…');
+        }
+
         /// <summary>
         /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
         /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
@@ -2983,7 +3011,7 @@ namespace Mixtape.Core
             for (int i = 0; i < words.Length && result.Count < MaxPerLine; i++)
             {
                 var w = words[i];
-                if (w.Length < 2 || result.Exists(r => r.Index == i)) continue;
+                if (w.Length < 2 || Blocked.Contains(w) || result.Exists(r => r.Index == i)) continue;
                 if (!table.TryGetValue(w, out var e)
                     && !(w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)))
                     continue;

@@ -166,16 +166,21 @@ namespace Mixtape.Core
             var pixels = new byte[w * h * 4];
             bgra.CopyPixels(pixels, w * 4, 0);
 
+            // Couleur la plus VIVE de la pochette (pas la plus présente) : chaque pixel compte
+            // d'autant plus qu'il est saturé et lumineux (puissance 3), puis on pousse la couleur à fond.
             var weight = new double[12];
             var sumH = new double[12];
             var sumS = new double[12];
+            var count = new int[12];
+            int total = 0;
             for (int i = 0; i < pixels.Length; i += 4)
             {
                 double b = pixels[i] / 255.0, g = pixels[i + 1] / 255.0, r = pixels[i + 2] / 255.0;
                 double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
                 double delta = max - min;
                 double s = max == 0 ? 0 : delta / max;
-                if (s <= 0.28 || max <= 0.22 || delta <= 0) continue;
+                total++;
+                if (s <= 0.2 || max <= 0.18 || delta <= 0) continue;
                 double hue;
                 if (max == r) hue = (g - b) / delta;
                 else if (max == g) hue = 2 + (b - r) / delta;
@@ -183,27 +188,32 @@ namespace Mixtape.Core
                 hue = (hue / 6) % 1;
                 if (hue < 0) hue += 1;
                 int bin = Math.Min(11, (int)(hue * 12));
-                double wgt = s * max;
+                double v = s * max;
+                double wgt = v * v * v;
                 weight[bin] += wgt;
                 sumH[bin] += hue * wgt;
                 sumS[bin] += s * wgt;
+                count[bin]++;
             }
 
-            var ranked = Enumerable.Range(0, 12).OrderByDescending(i => weight[i]).ToList();
+            // une couleur doit couvrir au moins ~0,6 % de la pochette (pas un pixel isolé)
+            int minCount = Math.Max(3, total / 160);
+            var ranked = Enumerable.Range(0, 12).Where(i => count[i] >= minCount)
+                .OrderByDescending(i => weight[i]).ToList();
+            if (ranked.Count == 0 || weight[ranked[0]] <= 0.05) return Array.Empty<Color>();
             int first = ranked[0];
-            if (weight[first] <= 0.8) return Array.Empty<Color>();
 
             Color ColorOf(int bin) =>
-                FromHsv(sumH[bin] / weight[bin], Math.Max(0.6, Math.Min(1, sumS[bin] / weight[bin] + 0.1)), 1);
+                FromHsv(sumH[bin] / weight[bin], Math.Max(0.85, Math.Min(1, sumS[bin] / weight[bin] + 0.25)), 1);
 
             var c1 = ColorOf(first);
             foreach (var bin in ranked.Skip(1))
             {
                 int d = Math.Abs(bin - first);
-                if (Math.Min(d, 12 - d) >= 2 && weight[bin] > weight[first] * 0.12)
+                if (Math.Min(d, 12 - d) >= 2 && weight[bin] > weight[first] * 0.15)
                     return new[] { c1, ColorOf(bin) };
             }
-            return new[] { c1, FromHsv((sumH[first] / weight[first] + 0.08) % 1, 0.8, 1) };
+            return new[] { c1, FromHsv((sumH[first] / weight[first] + 0.08) % 1, 0.85, 1) };
         }
 
         public static Color FromHsv(double h, double s, double v)

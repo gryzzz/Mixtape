@@ -42,10 +42,14 @@ namespace Mixtape
 
         public async void Start()
         {
+            EmojiWords.SetBlocked(Settings.Current.EmojiBlocked);
             SetupTray();
             SetupHotKey();
-            await Player.StartAsync();
-            ApplyWallpaper();
+            ListenForSecondLaunch();
+            try { await Player.StartAsync(); }
+            catch (Exception e) { Log.Error("démarrage du lecteur", e); }
+            try { ApplyWallpaper(); }
+            catch (Exception e) { Log.Error("fond d'écran", e); }
             // Écran branché / débranché ou résolution changée : on replace le fond d'écran
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) =>
                 Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (_wallpaper != null) ApplyWallpaper(true); }));
@@ -58,6 +62,29 @@ namespace Mixtape
             _updateTimer.Tick += async (s, e) => await CheckUpdate();
             _updateTimer.Start();
             await CheckUpdate();
+        }
+
+        /// <summary>Un double-clic sur l'icône Mixtape alors qu'elle tourne déjà ouvre les réglages.</summary>
+        private void ListenForSecondLaunch()
+        {
+            try
+            {
+                var signal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "Mixtape.ShowSettings");
+                var thread = new System.Threading.Thread(() =>
+                {
+                    while (true)
+                    {
+                        signal.WaitOne();
+                        Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (_wallpaper == null || !_wallpaper.Attached) ApplyWallpaper(true);
+                            ShowSettings();
+                        }));
+                    }
+                }) { IsBackground = true, Name = "Mixtape second launch" };
+                thread.Start();
+            }
+            catch (Exception e) { Log.Error("second lancement", e); }
         }
 
         // ── Icône près de l'horloge ────────────────────────────────
@@ -100,6 +127,8 @@ namespace Mixtape
         private const int HotKeyId = 0x4D58;
         // Ctrl + Alt + Maj + → / ← : paroles du titre en cours 0,1 s plus tôt / plus tard
         private const int LyricsLaterId = 0x4D59, LyricsSoonerId = 0x4D5A;
+        private const int FullScreenId = 0x4D5B;
+        private SaverWindow _full;
 
         private void SetupHotKey()
         {
@@ -119,6 +148,21 @@ namespace Mixtape
             const uint MOD_SHIFT = 0x4, VK_LEFT = 0x25, VK_RIGHT = 0x27;
             Native.RegisterHotKey(_hotkeyWindow.Handle, LyricsSoonerId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_RIGHT);
             Native.RegisterHotKey(_hotkeyWindow.Handle, LyricsLaterId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_LEFT);
+            const uint VK_F = 0x46;
+            Native.RegisterHotKey(_hotkeyWindow.Handle, FullScreenId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_F);
+        }
+
+        /// <summary>Plein écran : Mixtape par-dessus tout, barre des tâches comprise. Échap pour sortir.</summary>
+        public void ToggleFullScreen()
+        {
+            if (_full != null) { _full.Close(); _full = null; return; }
+            var screens = Forms.Screen.AllScreens;
+            int i = Settings.Current.ScreenIndex;
+            var screen = i >= 0 && i < screens.Length ? screens[i] : Forms.Screen.PrimaryScreen;
+            _full = new SaverWindow(Player, screen, true, immersive: true);
+            _full.Closed += (s, e) => _full = null;
+            _full.Show();
+            _full.Activate();
         }
 
         /// <summary>Recule ou avance les paroles du titre en cours (mémorisé pour ce titre).</summary>
@@ -132,7 +176,12 @@ namespace Mixtape
         private IntPtr HotKeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             const int WM_HOTKEY = 0x0312;
-            if (msg == WM_HOTKEY && (wParam.ToInt32() == LyricsSoonerId || wParam.ToInt32() == LyricsLaterId))
+            if (msg == WM_HOTKEY && wParam.ToInt32() == FullScreenId)
+            {
+                ToggleFullScreen();
+                handled = true;
+            }
+            else if (msg == WM_HOTKEY && (wParam.ToInt32() == LyricsSoonerId || wParam.ToInt32() == LyricsLaterId))
             {
                 NudgeLyrics(wParam.ToInt32() == LyricsSoonerId ? 0.1 : -0.1);
                 handled = true;
@@ -213,9 +262,10 @@ namespace Mixtape
                 _wallpaper.Show();
                 if (!_wallpaper.Attached)
                 {
-                    _tray.ShowBalloonTip(4000, "Mixtape",
-                        L.T("Impossible de placer le fond d'écran derrière les icônes sur cette version de Windows."),
-                        Forms.ToolTipIcon.Warning);
+                    // Plan B déjà en place : le fond d'écran reste visible, posé tout au fond (icônes du bureau cachées)
+                    _tray.ShowBalloonTip(5000, "Mixtape",
+                        L.T("Le fond d'écran n'a pas pu passer derrière les icônes : il s'affiche quand même, sous tes fenêtres."),
+                        Forms.ToolTipIcon.Info);
                 }
             }
         }
@@ -232,6 +282,8 @@ namespace Mixtape
             if (m.Track != null && m.IsSpotify)
                 menu.Items.Add(Player.Liked == true ? L.T("Retirer de tes Titres likés") : L.T("Ajouter à tes Titres likés"),
                     null, async (s, e) => await Player.ToggleLikeAsync());
+            menu.Items.Add(_full != null ? L.T("Quitter le plein écran") : L.T("Plein écran") + "   (Ctrl+Alt+Maj+F)",
+                null, (s, e) => ToggleFullScreen());
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             // Source de la musique : automatique, ou un des services ouverts
@@ -278,6 +330,37 @@ namespace Mixtape
             {
                 st.EmojisEnabled = !st.EmojisEnabled; st.Save(); ApplyLyricsStyle();
             }) { Checked = st.EmojisEnabled });
+            // Un emoji qui n'a rien à voir avec le mot ? On le retire pour toujours
+            if (st.EmojisEnabled && Player.Lyrics?.Kind == LyricsKind.Synced && Player.Lyrics.Lines?.Count > 0)
+            {
+                var lines = Player.Lyrics.Lines;
+                double pos = Player.LyricsPosition;
+                int idx = lines.FindLastIndex(l => l.Time <= pos);
+                var remove = new Forms.ToolStripMenuItem(L.T("Retirer un emoji"));
+                var seen = new System.Collections.Generic.HashSet<string>();
+                foreach (var li in new[] { idx - 1, idx })
+                {
+                    if (li < 0 || li >= lines.Count) continue;
+                    var text = lines[li].Text;
+                    foreach (var pick in EmojiWords.Picks(text))
+                    {
+                        var word = EmojiWords.WordAt(pick.Index, text);
+                        if (string.IsNullOrEmpty(word) || !seen.Add(word.ToLowerInvariant())) continue;
+                        var w = word;
+                        remove.DropDownItems.Add(pick.Emoji + "  « " + w + " »", null, (s, e) =>
+                        {
+                            var key = EmojiWords.Block(w);
+                            if (key.Length > 0 && !st.EmojiBlocked.Contains(key)) { st.EmojiBlocked.Add(key); st.Save(); }
+                            ApplyLyricsStyle();
+                        });
+                    }
+                }
+                if (remove.DropDownItems.Count > 0) menu.Items.Add(remove);
+            }
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Halo sur les bords"), null, (s, e) =>
+            {
+                st.EdgeGlow = !st.EdgeGlow; st.Save();
+            }) { Checked = st.EdgeGlow });
             menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Horloge derrière l'artiste"), null, (s, e) =>
             {
                 st.DepthEnabled = !st.DepthEnabled; st.Save(); ApplyDepth();

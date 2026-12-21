@@ -17,7 +17,9 @@ struct WallpaperView: View {
 
         ZStack {
             AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
-            EdgeGlow(colors: model.colors, driver: model.glowDriver)
+            if model.edgeGlow {
+                EdgeGlow(colors: model.colors, driver: model.glowDriver)
+            }
 
             if depth, let sharp = model.shownArt.sharp, let analysis = model.shownArt.depth {
                 // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête
@@ -186,6 +188,17 @@ struct DesktopMenu: View {
         }
         Toggle(T("Afficher les paroles"), isOn: Binding(get: { model.showLyrics }, set: { model.showLyrics = $0 }))
         Toggle(T("Emojis avec les paroles"), isOn: Binding(get: { model.emojisEnabled }, set: { model.setEmojis($0) }))
+        // Un emoji qui n'a rien à voir ? On le retire pour ce mot, pour toujours
+        let wrong = model.currentEmojiWords
+        if model.emojisEnabled, !wrong.isEmpty {
+            Menu(T("Retirer un emoji")) {
+                ForEach(0..<wrong.count, id: \.self) { i in
+                    let item = wrong[i]
+                    Button("\(item.emoji)  « \(item.word) »") { model.blockEmoji(word: item.word) }
+                }
+            }
+        }
+        Toggle(T("Halo sur les bords"), isOn: Binding(get: { model.edgeGlow }, set: { model.setEdgeGlow($0) }))
         Toggle(T("Horloge derrière l'artiste"), isOn: Binding(get: { model.depthEnabled }, set: { model.setDepth($0) }))
         Toggle(T("Pochette 3D"), isOn: Binding(get: { model.coverEnabled }, set: { model.setCover($0) }))
 
@@ -194,6 +207,8 @@ struct DesktopMenu: View {
         if model.player.isSpotify {
             Button(T("Rechercher…")) { model.actions.openSearch() }
         }
+        Button(model.fullScreen ? T("Quitter le plein écran") : T("Plein écran")) { model.actions.toggleFullScreen() }
+            .keyboardShortcut("f", modifiers: [.control, .option, .command])
         Button(T("Réglages…")) { model.actions.openPreferences() }
         Button(T("Masquer le fond d'écran")) { model.actions.toggleWallpaper() }
     }
@@ -212,7 +227,9 @@ struct PreviewScene: View {
             let cover = model.coverActive
             ZStack {
                 AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
-                EdgeGlow(colors: model.colors, thickness: 120 * s)
+                if model.edgeGlow {
+                    EdgeGlow(colors: model.colors, thickness: 120 * s)
+                }
                 if depth, let sharp = model.shownArt.sharp, let analysis = model.shownArt.depth {
                     DepthStage(sharp: sharp, blurred: model.shownArt.blurred, depth: analysis,
                                accent: model.palette[0])

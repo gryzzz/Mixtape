@@ -124,6 +124,8 @@ struct PreferencesView: View {
                    { model.beatEnabled }, { model.setBeat($0) })
             toggle(T("Emojis avec les paroles"), "face.smiling",
                    { model.emojisEnabled }, { model.setEmojis($0) })
+            toggle(T("Halo sur les bords"), "rectangle.dashed",
+                   { model.edgeGlow }, { model.setEdgeGlow($0) })
         }
 
         card {

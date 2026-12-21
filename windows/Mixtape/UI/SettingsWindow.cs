@@ -204,6 +204,7 @@ namespace Mixtape.UI
                 depthHint ?? (UIElement)new Border(),
                 Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); if (_preview != null) _preview.CoverEnabled = v; }),
                 Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
+                Ui.Switch(L.T("Halo sur les bords"), () => s.EdgeGlow, v => { s.EdgeGlow = v; s.Save(); }),
                 Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); }) }));
 
             // Thème de couleur

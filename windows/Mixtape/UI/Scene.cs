@@ -327,6 +327,8 @@ namespace Mixtape.UI
         /// <summary>Halo et pochette 3D au rythme (tempo Deezer). En pause : tout se calme.</summary>
         private void BeatTick()
         {
+            var glowShown = Settings.Current.EdgeGlow ? Visibility.Visible : Visibility.Collapsed;
+            if (_glow.Visibility != glowShown) _glow.Visibility = glowShown;
             bool active = Settings.Current.BeatEnabled && _np.Bpm > 0 && _np.Media.IsPlaying;
             if (active)
             {

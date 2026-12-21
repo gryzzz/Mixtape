@@ -59,6 +59,7 @@ final class SaverModel {
     var connected = true
     var art: ProcessedArtwork = .empty
     var emojisEnabled = true
+    var edgeGlow = false
     @ObservationIgnored private var rawArt: ProcessedArtwork = .empty
     @ObservationIgnored private var mono = false
     var colors: [NSColor] = Palette.defaultColors
@@ -182,6 +183,8 @@ final class SaverModel {
         if let d = s.depth, d != depthEnabled { depthEnabled = d }
         if let c = s.cover, c != coverEnabled { coverEnabled = c }
         if let e = s.emojis, e != emojisEnabled { emojisEnabled = e }
+        if let g = s.edgeGlow, g != edgeGlow { edgeGlow = g }
+        if let b = s.emojiBlocked { EmojiWords.setBlocked(b) }
         let wantMono = s.mono ?? false
         if wantMono != mono {
             mono = wantMono
@@ -325,7 +328,9 @@ struct SaverRootView: View {
 
             ZStack {
                 AmbientBackground(image: model.art.blurred, colors: model.colors)
-                EdgeGlow(colors: model.colors, thickness: 120 * s, driver: model.glowDriver)
+                if model.edgeGlow {
+                    EdgeGlow(colors: model.colors, thickness: 120 * s, driver: model.glowDriver)
+                }
 
                 if depth, let sharp = model.art.sharp, let analysis = model.art.depth {
                     // La pochette en scène : l'artiste sort du cadre, l'horloge derrière sa tête

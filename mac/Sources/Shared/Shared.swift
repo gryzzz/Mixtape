@@ -74,6 +74,10 @@ struct SharedState: Codable, Equatable {
     var mono: Bool?
     /// Emojis qui jaillissent avec les paroles
     var emojis: Bool?
+    /// Halo coloré sur les bords de l'écran
+    var edgeGlow: Bool?
+    /// Mots dont l'emoji a été retiré à la main
+    var emojiBlocked: [String]?
     /// Décalage des paroles en secondes (réglage manuel + latence de la sortie audio)
     var lyricsShift: Double?
 }
@@ -512,16 +516,21 @@ enum ArtworkProcessing {
         }
         guard drawn else { return [] }
 
+        // Couleur la plus VIVE de la pochette (pas la plus présente) : chaque pixel compte
+        // d'autant plus qu'il est saturé et lumineux (puissance 3), puis on pousse la couleur à fond.
         var weight = [Double](repeating: 0, count: 12)
         var sumH = [Double](repeating: 0, count: 12)
         var sumS = [Double](repeating: 0, count: 12)
+        var count = [Int](repeating: 0, count: 12)
+        var total = 0
 
         for i in stride(from: 0, to: pixels.count, by: 4) {
             let r = Double(pixels[i]) / 255, g = Double(pixels[i + 1]) / 255, b = Double(pixels[i + 2]) / 255
             let maxC = max(r, g, b), minC = min(r, g, b)
             let delta = maxC - minC
             let s = maxC == 0 ? 0 : delta / maxC
-            guard s > 0.28, maxC > 0.22, delta > 0 else { continue }
+            total += 1
+            guard s > 0.2, maxC > 0.18, delta > 0 else { continue }
             var hue: Double
             if maxC == r { hue = (g - b) / delta }
             else if maxC == g { hue = 2 + (b - r) / delta }
@@ -529,25 +538,29 @@ enum ArtworkProcessing {
             hue = (hue / 6).truncatingRemainder(dividingBy: 1)
             if hue < 0 { hue += 1 }
             let bin = min(11, Int(hue * 12))
-            let wgt = s * maxC
+            let v = s * maxC
+            let wgt = v * v * v
             weight[bin] += wgt
             sumH[bin] += hue * wgt
             sumS[bin] += s * wgt
+            count[bin] += 1
         }
 
-        let ranked = weight.indices.sorted { weight[$0] > weight[$1] }
-        guard let first = ranked.first, weight[first] > 0.8 else { return [] }
+        // une couleur doit couvrir au moins ~0,6 % de la pochette (pas un pixel isolé)
+        let minCount = max(3, total / 160)
+        let ranked = weight.indices.filter { count[$0] >= minCount }.sorted { weight[$0] > weight[$1] }
+        guard let first = ranked.first, weight[first] > 0.05 else { return [] }
 
         func color(_ bin: Int) -> NSColor {
             let hue = sumH[bin] / weight[bin]
-            let sat = max(0.6, min(1, sumS[bin] / weight[bin] + 0.1))
+            let sat = max(0.85, min(1, sumS[bin] / weight[bin] + 0.25))
             return NSColor(hue: CGFloat(hue), saturation: CGFloat(sat), brightness: 1, alpha: 1)
         }
 
         let c1 = color(first)
         let second = ranked.dropFirst().first(where: { bin in
             let d = abs(bin - first)
-            return min(d, 12 - d) >= 2 && weight[bin] > weight[first] * 0.12
+            return min(d, 12 - d) >= 2 && weight[bin] > weight[first] * 0.15
         })
         if let second { return [c1, color(second)] }
 

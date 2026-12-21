@@ -198,6 +198,33 @@ enum EmojiWords {{
 
     private static var cache: [String: [EmojiPick]] = [:]
 
+    /// Mots dont l'emoji a été retiré à la main (clic droit sur le bureau) : gardés dans les réglages.
+    private(set) static var blocked: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "emojiBlocked") ?? [])
+
+    /// Retire l'emoji de ce mot pour toujours (la forme normalisée est gardée).
+    static func block(_ word: String) {{
+        let w = normalize(word)
+        guard !w.isEmpty else {{ return }}
+        blocked.insert(w)
+        UserDefaults.standard.set(Array(blocked).sorted(), forKey: "emojiBlocked")
+        cache.removeAll()
+    }}
+
+    /// L'économiseur d'écran reçoit la liste de l'app (il n'a pas les mêmes réglages).
+    static func setBlocked(_ words: [String]) {{
+        let set = Set(words)
+        guard set != blocked else {{ return }}
+        blocked = set
+        cache.removeAll()
+    }}
+
+    /// Le mot (tel qu'écrit dans la ligne) qui déclenche cet emoji.
+    static func word(at index: Int, in line: String) -> String? {{
+        let raw = line.split(separator: " ").map(String.init)
+        guard index >= 0, index < raw.count else {{ return nil }}
+        return raw[index].trimmingCharacters(in: .punctuationCharacters.union(.symbols))
+    }}
+
     /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
     /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
     static func picks(_ line: String) -> [EmojiPick] {{
@@ -213,7 +240,7 @@ enum EmojiWords {{
     }}
 
     private static func collect(_ words: [String], from table: [String: String], into out: inout [EmojiPick]) {{
-        for (i, w) in words.enumerated() where w.count >= 2 {{
+        for (i, w) in words.enumerated() where w.count >= 2 && !blocked.contains(w) {{
             if out.count >= maxPerLine {{ return }}
             if out.contains(where: {{ $0.index == i }}) {{ continue }}
             var hit = table[w]
@@ -266,6 +293,34 @@ namespace Mixtape.Core
         private static readonly List<(int Index, string Emoji)> None = new List<(int, string)>();
         private static readonly Dictionary<string, List<(int Index, string Emoji)>> Cache = new Dictionary<string, List<(int, string)>>();
 
+        /// <summary>Mots dont l'emoji a été retiré à la main (gardés dans les réglages).</summary>
+        public static readonly HashSet<string> Blocked = new HashSet<string>();
+
+        /// <summary>Retire l'emoji de ce mot pour toujours. Renvoie la forme gardée.</summary>
+        public static string Block(string word)
+        {{
+            var w = Normalize(word);
+            if (w.Length == 0) return w;
+            Blocked.Add(w);
+            Cache.Clear();
+            return w;
+        }}
+
+        public static void SetBlocked(IEnumerable<string> words)
+        {{
+            Blocked.Clear();
+            if (words != null) foreach (var w in words) Blocked.Add(w);
+            Cache.Clear();
+        }}
+
+        /// <summary>Le mot (tel qu'écrit dans la ligne) qui déclenche l'emoji.</summary>
+        public static string WordAt(int index, string line)
+        {{
+            var raw = (line ?? "").Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+            if (index < 0 || index >= raw.Length) return null;
+            return raw[index].Trim(',', '.', '!', '?', ';', ':', '(', ')', '"', '«', '»', '…');
+        }}
+
         /// <summary>
         /// Les emojis de la ligne, dans l'ordre des mots qui les déclenchent.
         /// Les mots forts passent d'abord ; les mots courants complètent s'il reste de la place.
@@ -291,7 +346,7 @@ namespace Mixtape.Core
             for (int i = 0; i < words.Length && result.Count < MaxPerLine; i++)
             {{
                 var w = words[i];
-                if (w.Length < 2 || result.Exists(r => r.Index == i)) continue;
+                if (w.Length < 2 || Blocked.Contains(w) || result.Exists(r => r.Index == i)) continue;
                 if (!table.TryGetValue(w, out var e)
                     && !(w.Length > 3 && w.EndsWith("s") && table.TryGetValue(w.Substring(0, w.Length - 1), out e)))
                     continue;
