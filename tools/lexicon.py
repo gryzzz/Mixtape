@@ -350,6 +350,13 @@ REMOVE |= NEVER
 # Ils passent AVANT tout le reste.
 # ════════════════════════════════════════════════════════════════════════
 DROP = {
+    "singe": "peut servir d'insulte raciste", "monkey": "peut servir d'insulte raciste", "monkeys": "peut servir d'insulte raciste",
+    "gorille": "peut servir d'insulte raciste", "gorilla": "peut servir d'insulte raciste", "gorillas": "peut servir d'insulte raciste",
+    "noir": "peut désigner une personne", "black": "peut désigner une personne", "zwart": "peut désigner une personne",
+    "leave": "« leave » = partir, pas une rupture", "leaving": "« leaving » = partir, pas une rupture",
+    "balle": "ballon, franc ou munition", "mine": "« mine » (en) = à moi", "bombe": "arme ou compliment",
+    "tombe": "tomber ou tombe", "tomber": "trop de sens", "falling": "« falling in love »", "vallen": "trop de sens",
+    "grec": "plat ou nationalité",
     "golf": "golf = le sport en anglais, pas une vague (nl « golf »)",
     "tire": "anglais « tire » (pneu / fatigué)",
     "coup": "« tout à coup », « un coup de fil » : trop courant",
@@ -392,6 +399,12 @@ DROP = {
     "top": "trop vague",
 }
 FIXES = [
+    ("😭", "pleure pleurer pleures pleurent pleurais pleuré cry crying cries cried tears larme larmes huilen huil huilt tranen traan", "pleurer n'est pas une rupture"),
+    ("🤒", "malade malades sick ziek", "malade, pas choqué"),
+    ("☁️", "ciel hemel", "le ciel, pas un ange"),
+    ("🐶", "dog", "l'animal"),
+    ("🕊️", "fly flying vliegen", "voler comme un oiseau"),
+    ("🚲", "bike", "vélo"),
     ("🥶", "cold colder sheesh", "Argot : « cold » = impressionnant / sans pitié, « sheesh » s'écrit avec 🥶 (Wikipedia, List of Generation Z slang)"),
     ("💧", "drip dripped dripping drippin drippy", "Argot : drip = style vestimentaire, écrit avec 💧 (Wikipedia, List of Generation Z slang)"),
     ("💥", "boom", "Anglais « boom » (explosion) ; néerlandais « boom » = arbre, rare dans les paroles"),

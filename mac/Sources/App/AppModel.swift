@@ -59,6 +59,8 @@ final class AppModel {
     private(set) var customColor: NSColor = ColorTheme.savedCustom
     // Emojis qui jaillissent avec les paroles
     private(set) var emojisEnabled: Bool = UserDefaults.standard.object(forKey: "emojisEnabled") as? Bool ?? true
+    /// Fond animé (aurore aux couleurs de la pochette) quand il n'y a pas de clip
+    private(set) var animatedBackground: Bool = UserDefaults.standard.object(forKey: "animatedBackground") as? Bool ?? true
     /// Halo coloré sur les bords : coupé par défaut, l'image va jusqu'aux bords de l'écran
     private(set) var edgeGlow: Bool = UserDefaults.standard.bool(forKey: "edgeGlow")
     /// Plein écran : Mixtape passe par-dessus la barre des menus, le Dock et les fenêtres
@@ -299,6 +301,11 @@ final class AppModel {
             bpm = 0
             beatOffset = 0
         }
+    }
+
+    func setAnimatedBackground(_ on: Bool) {
+        animatedBackground = on
+        UserDefaults.standard.set(on, forKey: "animatedBackground")
     }
 
     func setEdgeGlow(_ on: Bool) {
@@ -595,13 +602,23 @@ final class AppModel {
 
     // MARK: Pochette (calculée une seule fois par morceau, en arrière-plan)
 
-    private static func hiResURL(_ track: TrackInfo) async -> URL? {
-        if !track.album.isEmpty, let url = await HighResArtwork.url(artist: track.primaryArtist, album: track.album) { return url }
+    /// Pochette HD du morceau. `quick` : résumé de celle déjà reçue, pour ne jamais la remplacer par une autre image.
+    private static func hiResURL(_ track: TrackInfo, quick: [UInt8]?) async -> URL? {
         let artists = LyricsMatch.artists(track.artist), titles = LyricsMatch.titleVariants(track.name)
-        guard let artist = artists.first, let title = titles.last, !title.isEmpty else { return nil }
-        return await HighResArtwork.url(artist: artist, title: title) {
-            LyricsMatch.exactTitle($0, titles) && LyricsMatch.sameArtist($1, artists)
+        var check: ((URL) async -> Bool)?
+        if let quick {
+            check = { url in
+                // aperçu injoignable : on ne bloque pas, la vraie image décidera
+                guard let (data, _) = try? await URLSession.shared.data(from: url) else { return true }
+                return await Task.detached(priority: .utility) {
+                    guard let found = ArtworkProcessing.fingerprint(data) else { return false }
+                    return ArtworkProcessing.sameCover(quick, found)
+                }.value
+            }
         }
+        return await HighResArtwork.find(artist: track.primaryArtist, album: track.album, title: titles.last ?? "", matches: {
+            LyricsMatch.exactTitle($0, titles) && LyricsMatch.sameArtist($1, artists)
+        }, check: check)
     }
 
     private func loadArtwork(_ track: TrackInfo) {
@@ -614,26 +631,30 @@ final class AppModel {
         Task {
             // 1. Pochette donnée par la source (Spotify 640 px, Musique, site web) : tout de suite
             var shown = false
+            var quickPrint: [UInt8]?
+            var quickSide = 0
             if let url = quickURL {
                 // pochette gardée en mémoire (app Musique) : pas besoin du réseau
                 var data = LocalArtwork.shared.data(for: url)
                 if data == nil { data = try? await URLSession.shared.data(from: url).0 }
                 if let data {
                     let mask = track.id == DemoSong.id ? DemoSong.mask : nil
-                    let quick = await Task.detached(priority: .utility) {
-                        ArtworkProcessing.process(data, mask: mask)
+                    let (quick, shape) = await Task.detached(priority: .utility) {
+                        (ArtworkProcessing.process(data, mask: mask), ArtworkProcessing.fingerprint(data))
                     }.value
                     guard self.artworkKey == key else { return }
                     self.thumbnail = NSImage(data: data)
                     withAnimation(.easeInOut(duration: 0.8)) { self.art = quick }
                     if !quick.colors.isEmpty { self.artColors = quick.colors }
-                    shown = true
+                    shown = quick.sharp != nil
+                    quickPrint = shape
+                    quickSide = quick.sharp?.width ?? 0
                 }
             }
 
             // 2. Même pochette en haute définition (3000 px), remplacée en fondu
             // (Apple Music en streaming et les lecteurs web ne donnent pas toujours l'album : on cherche alors par le titre)
-            guard let hiURL = await Self.hiResURL(track),
+            guard let hiURL = await Self.hiResURL(track, quick: quickPrint),
                   let (hiData, _) = try? await URLSession.shared.data(from: hiURL) else {
                 // aucune pochette trouvée : on n'affiche pas celle du titre précédent
                 if !shown, self.artworkKey == key {
@@ -643,14 +664,14 @@ final class AppModel {
                 }
                 return
             }
-            let sharp = await Task.detached(priority: .utility) {
-                ArtworkProcessing.process(hiData)
+            guard self.artworkKey == key else { return }   // titre déjà changé : rien à calculer
+            let (sharp, small) = await Task.detached(priority: .utility) {
+                let art = ArtworkProcessing.process(hiData)
+                return (art, art.sharp.map { ArtworkProcessing.thumbnail($0) })
             }.value
-            guard self.artworkKey == key, sharp.sharp != nil else { return }
+            guard self.artworkKey == key, let big = sharp.sharp, big.width >= quickSide else { return }
             self.hiResURL = hiURL
-            if !shown {
-                self.thumbnail = NSImage(data: hiData)
-            }
+            if let small { self.thumbnail = NSImage(cgImage: small, size: NSSize(width: small.width, height: small.height)) }
             if !sharp.colors.isEmpty { self.artColors = sharp.colors }
             withAnimation(.easeInOut(duration: 0.8)) { self.art = sharp }
         }
@@ -686,7 +707,8 @@ final class AppModel {
             emojiBlocked: Array(EmojiWords.blocked).sorted(),
             lyricsShift: sync.shift,
             // une vidéo choisie à la main reste sur le Mac : l'économiseur n'a pas le droit de la lire
-            clipURL: clipShown.flatMap { $0.previewURL.isEmpty ? nil : $0.previewURL }
+            clipURL: clipShown.flatMap { $0.previewURL.isEmpty ? nil : $0.previewURL },
+            animated: animatedBackground
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }

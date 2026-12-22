@@ -7,8 +7,1335 @@ struct EmojiPick: Equatable, Hashable {
     let emoji: String
 }
 
+/// Façon dont un emoji bouge quand il jaillit.
+enum EmojiMotion: String { case pop, beat, flicker, fall, drive, rain, sway, shake }
+
 /// Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).
 enum EmojiWords {
+    /// Le mouvement de cet emoji : le cœur bat, la flamme vacille, la pluie tombe…
+    static func motion(_ emoji: String) -> EmojiMotion { motions[emoji] ?? .pop }
+
+    private static let motions: [String: EmojiMotion] = ["⏰": .shake, "☀️": .flicker, "☔": .fall, "⚔️": .shake, "⚡": .flicker, "⛄": .fall, "⛵": .drive, "✈️": .drive, "✨": .flicker, "❄️": .fall, "❤️": .beat, "⭐": .flicker, "🌈": .sway, "🌊": .sway, "🌙": .sway, "🌟": .flicker, "🌠": .flicker, "🌧️": .fall, "🌪️": .shake, "🌴": .sway, "🌷": .sway, "🌸": .fall, "🌹": .sway, "🌺": .sway, "🌻": .sway, "🍂": .fall, "🍃": .sway, "🍾": .rain, "🎁": .rain, "🎆": .flicker, "🎈": .rain, "🎉": .rain, "🎊": .rain, "🎵": .sway, "🎶": .sway, "🎷": .sway, "🎸": .sway, "🎹": .sway, "🎺": .sway, "🏃": .drive, "🏍️": .drive, "🏎️": .drive, "🏖️": .sway, "🐎": .drive, "👊": .shake, "👋": .sway, "👻": .shake, "💀": .shake, "💃": .sway, "💋": .beat, "💍": .beat, "💎": .rain, "💐": .sway, "💓": .beat, "💔": .fall, "💕": .beat, "💘": .beat, "💡": .flicker, "💤": .sway, "💥": .flicker, "💦": .fall, "💧": .fall, "💪": .shake, "💫": .flicker, "💰": .rain, "💵": .rain, "💸": .rain, "📞": .shake, "📱": .shake, "🔔": .shake, "🔥": .flicker, "🕊️": .sway, "🕯️": .flicker, "🕺": .sway, "🖤": .beat, "😈": .shake, "😍": .beat, "😘": .beat, "😡": .shake, "😢": .fall, "😤": .shake, "😨": .shake, "😭": .fall, "😱": .shake, "😴": .sway, "🚀": .drive, "🚁": .drive, "🚆": .drive, "🚇": .drive, "🚌": .drive, "🚕": .drive, "🚗": .drive, "🚘": .drive, "🚙": .drive, "🚚": .drive, "🚢": .drive, "🚤": .drive, "🚨": .shake, "🚲": .drive, "🛴": .drive, "🛹": .drive, "🤑": .rain, "🤬": .shake, "🥀": .sway, "🥁": .shake, "🥰": .beat, "🥶": .shake, "🦋": .sway, "🧨": .flicker, "🩸": .fall, "🪂": .fall]
+
+    /// Petits mots qui trahissent la langue d'une ligne.
+    private static let markers: [String: Set<String>] = [
+        "en": ["all", "and", "are", "be", "been", "can", "cant", "dont", "for", "from", "get", "gonna", "got", "have", "he", "her", "his", "how", "i", "if", "im", "it", "its", "just", "know", "my", "not", "of", "our", "she", "that", "the", "they", "this", "to", "wanna", "was", "what", "when", "with", "you", "your", "youre"],
+        "fr": ["ai", "as", "au", "avec", "ces", "cest", "cette", "comme", "dans", "des", "du", "elle", "elles", "est", "et", "fait", "il", "ils", "jai", "la", "le", "les", "leur", "mais", "mes", "moi", "mon", "notre", "nous", "ou", "pas", "pour", "quand", "que", "qui", "sa", "sans", "ses", "suis", "sur", "tes", "toi", "ton", "tu", "une", "votre", "vous"],
+        "nl": ["als", "ben", "bij", "dan", "dat", "de", "deze", "een", "er", "geen", "heb", "hebben", "heeft", "het", "hij", "hoe", "ik", "jij", "jou", "jouw", "kan", "maar", "met", "mij", "mijn", "moet", "naar", "niet", "nog", "om", "ook", "op", "te", "uit", "van", "voor", "wat", "we", "wij", "wil", "zij", "zijn", "zo"],
+    ]
+
+    /// Mots propres à une langue : utilisés seulement si la ligne est reconnue dans cette langue.
+    /// (un emoji puis ses mots par ligne : un dictionnaire de cette taille ralentirait trop le compilateur)
+    static let byLanguage: [String: [String: String]] = [
+        "en": parse("""
+            ⌚ rollie
+            ⏰ clocks oclock
+            ⏳ hourglass patience time wait waited waitin waiting
+            ☀️ summertime sunrays
+            ☁️ cloud clouds cloudy
+            ☃️ snowman
+            ☄️ comet meteor
+            ☔ umbrella umbrellas
+            ☕ espresso latte
+            ☠️ poison poisonous toxic venomous
+            ♟️ checkmate chess
+            ♾️ endless eternal eternity forever infinite
+            ⚓ anchor
+            ⚔️ battlefield sword swords
+            ⚙️ engine engines gears
+            ⚠️ danger dangerous warning
+            ⚡ electricity shock shocking thunder voltage
+            ⚰️ casket coffin funerals
+            ⚾ baseball
+            ⛈️ storm storms stormy thunderstorm
+            ⛓️ chain chained cuffed handcuffs jailhouse shackles
+            ⛪ choir churches
+            ⛰️ climb climbed climbin climbing hill hills mountain mountains mountaintop
+            ⛲ fountain
+            ⛵ sail sailed sailing sailor sails
+            ⛷️ ski skiing
+            ⛽ gasoline
+            ✂️ scissors
+            ✈️ airplane airplanes airport flight flights passport pilot
+            ✉️ envelope letter letters
+            ✌️ peace
+            ✍️ write writer writin writing written wrote
+            ✏️ pen pencil pens
+            ✨ glitter glow glowin glowing glows magic magical shimmer shimmering sparkle sparkles sparkling twinkle
+            ❄️ cold colder coldest icy snowflake snowflakes snowing snowy
+            ❤️ beloved hearts lovers
+            ⭐ superstar superstars
+            🃏 poker
+            🌀 hypnotize hypnotized spin spinnin spinning vertigo
+            🌅 mornings
+            🌇 dusk sundown sunsets
+            🌈 rainbows
+            🌉 bridge bridges
+            🌊 shore shores surf surfing tidal tide tides underwater
+            🌋 lava volcano volcanoes
+            🌌 cosmic galaxies skies sky skyline
+            🌍 worldwide
+            🌎 america
+            🌕 fullmoon
+            🌙 moonlight moonlit nighttime overnight
+            🌟 shine shined shines shinin shining shone
+            🌠 constellation constellations shootingstar
+            🌧️ pouring rained rainin rains
+            🌪️ chaos hurricane hurricanes tornado whirlwind
+            🌫️ foggy haze hazy misty
+            🌮 taco
+            🌱 grew grow growin growing grows seeds
+            🌲 evergreen
+            🌳 jungle woods
+            🌴 palm palms paradise
+            🌵 cactus
+            🌷 garden gardens tulip tulips
+            🌸 bloom blooming blossom flower springtime
+            🌻 sunflower sunflowers
+            🌼 daisies daisy
+            🌿 ganja stoned weeds
+            🍀 clover luckiest
+            🍂 falling
+            🍃 leaf
+            🍄 mushroom mushrooms shrooms
+            🍇 grape grapes
+            🍊 oranges tangerine
+            🍋 lemon lemonade lemons lime limes
+            🍍 pineapple
+            🍎 apple apples
+            🍑 peaches peachy
+            🍓 strawberries strawberry
+            🍔 cheeseburger eatin hamburger hunger hungry
+            🍜 noodles ramen soup
+            🍝 pasta spaghetti
+            🍞 bread dough toast
+            🍦 icecream
+            🍩 donut donuts
+            🍪 cookie cookies
+            🍬 candies sugar sugary sweets
+            🍭 lollipop
+            🍰 cake cakes
+            🍳 breakfast chef cook cooked cookin cooking kitchen
+            🍷 merlot wine
+            🍸 cocktail cocktails martini
+            🍹 margarita mojito
+            🍻 brews
+            🍼 lullabies
+            🍽️ dinner feast restaurant supper
+            🍾 bubbly
+            🍿 popcorn
+            🎀 ribbon
+            🎁 gift gifts surprise surprises
+            🎂 candles
+            🎃 halloween pumpkin
+            🎄 mistletoe
+            🎅 santa
+            🎆 firework fireworks
+            🎈 balloon balloons
+            🎉 confetti partyin partying
+            🎊 anniversary newyear
+            🎓 college graduate graduated graduation
+            🎙️ podcast
+            🎞️ flashback flashbacks
+            🎟️ ticket tickets
+            🎡 carnival carousel
+            🎢 rollercoaster
+            🎣 fishing hooked
+            🎤 karaoke microphone rappin rapping sang singin sings sung
+            🎥 video videos
+            🎨 artist canvas paint painted painting paintings
+            🎩 magician
+            🎬 cinema film films hollywood movie movies
+            🎭 drama mask masks theater
+            🎮 gamer games nintendo xbox
+            🎯 aiming
+            🎰 gamble gambler gambling vegas
+            🎲 dice
+            🎳 bowling
+            🎵 harmony lyrics musical tune
+            🎶 humming lullaby
+            🎷 sax saxophone
+            🎸 guitars
+            🎹 pianos
+            🎺 trumpet trumpets
+            🎻 violin violins
+            🏀 dunk hoops
+            🏁 finishline
+            🏃 chase chased chasin chasing escape escaping runaway runnin runs sprint
+            🏄 surfer
+            🏆 champ triumph trophies victory winnin
+            🏈 quarterback touchdown
+            🏊 swam swim swimmin swimming
+            🏍️ motorbike motorcycle motorcycles
+            🏎️ faster fastest race racer speeding
+            🏖️ seaside vacation
+            🏙️ downtown town
+            🏚️ abandoned
+            🏜️ desert deserts
+            🏞️ canyon lake river rivers valley waterfall waterfalls
+            🏠 homes
+            🏢 building buildings skyscraper skyscrapers
+            🏥 hospital
+            🏦 bank banks
+            🏨 motel
+            🏫 classroom
+            🏮 lantern lanterns
+            🏰 castles mansions palace
+            🏳️ surrender surrendered
+            🏴‍☠️ pirate pirates
+            🏹 archer
+            🐁 mice mouse
+            🐂 bull bulls
+            🐄 cattle cow cows
+            🐆 cheetah leopard panther
+            🐊 alligator gator
+            🐋 whale whales
+            🐍 cobra snakey venom viper
+            🐎 gallop horsepower
+            🐐 goats
+            🐑 lamb lambs sheep
+            🐘 elephant elephants
+            🐙 octopus
+            🐚 seashell seashells shells
+            🐛 caterpillar
+            🐜 ants
+            🐝 bee bees buzzin buzzing hive
+            🐟 fish fishes
+            🐢 turtle
+            🐦 bluebird songbird songbirds
+            🐦‍⬛ raven ravens
+            🐧 penguin
+            🐬 dolphin dolphins
+            🐰 bunnies bunny rabbit
+            🐱 cat cats kittens
+            🐴 ponies pony
+            🐶 dawg dawgs puppies puppy
+            🐸 frog frogs
+            🐺 howl howling
+            🐻 bear bears
+            🐼 panda
+            🐾 paw paws
+            👀 stare stares starin staring watchin watching
+            👁️ eyeball
+            👂 ears listenin whisperer
+            👃 nose smell sniff
+            👅 taste tongue
+            👊 fist fistbump fists punching
+            👋 bye farewell goodbye goodbyes hello hey hi howdy wave waving
+            👏 applause clap clapped clappin clapping claps
+            👑 crowns kingdom majesty royal royalty
+            👓 glasses
+            👔 necktie tux tuxedo
+            👕 shirt shirts tshirt
+            👖 denim jeans
+            👗 dress dresses gown
+            👜 handbag purse
+            👝 wallet
+            👟 nikes shoe shoes sneaker
+            👠 stilettos
+            👢 boot boots
+            👣 footprints footstep footsteps steps
+            👤 shadow shadows stranger strangers
+            👥 crowd crowded crowds people
+            👦 boy boys
+            👧 girl girls
+            👨 fathers
+            👨‍🚀 astronaut astronauts
+            👩‍⚕️ nurse nurses
+            👩‍👦 mami momma mum
+            👪 families parents
+            👭 sis sistah sister sisters
+            👮 cop cops officer police sheriff
+            👯 twin twinnem twins
+            👰 bride
+            👴 grandfather grandpa
+            👵 grandma grandmother granny nana
+            👶 baby infant newborn
+            👸 princess princesses
+            👹 beast beasts monster monsters
+            👺 goblin
+            👻 ghostin ghosts haunt haunted haunting haunts spooky
+            👽 alien aliens extraterrestrial martian
+            👾 arcade
+            👿 hell
+            💀 skeleton skeletons skulls
+            💃 dance danced dancefloor dancer dancers dances dancin dancing twirl
+            💄 makeup mascara
+            💅 manicure nails
+            💇 hair hairstyle
+            💈 barber haircut
+            💉 inject needle needles
+            💊 codeine drug drugs medicine meds
+            💋 lipstick
+            💌 valentine valentines
+            💍 engaged engagement marriage proposal
+            💎 emerald gem gems jewel jewellery pearl pearls ruby sapphire
+            💐 bouquet
+            💑 boyfriend couple couples girlfriend sweethearts
+            💓 heartbeat heartbeats pulse
+            💔 brokenhearted heartache heartbreaker heartbreaks
+            💕 crush crushes crushing romance romantic
+            💘 arrow arrows cupid
+            💡 lightbulb
+            💣 dynamite grenade
+            💤 daydream daydreaming dreamed dreamer dreamers dreamin dreams dreamt
+            💥 crashed crashin crashing explode exploded exploding explosion
+            💦 soaked splash splashin splashing
+            💧 droplet drown drowned drownin drowning raindrop raindrops
+            💨 blowing breeze smokey smokin wind winds windy
+            💪 flex flexin flexing powerful tough
+            💬 dm dms message messages text texted textin texting texts
+            💭 imagination imagine memories memory
+            💯 hunnid perfect perfection
+            💰 billionaire money paid wealth
+            💵 hundreds
+            💸 bankroll bankrolls spend spendin spending spent
+            💻 computer internet laptop online
+            💼 briefcase
+            💿 cd
+            📅 calendar
+            📈 grind grindin grinding hustle hustler hustlin hustling
+            📖 book books chapter novel stories story
+            📚 library
+            📝 diary poem poems poetry
+            📞 call called calling calls hotline ringing ringtone voicemail
+            📡 satellite signal
+            📰 headlines newspaper
+            📱 cellphone
+            📸 photograph photographs polaroid
+            📻 radio radios stereo
+            📿 necklace necklaces
+            🔊 bass loud louder loudest speaker speakers subwoofer volume
+            🔋 battery recharge
+            🔌 plugs
+            🔑 keys unlock unlocked
+            🔒 lock locked padlock prisoner
+            🔔 bell bells
+            🔥 burnin ignite ignited inferno lit
+            🔦 flashlight
+            🔧 wrench
+            🔨 hammer hammers
+            🔪 blades stab stabbed
+            🔫 pistol revolver strapped trigger
+            🔮 fortune prophecy psychic
+            🕊️ dove doves flew flies flown flyin freedom
+            🕯️ candle candlelight
+            🕳️ abyss hole
+            🕵️ detective spies spy
+            🕷️ spider spiders
+            🕸️ cobweb web webs
+            🕺 disco groove groovin grooving groovy moonwalk
+            🖐️ handprint
+            🖼️ masterpiece portrait
+            🗑️ garbage trash
+            🗝️ skeletonkey
+            🗡️ backstab backstabbed backstabber dagger daggers
+            🗣️ loudmouth shout shoutin shouting talk talkin talking talks yell yellin yelling
+            🗺️ adventure map maps treasure
+            🗽 manhattan
+            🗿 stoneface
+            😁 grin grinnin grinning
+            😂 giggle giggles giggling hilarious laughin laughs laughter rofl
+            😇 angelic angels halo heavenly heavens
+            😈 devilish devils sinner sinners
+            😉 wink winkin winking winks
+            😊 cheerful happier happily joyful smiled smiles smilin
+            😋 delicious tasty yummy
+            😌 calm peaceful relief relieved serene
+            😍 beauty cutie handsome lovely prettiest sexy stunning
+            😎 cooler coolest drip drippin dripping swagger
+            😏 flirting flirty seduce smirk smirking tease teasing
+            😒 bored boring
+            😔 disappointed loneliness lonely lonesome regret regrets regretting
+            😕 confused confusing confusion
+            😘 kiss kissed kisses kissin kissing smooch
+            😜 goofy silly wacky
+            😟 worried worries worry worryin worrying
+            😡 anger angry furious fury mad madder rage raging
+            😢 sad sadness sorrow sorrows tearful unhappy
+            😤 frustrated petty
+            😨 afraid fear fearful fears frightened scare scared scary
+            😬 awkward
+            😭 cryin sob sobbing teardrop teardrops teary wept
+            😮‍💨 exhale exhausted sigh sighing sighs
+            😰 nervous stressed stressin stressing
+            😱 horror nightmares panic panicking scream screamed screamin screaming screams terrified terror
+            😳 ashamed blush blushing embarrassed
+            😴 asleep nap napping sleep sleepin sleeps slept snore snoring
+            😵 dizziness dizzy
+            😷 cough coughing
+            🙃 upsidedown
+            🙄 annoyed annoying
+            🙌 hallelujah praise praising
+            🙏 bless gods prayed prayin
+            🚀 blastoff outerspace rockets spaceship
+            🚁 chopper helicopter helicopters
+            🚆 railroad railway train trains
+            🚇 subway
+            🚕 cab
+            🚗 car cars drive driver drives drivin driving drove freeway highway road roads
+            🚘 coupe maybach whip
+            🚙 jeep
+            🚚 truck trucks
+            🚢 cruise ship ships
+            🚤 boat boats
+            🚦 redlight stoplight traffic
+            🚧 construction
+            🚨 alarm alarms ambulance emergency
+            🚩 redflag redflags
+            🚪 backdoor door doors doorway
+            🚬 ashtray cigar cigars nicotine
+            🚲 bikes
+            🚶 stroll walk walked walkin walking walks wander wandered wandering
+            🚿 shower showers
+            🛁 bath bathtub
+            🛋️ couch sofa
+            🛍️ mall shopping
+            🛏️ bedroom blanket pillow pillows
+            🛡️ armor armour protect protected shield
+            🛣️ highways
+            🛸 ufo
+            🛹 skate skateboard skating
+            🛼 rollerskates
+            🤐 secret secretly secrets
+            🤒 fever feverish ill sickness
+            🤓 geek genius nerd nerdy
+            🤔 thinkin thoughts wonder wondered wondering
+            🤕 headache hurt hurtin hurting hurts injured ouch wounded
+            🤖 android cyborg robot robots
+            🤗 embrace hugged hugging
+            🤘 rock rocker rocknroll rockstar
+            🤙 callin
+            🤝 bestie besties buddy handshake
+            🤞 hopefully wish wishes wishin wishing
+            🤠 cowboy cowboys cowgirl rodeo
+            🤡 circus joker
+            🤢 disgusted disgusting gross nauseous
+            🤤 drool drooling
+            🤥 pinocchio
+            🤧 sneeze sneezing
+            🤩 amazed amazing starstruck wow
+            🤪 crazier craziness crazy insane wild
+            🤫 hush quiet quietly silent whisper whispered whispering whispers
+            🤬 curse cursing cussin cussing swearing
+            🤭 oops whoops
+            🤮 puke vomit
+            🤯 mindblowing unbelievable
+            🤳 selfie selfies
+            🤴 prince princes
+            🤵 groom
+            🤿 dive dived diving
+            🥀 thorn thorns wither withered
+            🥁 drummer drumming
+            🥂 celebrate celebrated celebratin celebrating celebration toasting
+            🥃 booze bourbon
+            🥇 gold golden winner winners
+            🥊 fight fighter fightin fighting fights fought
+            🥚 egg eggs
+            🥛 milk
+            🥞 pancakes
+            🥤 cola drank drink drinkin drinking drinks sip sippin sipping soda thirsty
+            🥧 pie
+            🥩 steak steaks
+            🥭 mango mangoes
+            🥰 adore adored cuddle cuddles cuddlin cuddling darling honeybun snuggle sweetheart sweetie
+            🥱 tired yawn yawning
+            🥳 bday birthday birthdays
+            🥴 buzzed drunk drunken hungover intoxicated tipsy wasted woozy
+            🥵 heat heated sweatin sweaty
+            🥶 freeze freezes freezin freezing froze
+            🥷 ninja ninjas
+            🥺 beg begged beggin begging pleading
+            🦁 lioness lions roar roaring
+            🦂 scorpion
+            🦄 unicorn unicorns
+            🦅 eagles falcon hawk
+            🦇 bat bats
+            🦉 owl owls
+            🦊 fox foxes foxy
+            🦌 deer
+            🦖 dinosaur dinosaurs
+            🦚 peacock
+            🦟 mosquito
+            🦢 swan swans
+            🦩 flamingo
+            🦵 knee knees legs
+            🦶 barefoot toes
+            🦷 teeth tooth
+            🦸 batman hero heroes superhero superheroes superman superwoman
+            🦹 supervillain villain villains
+            🧀 cheddar cheese
+            🧁 cupcake
+            🧇 waffles
+            🧈 butter buttery
+            🧊 ice icebox
+            🧒 child childhood
+            🧗 climber
+            🧘 meditate meditation yoga
+            🧙 witch witches wizard wizards
+            🧚 fairy fairytale fairytales pixie
+            🧛 dracula vampire vampires
+            🧜‍♀️ mermaid mermaids siren sirens
+            🧞 genie
+            🧟 zombie zombies
+            🧠 brains minds
+            🧢 hat hats
+            🧥 coats hoodie jackets leather
+            🧨 firecracker
+            🧩 puzzle puzzles
+            🧪 chemical chemicals chemistry potion
+            🧭 compass
+            🧯 extinguish
+            🧱 brick bricks
+            🧲 attraction magnet magnetic magnets
+            🧳 baggage luggage packing suitcase suitcases
+            🧴 cologne perfume
+            🧵 thread
+            🧸 teddy toy toys
+            🧹 broom
+            🧼 soap
+            🧿 karma
+            🩸 bled bleedin
+            🩹 bandage heal healed healin healing scar scars
+            🩺 doctor doctors
+            🪁 kite kites
+            🪂 parachute
+            🪄 abracadabra spell spells
+            🪐 jupiter planet planets saturn
+            🪑 chair chairs
+            🪖 army troops
+            🪘 bongo
+            🪙 coin coins pennies penny silver
+            🪜 ladder ladders
+            🪞 mirrors
+            🪟 window windows
+            🪢 knot rope
+            🪦 buried cemetery grave graves graveyard tomb tombstone
+            🪨 boulder stone stones
+            🪩 ballroom clubbing discoball
+            🪶 feather feathers
+            🪽 wing winged wings
+            🫀 heartbeating
+            🫁 breath breathe breathin breathing breathless breaths
+            🫠 melt melted meltin melting melts
+            🫡 salute soldier soldiers
+            🫣 hidden hide hiding peek peeking
+            🫧 bubble bubbles
+            🫶 gratitude
+            """),
+        "fr": parse("""
+            ⏰ horloges reveil reveille reveiller reveilles
+            ⏳ attend attendais attendait attendrai attendre attends attendu patience sablier
+            ☀️ bronzer ensoleille rayon rayons
+            ☁️ cieux nuage nuages
+            ☂️ parapluie parapluies
+            ☕ cafes
+            ♟️ echecs
+            ♾️ infini infinie
+            ⚓ ancre
+            ⚔️ combattre epee epees
+            ⚡ eclairs electricite foudre
+            ⚰️ cercueils funerailles
+            ⚽ dribbler
+            ⛈️ orage orages tempetes
+            ⛓️ enchaine enchainee
+            ⛪ eglises
+            ⛵ bateau bateaux voiles voilier
+            ⛽ essence
+            ✈️ aeroport voyages voyageur voyageuse
+            ✉️ courrier lettre lettres message messages
+            ✍️ ecrire ecris ecrit ecrivais ecrivait ecrivent
+            ✏️ crayon
+            ✨ brillait brille brillent briller brillera brilles etincelle etincelles paillettes scintille scintillent scintiller
+            ❄️ flocon flocons hivers neiger
+            ❤️ adorais aimee aimera aimerai aimerais cheris doudou kiffait kiffe kiffer kiffes tendresse
+            ❤️‍🔥 desir desirs passion passionne passionnee
+            ⭐ etoilee
+            🃏 joker jokers
+            🌅 matins
+            🌇 soir soirs
+            🌉 pont ponts
+            🌊 maree marees vague
+            🌋 lave volcan volcans
+            🌌 galaxies
+            🌍 mondes planetes
+            🌙 lunes
+            🌠 filante
+            🌧️ averse averses pleuvait pleuvra pluies
+            🌪️ chaos cyclone ouragan ouragans tornade tornades tourbillon
+            🌫️ brume brumes
+            🌬️ respirait respire respirer respires
+            🌱 graine graines grandi grandir grandis naissance naitre pousser
+            🌲 sapin sapins
+            🌳 forets
+            🌴 cocotier cocotiers tropiques
+            🌵 cactus
+            🌶️ epice piment piments
+            🌷 jardin jardins tulipe tulipes
+            🌸 cerisier fleur parfum parfums
+            🌻 tournesol tournesols
+            🌿 herbes
+            🍀 chances chanceuse chanceux trefle
+            🍂 feuilles
+            🍄 champignon champignons
+            🍇 raisin raisins
+            🍉 pasteque
+            🍊 mandarine oranges
+            🍋 citron citrons
+            🍌 banane bananes
+            🍍 ananas
+            🍎 pomme pommes
+            🍑 abricot
+            🍒 cerises
+            🍓 fraise fraises
+            🍔 faim mangeait mangent manges
+            🍚 riz
+            🍝 pates spaghetti
+            🍞 pain pains
+            🍪 biscuit biscuits
+            🍫 chocolats
+            🍬 sucre sucree
+            🍭 sucette sucettes
+            🍰 dessert desserts patisserie
+            🍳 cuisiner
+            🍵 the
+            🍷 vignoble
+            🍸 cocktail cocktails martini
+            🍹 mojito mojitos
+            🍼 biberon
+            🍽️ assiette diner restaurant restaurants resto
+            🎀 ruban rubans
+            🎁 surprise surprises
+            🎂 gateaux
+            🎃 citrouille halloween
+            🎆 artifice artifices
+            🎈 ballons
+            🎉 ambiance feter soiree soirees teuf
+            🎊 confettis
+            🎐 carillon
+            🎒 cartable
+            🎓 diplome diplomes etudiant etudiante
+            🎙️ couplets
+            🎡 manege maneges
+            🎣 hamecon pecher pecheur
+            🎤 chantais chantait chantent chantons karaoke rappeuse
+            🎨 dessin dessine dessiner peindre peintre peinture
+            🎩 chapeau chapeaux
+            🎪 cirque
+            🎬 cinema film films tournage
+            🎭 masque masques theatre
+            🎰 casinos parier
+            🎲 des
+            🎶 refrain rythme rythmes
+            🎷 saxo saxophone
+            🎸 guitares
+            🎹 pianiste pianos
+            🎺 trompette trompettes
+            🎻 violon violons
+            🏀 panier
+            🏃 courais courait courrai couru fugue fuit fuyait
+            🏄 surf surfer surfeur
+            🏆 championne gagnait gagnants gagne gagnent gagnes trophees
+            🏊 nage nageait nager nages noie noies noye noyee noyer piscine piscines plonge plonger
+            🏎️ accelere accelerer bolide
+            🏔️ sommet sommets
+            🏕️ camping tente
+            🏖️ sable
+            🏙️ beton ruelle trottoir trottoirs
+            🏜️ desert deserts dune dunes oasis
+            🏟️ stade stades
+            🏢 batiment immeuble immeubles
+            🏥 hopital
+            🏦 banque banques braquage braquer
+            🏰 chateaux forteresse
+            🏴‍☠️ pirate pirates
+            🏹 archer
+            🐆 leopard panthere pantheres
+            🐊 crocodiles
+            🐋 baleine baleines
+            🐍 venin vipere viperes
+            🐎 galop galoper
+            🐑 agneau brebis mouton moutons
+            🐘 elephant elephants
+            🐙 pieuvre
+            🐚 coquillage coquillages
+            🐝 abeille abeilles
+            🐟 poisson poissons
+            🐢 tortue
+            🐦 hirondelle hirondelles
+            🐬 dauphin dauphins
+            🐭 souriceau
+            🐯 tigre tigres tigresse
+            🐰 lapin lapins
+            🐱 chat chaton chats felin
+            🐶 chienchien chiot
+            🐸 grenouille
+            🐺 louve
+            🐻 ours ourson
+            👀 regard regardais regardait regarde regardent regarder regardes regards œil
+            👁️ pupilles
+            👂 ecoutais ecoutait ecoutent entend oreille oreilles
+            👃 narines nez
+            👅 langue langues
+            👊 bagarrer poing poings
+            👋 adieu adieux bonjour bonsoir bye coucou revoir salut
+            👏 applaudir applaudissements bravo
+            👑 royal royale royaume trones
+            👔 cravate
+            👕 maillot maillots
+            👖 jean jeans pantalon
+            👗 robe robes
+            👜 sac sacs
+            👟 chaussure chaussures
+            👠 escarpins talon
+            👢 bottes
+            👣 traces
+            👥 foule
+            👦 enfance enfant enfants gamin gamins garcon garcons gosse gosses
+            👧 fillette gamine gamines
+            👨 homme hommes peres
+            👩 dame dames femme femmes
+            👩‍👦 mamans meres
+            👩‍🚀 astronaute cosmonaute
+            👪 familles parents
+            👭 copines frangine frangines soeur soeurs sœur sœurs
+            👰 mariee
+            👴 papi papy pepe vieillard vieillir vieillis
+            👵 mamie meme
+            👶 bebe nourrisson
+            👸 princesse princesses
+            👹 monstre monstres
+            👻 fantomes hante hantee hanter
+            👽 alien aliens extraterrestre extraterrestres
+            💀 crane cranes meurent squelette
+            💃 dansais dansait danse dansent danser dansera danserai danses danseuses dansez dansons tango
+            💄 maquillage maquille maquillee maquiller
+            💅 ongle ongles
+            💇 cheveux coiffeur coiffure
+            💉 piqure seringue vaccin
+            💊 medicament medicaments pilule pilules remede
+            💋 baiser baisers bouches levre
+            💍 alliance epouse epouser mariages
+            💎 bijou joyau joyaux
+            💐 bouquet bouquets
+            💔 brisees briser
+            💕 amoureuse amoureuses amoureux coeurs cœurs idylle romance romantique sentiments
+            💘 cupidon seduire seduis seduit seduite
+            💡 ampoule lampe lampes
+            💣 bombe dynamite grenade grenades
+            💤 revais revait revent rever reverai reveur reveuse revons ronfle ronfler
+            💥 explose explosent exploser explosion explosions
+            💦 eclabousse eclabousser mouille mouillee trempe trempee
+            💧 eaux gouttes
+            💨 fumees souffle souffler vapeur vent vents
+            💪 costaud courage courageux forces guerrier guerriere guerriers
+            💫 etourdi vertige vertiges
+            💰 butin tresor tresors
+            💳 credit
+            💸 depense depenser oseille paie payer
+            💻 ordi ordinateur
+            💼 patron patrons taf
+            📅 calendrier semaine semaines
+            📈 progresser
+            📉 chutes
+            📖 livre livres page pages roman
+            📞 appel appelais appele appeler appelle appelles appels
+            📰 journaux
+            📱 sms texto textos
+            📸 cliche cliches
+            📺 ecran ecrans
+            📻 radio radios
+            📿 chapelet
+            🔊 basses enceintes
+            🔑 clef clefs cles serrure
+            🔒 cadenas cellule prison prisonnier prisonniere prisons taulard
+            🔔 cloche cloches
+            🔥 braise braises brulait brulee brulent brulera brules incendies
+            🔪 lame poignard
+            🔫 pistolets
+            🔮 avenir destin futur voyante
+            🕊️ colombe colombes envole envolee envoler liberte libres volait vole volent voler voles
+            🕌 mosquees
+            🕯️ bougie bougies chandelle
+            🕳️ abime gouffre neant trou
+            🕷️ araignee araignees
+            🕸️ toile toiles
+            🕺 danseur danseurs zouk
+            🖊️ stylo stylos
+            🗑️ poubelle poubelles
+            🗣️ parlais parlait parle parlent parler parles rumeur rumeurs
+            😂 blague blagues marrant riais riait rient rigolait rigoles rit
+            😇 angelique aureole
+            😈 diabolique
+            😊 content contents heureuses joies joyeuse joyeux souriais souriait souriant souriante sourient sourira sourires sourit
+            😍 beautes joli jolies magnifiques mignon ravissante
+            😎 stylee styles tranquille
+            😏 charmeur drague draguer dragueur dragueuse seducteur
+            😘 bise bises embrassait embrasse embrassee embrasser embrasses
+            😡 colere coleres enerve enervee enerver enerves fache fachee facher fureur furieuse furieux
+            😢 chagrin chagrins malheur malheureuse malheureux malheurs melancolie melancolique triste tristes tristesse
+            😤 haines rages
+            😭 chialait chiale chialer chiales pleurera pleurerai pleurez sanglot
+            😰 angoisse angoisses stressee
+            😱 cauchemars cri criais criait crie crient crier cries cris effrayee frissons hurlait hurle hurlent hurler hurles panique terreur
+            😳 gene genee rougir rougis rougit timides
+            😴 dormait dorment dormi dormir dormira endormi endormie endormir insomnie insomnies sieste sommeil
+            🙏 merci pardon pardonne pardonner priait prient pries seigneur
+            🚀 decollage decolle decoller fusees
+            🚁 helico helicoptere
+            🚆 gare gares train trains wagon wagons
+            🚇 metros
+            🚔 policier policiers
+            🚕 taxis
+            🚗 bagnole bagnoles conduire conduis conduisais conduit roulait roule roulent rouler roules voitures
+            🚢 navire navires titanic
+            🚨 alarme alerte gyrophares
+            🚩 drapeau drapeaux
+            🚪 placard serrures
+            🚬 fumait fume fument fumer fumes fumeur
+            🚲 bicyclette
+            🚿 douche
+            🛋️ canape
+            🛏️ oreiller oreillers
+            🛗 ascenseur ascenseurs
+            🛟 naufrage noyade
+            🛡️ armure bouclier
+            🛣️ autoroute autoroutes route routes
+            🛴 trottinette trottinettes
+            🛸 ovni ovnis soucoupe
+            🤑 cupide radin
+            🤒 fievre maladie maladies
+            🤔 pensais pensait pensee pensees penser penses reflechir reflechit
+            🤕 blesse blessee blessent blesser blesses blessure blessures
+            🤖 robot robots
+            🤝 amies amitie frerots
+            🤞 promets promettre promis
+            🤠 cowboy cowboys western
+            🤥 mens ment mentait mentent menteurs menti mentir
+            🤪 delirait delire delirer delires
+            🤫 discret discrete silences silencieux
+            🤮 vomi vomir vomis
+            🤯 folie folies folles
+            🤲 mains
+            🤴 prince princes
+            🥀 epine epines fane fanee fanees faner seule seules seuls solitaire solitude
+            🥁 batteur percussions tambour tambours
+            🥂 trinque trinquer trinquons
+            🥃 alcools verre verres
+            🥇 medaille medailles
+            🥐 croissant croissants
+            🥖 baguette
+            🥚 œuf œufs
+            🥛 lait
+            🥞 crepe crepes
+            🥤 boire boisson boit bu buvait buvez buvons soif
+            🥩 steak viande
+            🥭 mangue mangues
+            🥰 caline caresse caresser caresses douceur douceurs tendre tendres
+            🥱 ennui ennuie ennuyer fatigue fatiguee fatigues
+            🥳 anniversaire anniversaires hourra youpi
+            🥴 bourre bourree bourres ivre ivres ivresse saoul saoule
+            🥵 chaleurs sueurs transpirer
+            🥶 frigorifie gele gelee geler glacee glacial
+            🥷 cagoule cagoules
+            🦁 lionne lions
+            🦂 scorpion
+            🦄 licorne licornes
+            🦅 aigles rapace
+            🦈 requin requins
+            🦉 chouette hibou
+            🦊 renard renards
+            🦖 dinosaure dinosaures
+            🦵 genou genoux jambe jambes
+            🦷 dent dents
+            🦸 heroine heros superheros
+            🦹 mechant mechante mechants vilain
+            🧀 fromage
+            🧂 sel
+            🧊 banquise iceberg
+            🧘 apaise calme serenite zen
+            🧙 sorcier sorciere sorcieres sorciers sortilege
+            🧚 fee fees
+            🧛 vampire vampires
+            🧜 sirenes
+            🧞 genie
+            🧟 zombie zombies
+            🧠 cerveaux memoire memoires
+            🧢 casquette casquettes
+            🧥 blouson manteaux veste vestes
+            🧩 puzzle
+            🧭 boussole
+            🧱 brique briques mur murs
+            🧲 aimant aimants attirance attire attirer attires attraction
+            🧳 bagage bagages valise valises
+            🧵 couture
+            🧸 doudous nounours peluche peluches
+            🧹 balai
+            🧼 savon
+            🩰 ballerine ballerines ballet
+            🩸 saignait saignes sang
+            🩹 cicatrice cicatrices cicatriser pansement pansements
+            🩺 docteur medecin medecins
+            🪄 magicien magie magique
+            🪐 orbite saturne
+            🪖 armee soldat soldats
+            🪙 monnaie
+            🪜 ascension echelle grimpe grimper
+            🪞 miroirs reflets
+            🪟 fenetre fenetres vitre vitres
+            🪤 piege piegee pieger pieges
+            🪨 caillou cailloux pierre pierres rocher rochers
+            🪶 plume plumes
+            🪷 lotus
+            🪻 lavande lilas
+            🪽 aile ailes
+            🫂 enlace enlacee enlacer enlaces etreinte
+            🫡 respect respects
+            """),
+        "nl": parse("""
+            ⌚ horloge horloges pols
+            ⏰ klok klokje tikken tikt tiktok uurtje uurtjes wekker wekkers
+            ⏳ gewacht minuten minuut minuutje moment momenten momentje seconden tijden wachtte
+            ☀️ scheen schijnt straal straalde straalt stralen stralend stralende zomeravond zomerdag zomernacht zomers zomerse zomerzon zonlicht zonnen zonneschijn zonnestraal zonnestralen zonnige
+            ☁️ bewolkt hemels hemelse lucht luchten wolk wolken wolkje wolkjes
+            ☔ paraplu regenjas
+            ☕ bakkie cappuccino espresso
+            ♟️ pion pionnen schaak schaakmat schaken
+            ♾️ eeuwige eeuwigheid eindeloos eindeloze oneindig oneindige onsterfelijk voorgoed
+            ⚓ anker haven havens
+            ⚔️ gestreden oorlogen ridder ridders strijden strijder strijders strijdt zwaard zwaarden
+            ⚖️ balans eerlijk eerlijkheid gerechtigheid wetten
+            ⚙️ machine machines
+            ⚡ bliksem bliksems bliksemt donder dondert elektriciteit elektrisch elektrische flits flitsen flitst spanning vonk vonken vonkje
+            ⚰️ begraven graf kist
+            ⚽ doelpunt goal scoort scoren stadion voetballen voetballer voetballers
+            ⛄ sneeuwman sneeuwpop
+            ⛈️ donderslag donderwolk noodweer onweer onweert
+            ⛏️ gehosseld hossel hosselen hosselt ploeteren zwoegen
+            ⛓️ cellen handboei handboeien ketting kettingen kettinkje tralies
+            ⛪ altaar kapel kerken kerkklokken
+            ⛵ boot bootje bootjes boten schepen schip zeil zeilboot zeilen zeilt
+            ✈️ gereisd landing luchthaven paspoort piloot reis reisde reisje reist reizen reiziger vliegtuigen vliegveld
+            ✉️ brief briefje briefjes brieven envelop liefdesbrief postbode postzegel
+            ✋ gestopt handje handjes stop stoppen stopt stopte
+            ✍️ geschreven handtekening schreef schreven schrijf schrijft schrijven schrijver
+            ✏️ pen pennen potlood
+            ✨ fonkel fonkelen fonkelend fonkelt glans glanst glanzen glanzend glim glimmen glimmend glimt glinster glinsteren glinstert glitter glitters schitter schitterde schitteren schitterend schitterende schittert twinkel twinkeling twinkelt
+            ❄️ kou kouder sneeuwde sneeuwen sneeuwt sneeuwvlok sneeuwvlokken winters
+            ❤️ bemin bemind beminnen geliefd geliefde geliefden harten hartje hartjes houvan houwvan lief liefdes liefjes liefst liefste lieve liever lieverds minnaar minnares schatjes schattebout valentijn verliefde verliefdheid
+            ⭐ sterrenhemel sterrenlicht sterrenregen sterretjes
+            🃏 joker kaarten kaartspel poker pokeren
+            🌀 draaikolk spiraal
+            🌅 dageraad ochtenden ochtendlicht ochtendzon zonsopgang zonsopkomst
+            🌇 avondrood avondzon schemer schemering
+            🌈 regenbogen
+            🌉 brug bruggen
+            🌊 branding eb golf golfje oceaan oceanen vloed zeeen zeelucht zeewater
+            🌋 lava vulkaan vulkanen
+            🌌 kosmos melkweg sterrenstelsel
+            🌍 wereldbol werelden wereldje wereldreis wereldwijd
+            🌙 avonden avondje maanlicht maantje maneschijn middernacht nachtelijk nachtje nachtleven
+            🌠 gewenst komeet sterrenstof wens wensen wenst wenste
+            🌧️ druppels geregend regenachtig regenbui regenbuien regendag regende regendruppels
+            🌪️ chaos orkaan storm stormachtig stormde stormen stormt tornado wervelstorm wervelwind
+            🌫️ mistig mistige nevel
+            🌱 gegroeid groei groeide groeien groeit plant planten plantje plantjes wortels zaadje zaadjes
+            🌲 bos bossen dennenboom
+            🌳 boom park parken
+            🌴 palm palmbomen palmboom palmen tropisch tropische
+            🌵 cactus cactussen
+            🌶️ peper pepers pittig pittige
+            🌷 tuin tuinen tuintje tulp tulpen
+            🌸 bloesem bloesems lente lentes lentezon voorjaar
+            🌹 bloemen bloemetje bloemetjes roos roosje roosjes rozen rozengeur
+            🌺 bloei bloeide bloeien bloeit
+            🌻 zonnebloem zonnebloemen
+            🌾 akker graan veld velden weiland weilanden
+            🌿 blowen blowt coffeeshop geblowd jointje jointjes jonkos jonnie wietje
+            🍀 gelukje geluksvogel klaver klavertje mazzel
+            🍂 blaadjes bladeren herfstblad herfstbladeren
+            🍃 blaadje
+            🍄 paddenstoel paddenstoelen paddo paddos
+            🍇 druif druiven
+            🍉 meloen watermeloen
+            🍊 mandarijn sinaasappel sinaasappels
+            🍋 citroen citroenen zure zuur
+            🍌 banaan bananen
+            🍍 ananas
+            🍎 appel appels
+            🍑 perzik perziken
+            🍒 kersen
+            🍓 aardbei aardbeien
+            🍔 eet hamburger hamburgers honger hongerig restaurant smullen
+            🍗 kip kippen
+            🍝 pasta spaghetti
+            🍞 boterham boterhammen brood broodje broodjes
+            🍟 frieten frietjes frituur patat patatje
+            🍦 ijsje ijsjes
+            🍩 donut donuts
+            🍪 koek koekje koekjes
+            🍫 bonbon bonbons chocola praline pralines
+            🍬 snoepje snoepjes suiker zoet zoete zoeter
+            🍭 lolly lollys
+            🍯 honingzoet
+            🍳 gekookt keuken koken kook kookt kookte
+            🍵 thee theetje
+            🍷 wijnen wijntje wijntjes
+            🍹 cocktail cocktails mojito rietje
+            🍺 bieren biertje biertjes pils pilsje pilsjes pint pintje pintjes
+            🍽️ borden diner dineren lunch lunchen ontbijt ontbijtje tafel
+            🍾 flesje flesjes kurk kurken
+            🍿 popcorn
+            🎁 cadeaus cadeautjes verras verrassen verrassing verrassingen verrast
+            🎂 jarig jarige taarten taartje verjaardagen
+            🎃 halloween pompoen
+            🎄 kerstavond kerstboom kerstdag kerstfeest
+            🎅 kerstman sinterklaas
+            🎆 oudejaarsnacht oudjaar vuurpijl vuurpijlen
+            🎈 ballon ballonnen ballonnetje
+            🎉 carnaval feestbeest feestdag feestjes fissa fissas gevierd hoera knalfeest vieren viert
+            🎓 diploma student studenten studeren
+            🎙️ opnames opnemen
+            🎛️ dj djs draaitafel
+            🎟️ concert concerten festival festivals kaartje kaartjes optreden optredens ticket tickets
+            🎡 kermis pretpark reuzenrad
+            🎢 achtbaan
+            🎣 hengel
+            🎤 gezongen microfoon rappen rappers rapt zangers zingend zingt zong zongen
+            🎧 beat beats geluisterd luister luisterde luisteren luistert oortjes
+            🎨 kunst kunstenaar kunstwerk schilder schilderen schilderij schilderijen schildert verf
+            🎩 hoed hoeden
+            🎪 circus
+            🎬 acteur actrice bioscoop film filmpje filmpjes films hollywood scene scenes
+            🎭 masker maskers theater toneel
+            🎮 gamen gamer gespeeld speel speelde speelden speelt spelen spelletje spelletjes
+            🎯 doelwit mikken
+            🎰 gegokt gok gokker gokt loterij
+            🎲 dobbelen dobbelsteen dobbelstenen gokje
+            🎵 akkoord akkoorden deuntje deuntjes klank klanken liederen melodieen muzikaal noten ritme ritmes wijsje
+            🎶 couplet coupletten playlist refrein refreinen songtekst
+            🎷 sax saxofoon
+            🎸 gitaren gitarist snaren
+            🎹 pianist toetsen
+            🎺 trompet trompetten
+            🎻 violen viool
+            🎾 tennis
+            🏀 basketbal
+            🏃 gerend gevlucht haasten ontsnap ontsnappen ontsnapt rende renden rent vluchten vluchtte weglopen wegrennen
+            🏄 surf surfen surfer surfplank surft
+            🏆 beker kampioenen overwinning trofee winnaar winnaars wint wonnen zege
+            🏊 gezwommen zwem zwembad zwembaden zwembadje zwemmen zwemt zwom
+            🏋️ gewichten gym sportschool trainen traint
+            🏍️ brommer brommers motor motoren scooters
+            🏎️ gasgeven race racen racet racewagen snelheid snelle sneller
+            🏔️ bergtop bergtoppen
+            🏕️ camping kamp kamperen kampvuur tent tenten
+            🏖️ stranden strandje vakantie vakanties zandstrand zonvakantie
+            🏘️ dorp dorpen dorpje
+            🏙️ buurten buurtje flats skyline stadje stoep stoeprand straatje wijken wolkenkrabber
+            🏚️ portiek ruine trappenhuis
+            🏜️ woestijn woestijnen
+            🏝️ eilanden eilandje
+            🏞️ beek meertje natuur rivier rivieren
+            🏠 dak daken huisje huisjes huizen ossos thuiskomen woning woonkamer
+            🏨 hotelkamer
+            🏫 huiswerk juf klas leraar les lessen schoolplein schooltijd
+            🏰 kastelen paleis paleizen
+            🏳️ opgegeven opgeven overgave overgeven
+            🏴‍☠️ piraat piraten schatkist
+            🏹 boog pijl pijlen
+            🐀 ratten verlink verlinken verlinker verlinkt
+            🐅 tijgerin tijgers
+            🐆 luipaard luipaarden panter panters
+            🐉 draken
+            🐊 krokodillen
+            🐌 slak slakken slakkengang
+            🐍 gif giftig giftige slang verraad verraadt verraden verrader verraders
+            🐎 galop paardje paardjes
+            🐐 geiten
+            🐑 lam lammetje schaap schaapje schaapjes schapen
+            🐓 haan hanen
+            🐔 kippetje kippetjes
+            🐘 olifant olifanten
+            🐚 schelp schelpen schelpje schelpjes
+            🐛 rups
+            🐜 mier mieren
+            🐝 bijen bijtje bijtjes honingbij zoem zoemen zoemt
+            🐞 lieveheersbeestje
+            🐟 gevist vis visje visjes vissen
+            🐢 schildpad schildpadden
+            🐣 kuiken kuikens kuikentje
+            🐦 merel nachtegaal vogeltje vogeltjes
+            🐧 pinguin pinguins
+            🐬 dolfijn dolfijnen
+            🐭 muis muisje muizen
+            🐮 koe koeien koetje
+            🐰 hazen konijn konijnen konijntje konijntjes
+            🐱 kat katje katjes katten kittens miauw poesje
+            🐳 walvis walvissen
+            🐴 pony ponys veulen
+            🐶 blaf blaffen blaft hondje hondjes puppy puppys
+            🐷 varken varkens varkentje
+            🐸 kikker kikkers
+            🐺 roedel
+            🐻 beer beertje beren teddybeer
+            👀 blikken blikte gekeken keken kijkt oogje oogjes staar staarde staren
+            👂 gehoord hoorde hoorden hoort oor oren
+            👃 geur geuren neus parfum ruik ruiken ruikt
+            👄 monden
+            👅 tong
+            👆 vinger vingers vingertje
+            👊 gevecht gevechten gevochten vecht vechter vechters vochten vuist vuisten
+            👋 afscheid daag doeg fakka houdoe vaarwel zwaai zwaaide zwaaien zwaait
+            👏 applaudisseren applaus klapte
+            👑 keizer koningen koninginnen kronen kroon prins prinsen tronen
+            👕 hoodie shirt shirtje shirts trui truitje
+            👖 broek broeken spijkerbroek
+            👗 jurk jurken jurkje jurkjes rok rokje
+            👜 handtas tas tasje tassen
+            👟 gympen nikes schoen schoentjes
+            👠 hakje hakken pumps
+            👣 sporen voetafdruk voetspoor voetstappen
+            👦 boy boys jongen jongens jongetje
+            👧 chick chickie chickies chicks meid meiden meisie meisje meisjes
+            👨‍⚕️ arts dokter dokters
+            👨‍🍳 kok
+            👨‍👦 papa paps vader vaders vake
+            👨‍🚀 astronaut astronauten
+            👩‍👦 mamma mams moeke
+            👪 familia gezin ouders
+            👭 zus zusje zusjes zussen
+            👰 bruid bruidje bruidsjurk
+            👴 bejaard grootvader opas
+            👵 grootmoeder oma omas
+            👶 baby babys dochter dochters dochtertje kind kindjes kleintje kleintjes zonen zoon zoontje
+            👸 prinses prinsesje prinsessen
+            👹 monster monsters
+            👻 geest geesten spoken spookhuis spookje spookt
+            👼 cherubijn cupido
+            👽 alien aliens buitenaards buitenaardse marsmannetje
+            💀 dode schedel skelet
+            💃 danseres danseressen heupen
+            💄 mascara opgemaakt
+            💅 nagellak nagels
+            💇 kapper kapsel krullen vlechten
+            💊 drugs medicijn medicijnen pil pillen pilletje xtc
+            💋 lippenstift
+            💍 getrouwd huwelijk ringen trouw trouwring trouwt verloofd verloving
+            💎 diamanten edelsteen juweel juwelen parel parels
+            💐 boeket boeketje
+            💔 bedriegen bedriegt bedrog bedrogen gebroken hartenbreekster hartenbreker hartzeer liefdesverdriet verbroken vreemdgaan vreemdgegaan
+            💕 koppel koppeltje romantiek romantisch romantische stelletje tweetjes
+            💡 ideeen lamp lampen lampje lampjes lantaarn lantaarns lichtjes neonlicht
+            💣 bom bommen
+            💤 dagdromen dagdroom dromend dromer dromers droomde droomden droomje droomland droomt gedroomd
+            💥 botsen botsing botst explosie klappen knal knalde knallen knalt ontplof ontploffen ontploffing ontploft
+            💧 drup druppeltje nat natte
+            💨 bries briesje gerookt rookte rookwolk waai waaide waaien waait wind winden windje
+            💩 drol
+            💪 macht machtig spierballen spieren sterke sterkste sterkte trots trotse volhouden
+            💫 draai draaide draaien draait duizel duizelt
+            💬 bericht berichten berichtje berichtjes gepraat gesprek gesprekken klets kletsen praatte
+            💯 echte ewa
+            💰 buit fortuin miljardair miljoenen miljonairs rijkdom rijke stacks winst
+            💳 pinnen
+            💸 betaal betaald betaalt betalen biljet biljetten briefgeld cent centen doezoes dure flappen snelgeld uitgeven
+            💻 computer computers laptop laptops
+            💼 baan baas bazen gewerkt kantoor werkdag werkte
+            💿 cd platen
+            📅 dagje dinsdag donderdag jaar jaren kalender maand maandag maanden vrijdag weken woensdag zondag
+            📈 stijg stijgen stijgt succesvol
+            📉 daal daalt dalen
+            📖 bladzijde bladzijden bladzijdes boek boeken boekje dagboek gedicht gedichten gelezen hoofdstuk hoofdstukken lees leest lezen verhaal verhaaltje verhalen
+            📞 belde belden bellen belt gebeld opbellen opgebeld voicemail
+            📰 krant kranten nieuws
+            📱 appen appje appjes appt geappt mobieltje telefoons telefoontje
+            📸 fotootje selfies
+            📻 radio radios
+            📿 gebedsketting kralen
+            🔊 boxen harder lawaai luid luide luider luidspreker speaker speakers volume
+            🔋 batterij opgeladen opladen
+            🔌 stekker
+            🔑 sleutels sleuteltje
+            🔒 gevangen opgesloten sloten
+            🔔 belletje kerkklok klokken
+            🔙 herinner herinneren herinnert terug verleden
+            🔝 topper toppers
+            🔥 brand brandde brandend fik fikkie gebrand hete opgebrand verbrand verbranden verbrandt vlam vlammend vlammetje vuren vuurtje
+            🔦 donker donkere donkerte duister duistere duisternis zaklamp
+            🔨 hamer
+            🔪 mes mesje steek steken
+            🔫 geschoten geweer pistolen pistool schiet schot
+            🕊️ duif duifje duiven gevlogen vlieg vliegend vliegt vlogen vloog vredig vrije vrijer vrijheid
+            🕯️ kaars kaarsen kaarsje kaarsjes kaarslicht
+            🕵️ detective spion
+            🕶️ bril zonnebrillen
+            🕷️ spin spinnen spinnetje
+            🕸️ spinnenweb web
+            🕺 dans dansend dansers dansje dansjes dansten dansvloer gedanst
+            🗑️ prullenbak vuilnis vuilnisbak
+            🗣️ geroepen gesproken riep riepen roep roepen roept sprak spreek spreekt spreken stem stemmen vertel verteld vertelde vertellen vertelt woord woorden woordje woordjes
+            🗺️ kaart landkaart wegwijzer
+            😂 gelach gelachen giechel giechelen giechelt grap grapje grapjes grappen grappige humor lach lachend lachten
+            😇 beschermengel engelen engeltje engeltjes onschuldig onschuldige paradijs
+            😈 demonen duivelse ondeugend ondeugende slechterik stout stoute zonde zonden zondig
+            😊 blije blijer bloos bloost blozen gelukkige glimlachen glimlacht glimlachte tevreden vreugde vrolijke vrolijkheid
+            😍 beeldschone beeldschoon bewonder bewondert mooier mooist mooiste prachtig prachtige schoonheid verlang verlangen verlangens verlangt verleid verleidelijk verleiden verleiding verleidt
+            😎 chill chille chillen chillt gechilld relaxed stijl stijlvol stoer stoerder stoere vette
+            😏 flirten flirtte geflirt player versier versierd versieren versiert
+            😘 gekust gezoend kus kusje kusjes zoen zoenen zoent zoentje zoentjes
+            😡 boos boze bozer kwaad razend woede woedend
+            😢 bedroefd droevig droevige heimwee treuren treurig treurt triest verdriet verdrietig verdrietige
+            😤 agressief frustratie gefrustreerd gehaat haten hater haters opgefokt pissig ruzie ruzien ruzies
+            😭 gehuild gejankt huilbui huilden jank janken jankt snik snikken snikt snikte traantje traantjes
+            😰 gestresst gestrest onzeker pieker piekeren piekert stressen zenuwachtig zenuwen
+            😱 angsten angstig bang bange gegil geschreeuw geschrokken gil gilde gillen gillend gilt nachtmerrie nachtmerries paniek schreeuw schreeuwde schreeuwen schreeuwend schreeuwt schrik schrikken schrok
+            😳 beschaamd betrapt schaam schaamt schamen
+            😴 bedtijd dutje geslapen ingeslapen slaapt slaapwel slapen slaperig sliep sliepen vermoeid welterusten
+            🙏 alsjeblieft alstublieft bedankt bid bidt dank dankbaar danken dankje dankjewel gebeden geloof gelooft geloven goden zegen
+            🚀 heelal lancering raket raketten ruimteschip
+            🚁 helikopter
+            🚆 perron spoor station stations treinen wagon
+            🚇 metros
+            🚋 tram trams
+            🚌 bussen halte
+            🚑 ambulance ziekenhuis ziekenwagen
+            🚒 brandweer
+            🚕 taxis
+            🚗 autootje autos bijrijder gereden reed rijd rijden rijdt snelweg wagen wagens waggie waggies
+            🚦 stoplicht stoplichten verkeerslicht
+            🚧 obstakel obstakels
+            🚨 alarm flikken juten scotoes zwaailicht
+            🚩 vlag vlaggen
+            🚪 achterdeur drempel voordeur
+            🚬 peuk peuken peukje peukjes shaggie
+            🚲 fietsen fietsje fietspad fietst fietste gefietst
+            🚶 gelopen liep liepen loop loopt stap stappen wandel wandelen wandeling wandelt
+            🚿 douche douchen doucht
+            🛁 badkuip
+            🛋️ sofa zetel
+            🛏️ bedden bedje dekbed deken dekens hoofdkussen lakens matras slaapkamer
+            🛑 grens grenzen verboden
+            🛒 shop shoppen winkel winkelen winkels
+            🛡️ bescherm beschermd beschermen beschermer beschermt schild
+            🛣️ asfalt kruispunt
+            🛥️ jacht speedboot
+            🛴 step steppen
+            🤑 hebberig hebzucht verdiend verdient
+            🤒 griep koorts koortsig verkouden zieke zieken ziekte ziektes
+            🤔 dacht dachten denkt gedachte gedachten getwijfeld nadenk nadenken nagedacht twijfel twijfelen twijfels twijfelt vragen
+            🤕 hoofdpijn kater
+            🤖 robot robots
+            🤗 armen knuffels knuffelt omarm omarmen omarmt omhels omhelst omhelzing
+            🤝 brada bradas broeder broeders broers gabbers gozer maat maatje maatjes makker makkers matti mattys vriend vriendin vriendinnen vriendinnetje vriendje vriendjes vriendschap
+            🤡 grappenmaker
+            🤥 gelogen leugen leugenaar leugenaars leugens liegen liegt logen loog
+            🤪 gek gekke gekkenhuis gekker gekkie gekkies geschift knettergek maf maffe malle
+            🤫 fluister fluisterde fluisteren fluistert gefluister geheimen geheimpje stille stilletjes stilte zwijg zwijgen zwijgt
+            🤬 gescheld gevloek schelden scheldt vloek vloeken vloekt
+            🤯 krankzinnig ongelofelijk ongelooflijk verbijsterd waanzin waanzinnig waanzinnige
+            🤵 bruidegom smoking
+            🤷 misschien
+            🤸 gesprongen spring springen springt sprong sprongen
+            🤿 duik duiken duikt
+            🥀 alleen eenzaam eenzaamheid eenzame verlaten verwelkt verwelkte
+            🥁 drummer trommelen trommels
+            🥂 glaasje glas glazen proosten toost toosten
+            🥃 borrel borrelen borrels jenever shotje shotjes wodka
+            🥇 goud gouden medaille medailles
+            🥊 boks bokser bokst
+            🥙 doner falafel shoarma
+            🥚 ei eieren eitje
+            🥛 melk
+            🥞 pannenkoek pannenkoeken
+            🥤 cola dorst dorstig drank drankje drankjes drink drinken drinkt dronk gedronken limonade
+            🥥 kokos kokosnoot
+            🥩 biefstuk vlees
+            🥭 mango mangos
+            🥰 dierbaar dierbare knuffelig lieveling lievelingetje schatteboutje schattig schattige
+            🥴 aangeschoten bezopen dronken duizelig teut tipsy wazig zatte
+            🥵 bezweet bloedheet hitte hittegolf snikheet zweterig
+            🥶 bevries bevriest bevriezen bevroren ijskoud ijskoude kippenvel ril rillen rillingen rilt vries vriest vriezen
+            🥷 bivakmuts dief dieven gestolen inbraak overval steelt stelen
+            🥺 genade smeek smeekt smeken spijt vergeef vergeeft vergeven vergeving
+            🦁 brul brullen brult leeuwen leeuwenhart leeuwin
+            🦄 eenhoorn eenhoorns
+            🦅 adelaar adelaars arenden
+            🦆 eend eenden eendje eendjes
+            🦈 haaien
+            🦉 uil uilen
+            🦊 vos vossen
+            🦋 kriebels vlindertje vlindertjes
+            🦒 giraf giraffen
+            🦓 zebra zebras
+            🦚 pauw
+            🦜 papegaai
+            🦟 mug muggen
+            🦢 zwaan zwanen
+            🦩 flamingo flamingos
+            🦷 tand tanden tandje
+            🦸 held helden heldin superheld superman
+            🧀 kaas
+            🧂 zout zoute
+            🧇 wafel wafels
+            🧊 ijs ijsberg ijsblokje ijsblokjes ijsklontje ijsklontjes
+            🧔 baard snor
+            🧗 beklim beklimmen klim klimmen klimt klom
+            🧘 adem ademen ademhaling ademt kalm kalmte rust rustig rustige
+            🧙 getoverd heks heksen tovenaar toveren tovert
+            🧚 elfje fee feeen sprookje sprookjes sprookjesboek
+            🧛 vampier vampiers
+            🧜 zeemeermin zeemeerminnen
+            🧟 zombie zombies
+            🧠 hersenen slim slimme slimmer verstand
+            🧢 pet petje petten
+            🧣 sjaal
+            🧤 handschoen handschoenen
+            🧥 jasje jassen moncler
+            🧨 rotje rotjes vuurwerk
+            🧩 puzzel puzzels puzzelstuk puzzelstukje puzzelstukjes
+            🧭 kompas richting verdwaal verdwaald verdwaalt verdwalen
+            🧱 baksteen muren muur
+            🧲 aantrekken aantrekkingskracht magneet magneten
+            🧳 bagage koffer koffers rugzak
+            🧵 draad draadje draden
+            🧸 knuffelbeer poppetje speelgoed teddy
+            🧼 wassen zeep
+            🧿 afgunst jaloers jaloerse jaloezie
+            🩸 bloedde bloedend bloedlijn bloedrood bloedt gebloed
+            🩹 genees geneest genezen litteken littekens pijnen pijntje pleister pleisters wond wonden
+            🪄 betoverd betoverde betoverend betovering betovert magie magisch magische toverstaf wonder wonderen
+            🪐 planeet planeten saturnus universum
+            🪑 kruk stoel stoelen
+            🪜 ladder ladders
+            🪞 spiegelbeeld spiegels spiegeltje
+            🪟 gordijn gordijnen raam raampje ramen venster vensters
+            🪨 rots rotsen steen steentje stenen
+            🪩 discobal discotheek
+            🪶 veer veertje veren
+            🪽 vleugel vleugels vleugeltjes zweef zweefde zweeft zweven zwevend
+            🫀 bonkt bonst bonzen hartslag polsslag
+            🫧 bubbel bubbels
+            """)
+    ]
+
+    private static func parse(_ text: String) -> [String: String] {
+        var out: [String: String] = [:]
+        for line in text.split(separator: "\n") {
+            let parts = line.split(separator: " ").map(String.init)
+            guard let emoji = parts.first else { continue }
+            for word in parts.dropFirst() { out[word] = emoji }
+        }
+        return out
+    }
+
+    /// « fr », « en » ou « nl », nil si la ligne ne permet pas de trancher.
+    static func language(_ words: [String]) -> String? {
+        let scores = markers.map { (lang: $0.key, n: words.filter($0.value.contains).count) }.sorted { $0.n > $1.n }
+        guard scores.count > 1, scores[0].n > scores[1].n else { return nil }
+        return scores[0].lang
+    }
+
     static let map: [String: String] = [
         "211": "🇸🇸",
         "212": "🇲🇦",
@@ -375,7 +1702,6 @@ enum EmojiWords {
         "balec": "🤷",
         "balenciaga": "👜",
         "bali": "🌴",
-        "balle": "🔫",
         "baller": "🏀",
         "ballers": "🏀",
         "balles": "🔫",
@@ -530,7 +1856,7 @@ enum EmojiWords {
         "bijbel": "📖",
         "bijlmer": "🇳🇱",
         "bijoux": "💎",
-        "bike": "🏍️",
+        "bike": "🚲",
         "bikes": "🏍️",
         "bilbao": "🇪🇸",
         "billet": "💸",
@@ -550,7 +1876,6 @@ enum EmojiWords {
         "bitch": "🤬",
         "bitches": "🤬",
         "bizerte": "🇹🇳",
-        "black": "🖤",
         "blade": "🔪",
         "blaffer": "🔫",
         "blaze": "🔥",
@@ -605,7 +1930,6 @@ enum EmojiWords {
         "bologne": "🇮🇹",
         "bomb": "💣",
         "bombay": "🇮🇳",
-        "bombe": "😍",
         "bombes": "💣",
         "bombs": "💣",
         "bomen": "🌳",
@@ -922,7 +2246,7 @@ enum EmojiWords {
         "chypre": "🇨🇾",
         "cible": "🎯",
         "cibles": "🎯",
-        "ciel": "😇",
+        "ciel": "☁️",
         "cigarette": "🚬",
         "cigarettes": "🚬",
         "cite": "🏙️",
@@ -1048,8 +2372,8 @@ enum EmojiWords {
         "crocodile": "🐊",
         "crown": "👑",
         "croydon": "🇬🇧",
-        "cry": "💔",
-        "crying": "💔",
+        "cry": "😭",
+        "crying": "😭",
         "cuba": "🇨🇺",
         "cubaan": "🇨🇺",
         "cubain": "🇨🇺",
@@ -1172,7 +2496,7 @@ enum EmojiWords {
         "doel": "🎯",
         "doelen": "🎯",
         "doezoe": "💸",
-        "dog": "🤝",
+        "dog": "🐶",
         "doggy": "🐶",
         "dogs": "🐶",
         "doha": "🇶🇦",
@@ -1387,7 +2711,6 @@ enum EmojiWords {
         "fake": "🐍",
         "fakes": "🐍",
         "falklandeilanden": "🇫🇰",
-        "falling": "📉",
         "fam": "🤝",
         "fame": "🌟",
         "familie": "👪",
@@ -1470,8 +2793,8 @@ enum EmojiWords {
         "flow": "🎤",
         "flower": "🌹",
         "flowers": "🌸",
-        "fly": "✈️",
-        "flying": "✈️",
+        "fly": "🕊️",
+        "flying": "🕊️",
         "fnideq": "🇲🇦",
         "fog": "🌫️",
         "folle": "🤯",
@@ -1643,9 +2966,6 @@ enum EmojiWords {
         "goma": "🇨🇩",
         "gonaives": "🇭🇹",
         "gorgeous": "😍",
-        "gorilla": "🦍",
-        "gorillas": "🦍",
-        "gorille": "🦍",
         "gosse": "👶",
         "gosses": "👶",
         "goteborg": "🇸🇪",
@@ -1662,7 +2982,6 @@ enum EmojiWords {
         "grappig": "😂",
         "grateful": "🫶",
         "graz": "🇦🇹",
-        "grec": "🇬🇷",
         "grece": "🇬🇷",
         "greece": "🇬🇷",
         "greek": "🇬🇷",
@@ -1787,7 +3106,7 @@ enum EmojiWords {
         "hell": "😈",
         "helmond": "🇳🇱",
         "helsinki": "🇫🇮",
-        "hemel": "😇",
+        "hemel": "☁️",
         "hennessy": "🥃",
         "henny": "🥃",
         "heraklion": "🇬🇷",
@@ -1854,7 +3173,7 @@ enum EmojiWords {
         "hugs": "🤗",
         "huil": "😭",
         "huilde": "😭",
-        "huilen": "💔",
+        "huilen": "😭",
         "huilt": "😭",
         "huis": "🏠",
         "hungary": "🇭🇺",
@@ -2192,7 +3511,8 @@ enum EmojiWords {
         "langue": "👄",
         "laos": "🇱🇦",
         "larache": "🇲🇦",
-        "larmes": "💔",
+        "larme": "😭",
+        "larmes": "😭",
         "lasgidi": "🇳🇬",
         "lasvegas": "🇺🇸",
         "latenight": "🌙",
@@ -2205,8 +3525,6 @@ enum EmojiWords {
         "ldn": "🇬🇧",
         "leader": "👑",
         "lean": "🥤",
-        "leave": "💔",
-        "leaving": "💔",
         "lebanese": "🇱🇧",
         "lebanon": "🇱🇧",
         "leeds": "🇬🇧",
@@ -2362,7 +3680,8 @@ enum EmojiWords {
         "maison": "🏠",
         "maisons": "🏠",
         "majorque": "🇪🇸",
-        "malade": "🤯",
+        "malade": "🤒",
+        "malades": "🤒",
         "malaga": "🇪🇸",
         "malagasy": "🇲🇬",
         "malaisie": "🇲🇾",
@@ -2582,8 +3901,6 @@ enum EmojiWords {
         "money": "💸",
         "mongolia": "🇲🇳",
         "mongolie": "🇲🇳",
-        "monkey": "🐒",
-        "monkeys": "🐒",
         "monnaie": "💸",
         "montagne": "🏔️",
         "montagnes": "🏔️",
@@ -2733,7 +4050,6 @@ enum EmojiWords {
         "nivelles": "🇧🇪",
         "nkongsamba": "🇨🇲",
         "noel": "🎄",
-        "noir": "🖤",
         "nola": "🇺🇸",
         "noordkorea": "🇰🇵",
         "noordmacedonie": "🇲🇰",
@@ -2959,10 +4275,11 @@ enum EmojiWords {
         "playlist": "🎧",
         "playstation": "🎮",
         "please": "🥺",
+        "pleurais": "😭",
         "pleurait": "😭",
-        "pleure": "💔",
+        "pleure": "😭",
         "pleurent": "😭",
-        "pleurer": "💔",
+        "pleurer": "😭",
         "pleures": "😭",
         "pleurs": "😭",
         "pleut": "🌧️",
@@ -3336,7 +4653,7 @@ enum EmojiWords {
         "sicile": "🇮🇹",
         "sicilie": "🇮🇹",
         "sicily": "🇮🇹",
-        "sick": "🤯",
+        "sick": "🤒",
         "sigaret": "🚬",
         "sigaretten": "🚬",
         "siguiri": "🇬🇳",
@@ -3347,7 +4664,6 @@ enum EmojiWords {
         "sing": "🎤",
         "singapore": "🇸🇬",
         "singapour": "🇸🇬",
-        "singe": "🦍",
         "singer": "🎤",
         "singing": "🎤",
         "sinjoor": "🇧🇪",
@@ -3577,7 +4893,7 @@ enum EmojiWords {
         "tea": "☕",
         "team": "🤝",
         "tear": "😭",
-        "tears": "💔",
+        "tears": "😭",
         "teci": "🏙️",
         "teheran": "🇮🇷",
         "tehran": "🇮🇷",
@@ -3661,8 +4977,6 @@ enum EmojiWords {
         "togolaise": "🇹🇬",
         "tokelau": "🇹🇰",
         "tokyo": "🇯🇵",
-        "tombe": "📉",
-        "tomber": "📉",
         "tombes": "⚰️",
         "tombouctou": "🇲🇱",
         "tong": "👄",
@@ -3694,7 +5008,7 @@ enum EmojiWords {
         "trahison": "💔",
         "traitre": "🐍",
         "traitres": "🐍",
-        "tranen": "💔",
+        "tranen": "😭",
         "tranquillou": "😎",
         "transpire": "🥵",
         "trap": "🏚️",
@@ -3789,7 +5103,6 @@ enum EmojiWords {
         "valenciennes": "🇫🇷",
         "valentine": "❤️",
         "valid": "💯",
-        "vallen": "📉",
         "vanavond": "🌙",
         "vancouver": "🇨🇦",
         "vannacht": "🌙",
@@ -3870,7 +5183,7 @@ enum EmojiWords {
         "vitry": "🇫🇷",
         "vlaardingen": "🇳🇱",
         "vlammen": "🔥",
-        "vliegen": "✈️",
+        "vliegen": "🕊️",
         "vliegtuig": "✈️",
         "vlinder": "🦋",
         "vlinders": "🦋",
@@ -4013,6 +5326,7 @@ enum EmojiWords {
         "zeb": "🌿",
         "zebi": "🌿",
         "zee": "🌊",
+        "ziek": "🤒",
         "ziguinchor": "🇸🇳",
         "zimbabwe": "🇿🇼",
         "zing": "🎤",
@@ -4036,7 +5350,6 @@ enum EmojiWords {
         "zuidsoedan": "🇸🇸",
         "zurich": "🇨🇭",
         "zwanze": "😂",
-        "zwart": "🖤",
         "zweden": "🇸🇪",
         "zweed": "🇸🇪",
         "zweet": "🥵",
@@ -4192,8 +5505,8 @@ enum EmojiWords {
         "zien": "👀"
     ]
 
-    /// Au plus deux emojis par ligne, différents l'un de l'autre.
-    static let maxPerLine = 2
+    /// Au plus trois emojis par ligne, différents l'un de l'autre.
+    static let maxPerLine = 3
 
     private static var cache: [String: [EmojiPick]] = [:]
 
@@ -4230,6 +5543,8 @@ enum EmojiWords {
         if let hit = cache[line] { return hit }
         let words = line.split(separator: " ").map { normalize(String($0)) }
         var out: [EmojiPick] = []
+        // les mots de la langue de la ligne d'abord : ils sont plus sûrs que la liste commune
+        if let lang = language(words), let table = byLanguage[lang] { collect(words, from: table, into: &out) }
         collect(words, from: map, into: &out)
         if out.count < maxPerLine { collect(words, from: weak, into: &out) }
         out.sort { $0.index < $1.index }

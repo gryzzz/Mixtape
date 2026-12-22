@@ -126,6 +126,9 @@ struct PreferencesView: View {
                    { model.emojisEnabled }, { model.setEmojis($0) })
             toggle(T("Halo sur les bords"), "rectangle.dashed",
                    { model.edgeGlow }, { model.setEdgeGlow($0) })
+            toggle(T("Fond animé"), "wind",
+                   { model.animatedBackground }, { model.setAnimatedBackground($0) })
+            note(T("Le fond bouge doucement aux couleurs de la pochette quand il n'y a pas de clip."))
             toggle(T("Clip en fond"), "film",
                    { model.clips.enabled }, { model.clips.setEnabled($0) })
             note(T("Extrait officiel de 30 s du clip (catalogue Apple Music), muet. Il remplace la pochette et l'artiste derrière l'horloge. Coupé sous 30 % de batterie avec le mode économie. Pas de clip ? Clic droit sur le bureau › Choisir une vidéo pour ce titre."))

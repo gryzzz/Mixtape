@@ -3,7 +3,7 @@ Liste des mots qui font jaillir un emoji avec les paroles (FR / EN / NL).
 Génère mac/Sources/Shared/EmojiWords.swift et windows/Mixtape/Core/EmojiWords.cs.
 Les mots sont écrits en minuscules et sans accents.
 Lancer :  python3 tools/emojis.py            (régénère les listes)
-          python3 tools/emojis.py --images   (télécharge aussi les images Twemoji pour Windows)
+          python3 tools/emojis.py --images   (refait toutes les images Twemoji pour Windows, en 160 px)
 Images : Twemoji (https://github.com/jdecked/twemoji), licence CC-BY 4.0.
 """
 import os
@@ -224,7 +224,77 @@ def weak_entries():
     return {w: e for w, e in weak.items() if w not in strong and w not in banned}
 
 
+# ── Mots propres à une langue (tools/words/fr.txt, en.txt, nl.txt) ──
+# Établis à partir des mots officiels d'Unicode (CLDR) pour chaque emoji. Ils ne servent que si la
+# ligne est reconnue dans cette langue : « car » donne 🚗 en anglais, jamais en français.
+LANGS = ("en", "fr", "nl")
+
+# Petits mots qui trahissent la langue d'une ligne (aucun ne doit exister dans les deux autres).
+MARKERS = {
+    "fr": "le la les il elle nous vous des une mon mes ton tes avec pour pas que qui est suis sur ai as au du dans sans comme "
+          "quand moi toi et je tu ils elles mais ou cest jai ses sa notre votre leur cette ces fait",
+    "en": "the you my they and of with your for that this it im dont to i all when from be can got get she he his her our "
+          "been was are not have just know its youre wanna gonna cant if what how",
+    "nl": "ik jij het een van niet met voor maar zijn mijn jou wij als naar ook dat deze nog heb ben wil mij jouw geen "
+          "wat hoe je we de te er zo dan om op uit bij hij zij heeft hebben kan moet",
+}
+
+
+def markers():
+    sets = {l: {key(w) for w in ws.split()} for l, ws in MARKERS.items()}
+    return {l: sorted(w for w in s if not any(w in o for k, o in sets.items() if k != l)) for l, s in sets.items()}
+
+
+def lang_entries(lang):
+    path = os.path.join(ROOT, "tools/words", lang + ".txt")
+    never = {key(w) for w in _lexicon.NEVER}
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for line in open(path, encoding="utf-8"):
+        if "\t" not in line or line.startswith("#"):
+            continue
+        emoji, words = line.rstrip("\n").split("\t", 1)
+        for w in words.split():
+            w = key(w)
+            if len(w) >= 2 and w not in never and w not in out and emoji.strip() not in TOO_NEW:
+                out[w] = emoji.strip()
+    # rien à garder si la liste commune donne déjà le même emoji
+    common = entries()
+    return {w: e for w, e in out.items() if common.get(w) != e}
+
+
+def by_emoji(lang):
+    groups = {}
+    for w, e in sorted(lang_entries(lang).items()):
+        groups.setdefault(e, []).append(w)
+    return "\n".join("            " + e + " " + " ".join(ws) for e, ws in sorted(groups.items()))
+
+
+# Emojis trop récents : macOS 14 et Twemoji 15 ne savent pas les dessiner (carré vide).
+TOO_NEW = set("🫩🫆🪾🫜🪉🪏🫟🫪🫈🫍🪎🛘🪊")
+
+# ── Mouvement de chaque emoji (sinon « pop ») ──
+MOTIONS = {
+    "beat": "❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤍 🤎 🖤 💕 💖 💗 💓 💞 💘 💝 ❣️ 😍 🥰 😘 💋 💍",
+    "flicker": "🔥 ⚡ 💥 ☀️ 🌞 ⭐ 🌟 ✨ 💫 🕯️ 💡 🎆 🌠 🧨",
+    "fall": "🌧️ ☔ ❄️ ⛄ 💧 💦 😭 😢 🍂 🍁 🌸 🌨️ 🪂 🩸 💔",
+    "drive": "🚗 🚘 🏎️ 🚙 🚕 🚓 🚌 🚚 🏍️ 🛵 🚲 🛴 ✈️ 🚀 🚁 🚆 🚄 🚇 ⛵ 🚤 🚢 🏃 🐎 🏇 🛹",
+    "rain": "💸 💰 💵 💶 🤑 💎 🎉 🎊 🍾 🎁 🎈",
+    "sway": "🌹 🌷 🌻 🌺 🥀 💐 🌴 🌊 🎵 🎶 🕺 💃 🎸 🎹 🎷 🎺 🍃 🌙 🕊️ 🦋 👋 🏖️ 🌈 😴 💤",
+    "shake": "😱 😤 😡 😠 🤬 👊 💪 🚨 ⏰ 📞 🔔 🥶 😨 👻 😈 💀 🥁 🌪️ ⚔️ 📱",
+}
+
+
+def motions():
+    used = set(all_emojis())
+    return {e: m for m, es in MOTIONS.items() for e in es.split() if e in used}
+
+
 def swift(m, weak):
+    langs = ",\n".join(f'        "{l}": parse("""\n{by_emoji(l)}\n            """)' for l in LANGS)
+    marks = "\n".join(f'        "{l}": [' + ", ".join(f'"{w}"' for w in ws) + "]," for l, ws in sorted(markers().items()))
+    moves = ", ".join(f'"{e}": .{k}' for e, k in sorted(motions().items()))
     body = ",\n".join(f'        "{k}": "{v}"' for k, v in sorted(m.items()))
     wbody = ",\n".join(f'        "{k}": "{v}"' for k, v in sorted(weak.items()))
     return f'''// Fichier généré par tools/emojis.py : ne pas modifier à la main.
@@ -236,8 +306,44 @@ struct EmojiPick: Equatable, Hashable {{
     let emoji: String
 }}
 
+/// Façon dont un emoji bouge quand il jaillit.
+enum EmojiMotion: String {{ case pop, beat, flicker, fall, drive, rain, sway, shake }}
+
 /// Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).
 enum EmojiWords {{
+    /// Le mouvement de cet emoji : le cœur bat, la flamme vacille, la pluie tombe…
+    static func motion(_ emoji: String) -> EmojiMotion {{ motions[emoji] ?? .pop }}
+
+    private static let motions: [String: EmojiMotion] = [{moves}]
+
+    /// Petits mots qui trahissent la langue d'une ligne.
+    private static let markers: [String: Set<String>] = [
+{marks}
+    ]
+
+    /// Mots propres à une langue : utilisés seulement si la ligne est reconnue dans cette langue.
+    /// (un emoji puis ses mots par ligne : un dictionnaire de cette taille ralentirait trop le compilateur)
+    static let byLanguage: [String: [String: String]] = [
+{langs}
+    ]
+
+    private static func parse(_ text: String) -> [String: String] {{
+        var out: [String: String] = [:]
+        for line in text.split(separator: "\\n") {{
+            let parts = line.split(separator: " ").map(String.init)
+            guard let emoji = parts.first else {{ continue }}
+            for word in parts.dropFirst() {{ out[word] = emoji }}
+        }}
+        return out
+    }}
+
+    /// « fr », « en » ou « nl », nil si la ligne ne permet pas de trancher.
+    static func language(_ words: [String]) -> String? {{
+        let scores = markers.map {{ (lang: $0.key, n: words.filter($0.value.contains).count) }}.sorted {{ $0.n > $1.n }}
+        guard scores.count > 1, scores[0].n > scores[1].n else {{ return nil }}
+        return scores[0].lang
+    }}
+
     static let map: [String: String] = [
 {body}
     ]
@@ -247,8 +353,8 @@ enum EmojiWords {{
 {wbody}
     ]
 
-    /// Au plus deux emojis par ligne, différents l'un de l'autre.
-    static let maxPerLine = 2
+    /// Au plus trois emojis par ligne, différents l'un de l'autre.
+    static let maxPerLine = 3
 
     private static var cache: [String: [EmojiPick]] = [:]
 
@@ -285,6 +391,8 @@ enum EmojiWords {{
         if let hit = cache[line] {{ return hit }}
         let words = line.split(separator: " ").map {{ normalize(String($0)) }}
         var out: [EmojiPick] = []
+        // les mots de la langue de la ligne d'abord : ils sont plus sûrs que la liste commune
+        if let lang = language(words), let table = byLanguage[lang] {{ collect(words, from: table, into: &out) }}
         collect(words, from: map, into: &out)
         if out.count < maxPerLine {{ collect(words, from: weak, into: &out) }}
         out.sort {{ $0.index < $1.index }}
@@ -319,6 +427,11 @@ enum EmojiWords {{
 
 
 def csharp(m, weak):
+    langs = "\n".join(
+        f'            ["{l}"] = new Dictionary<string, string>\n            {{\n'
+        + ",\n".join(f'                ["{k}"] = "{v}"' for k, v in sorted(lang_entries(l).items())) + "\n            }," for l in LANGS)
+    marks = "\n".join(f'            ["{l}"] = new HashSet<string> {{ ' + ", ".join(f'"{w}"' for w in ws) + " }," for l, ws in sorted(markers().items()))
+    moves = ", ".join(f'["{e}"] = EmojiMotion.{k.capitalize()}' for e, k in sorted(motions().items()))
     body = ",\n".join(f'            ["{k}"] = "{v}"' for k, v in sorted(m.items()))
     wbody = ",\n".join(f'            ["{k}"] = "{v}"' for k, v in sorted(weak.items()))
     return f'''// Fichier généré par tools/emojis.py : ne pas modifier à la main.
@@ -328,9 +441,44 @@ using System.Text;
 
 namespace Mixtape.Core
 {{
+    /// <summary>Façon dont un emoji bouge quand il jaillit.</summary>
+    public enum EmojiMotion {{ Pop, Beat, Flicker, Fall, Drive, Rain, Sway, Shake }}
+
     /// <summary>Mots des paroles qui font jaillir un emoji (FR / EN / NL, rap et argot compris).</summary>
     public static class EmojiWords
     {{
+        /// <summary>Le mouvement de cet emoji : le cœur bat, la flamme vacille, la pluie tombe…</summary>
+        public static EmojiMotion Motion(string emoji) => emoji != null && Motions.TryGetValue(emoji, out var m) ? m : EmojiMotion.Pop;
+
+        private static readonly Dictionary<string, EmojiMotion> Motions = new Dictionary<string, EmojiMotion> {{ {moves} }};
+
+        private static readonly Dictionary<string, HashSet<string>> Markers = new Dictionary<string, HashSet<string>>
+        {{
+{marks}
+        }};
+
+        /// <summary>Mots propres à une langue : utilisés seulement si la ligne est reconnue dans cette langue.</summary>
+        public static readonly Dictionary<string, Dictionary<string, string>> ByLanguage = new Dictionary<string, Dictionary<string, string>>
+        {{
+{langs}
+        }};
+
+        /// <summary>« fr », « en » ou « nl », null si la ligne ne permet pas de trancher.</summary>
+        public static string Language(string[] words)
+        {{
+            string best = null;
+            int top = 0;
+            bool tie = false;
+            foreach (var kv in Markers)
+            {{
+                int n = 0;
+                foreach (var w in words) if (kv.Value.Contains(w)) n++;
+                if (n > top) {{ best = kv.Key; top = n; tie = false; }}
+                else if (n == top) tie = true;
+            }}
+            return top == 0 || tie ? null : best;
+        }}
+
         public static readonly Dictionary<string, string> Map = new Dictionary<string, string>
         {{
 {body}
@@ -342,8 +490,8 @@ namespace Mixtape.Core
 {wbody}
         }};
 
-        /// <summary>Au plus deux emojis par ligne, différents l'un de l'autre.</summary>
-        public const int MaxPerLine = 2;
+        /// <summary>Au plus trois emojis par ligne, différents l'un de l'autre.</summary>
+        public const int MaxPerLine = 3;
 
         private static readonly List<(int Index, string Emoji)> None = new List<(int, string)>();
         private static readonly Dictionary<string, List<(int Index, string Emoji)>> Cache = new Dictionary<string, List<(int, string)>>();
@@ -388,6 +536,9 @@ namespace Mixtape.Core
             var words = new string[raw.Length];
             for (int i = 0; i < raw.Length; i++) words[i] = Normalize(raw[i]);
             var result = new List<(int Index, string Emoji)>();
+            // les mots de la langue de la ligne d'abord : ils sont plus sûrs que la liste commune
+            var lang = Language(words);
+            if (lang != null) Collect(words, ByLanguage[lang], result);
             Collect(words, Map, result);
             if (result.Count < MaxPerLine) Collect(words, Weak, result);
             result.Sort((a, b) => a.Index.CompareTo(b.Index));
@@ -437,24 +588,34 @@ def twemoji_name(e):
 
 def all_emojis():
     m = entries()
-    return sorted(set(m.values()) | set(weak_entries().values()))
+    out = set(m.values()) | set(weak_entries().values())
+    for l in LANGS:
+        out |= set(lang_entries(l).values())
+    return sorted(out)
 
 
 def download_images(only_missing=False):
-    import subprocess
+    """Images Twemoji nettes : dessin vectoriel (paquet npm @twemoji/svg) rendu en 160 px, palette réduite."""
+    import io, subprocess, tarfile, tempfile
     out = os.path.join(ROOT, "windows/Mixtape/Emoji")
     os.makedirs(out, exist_ok=True)
-    for e in all_emojis():
-        name = twemoji_name(e)
-        if only_missing and os.path.exists(os.path.join(out, name + ".png")):
-            continue
-        print("  image", e, name)
-        r = subprocess.run(["curl", "-sSf", "-o", os.path.join(out, name + ".png"),
-                            f"https://raw.githubusercontent.com/jdecked/twemoji/main/assets/72x72/{name}.png"],
-                           check=not only_missing)
-        if r.returncode:
-            print("  ⚠️ image introuvable (hors ligne ?) :", e, name)
-    print("✓ images")
+    todo = [e for e in all_emojis() if not only_missing or not os.path.exists(os.path.join(out, twemoji_name(e) + ".png"))]
+    if not todo:
+        return
+    import cairosvg
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["npm", "pack", "@twemoji/svg", "--silent"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+        tar = tarfile.open(os.path.join(tmp, next(f for f in os.listdir(tmp) if f.endswith(".tgz"))))
+        files = {os.path.basename(n): n for n in tar.getnames() if n.endswith(".svg")}
+        for e in todo:
+            name = twemoji_name(e)
+            if name + ".svg" not in files:
+                print("  ⚠️ image introuvable :", e, name)
+                continue
+            png = cairosvg.svg2png(tar.extractfile(files[name + ".svg"]).read(), output_width=160, output_height=160)
+            Image.open(io.BytesIO(png)).convert("RGBA").quantize(128, method=2).save(os.path.join(out, name + ".png"))
+    print(f"✓ {len(todo)} images")
 
 
 def write_csv(rows):

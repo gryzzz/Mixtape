@@ -60,6 +60,7 @@ final class SaverModel {
     var art: ProcessedArtwork = .empty
     var emojisEnabled = true
     var edgeGlow = false
+    var animated = true
     @ObservationIgnored private var rawArt: ProcessedArtwork = .empty
     @ObservationIgnored private var mono = false
     var colors: [NSColor] = Palette.defaultColors
@@ -186,6 +187,7 @@ final class SaverModel {
         if let c = s.cover, c != coverEnabled { coverEnabled = c }
         if let e = s.emojis, e != emojisEnabled { emojisEnabled = e }
         if let g = s.edgeGlow, g != edgeGlow { edgeGlow = g }
+        if (s.animated ?? true) != animated { animated = s.animated ?? true }
         let clip = s.clipURL.flatMap(URL.init(string:))
         if clip != clipURL { withAnimation(.easeInOut(duration: 0.8)) { clipURL = clip } }
         if let b = s.emojiBlocked { EmojiWords.setBlocked(b) }
@@ -331,7 +333,8 @@ struct SaverRootView: View {
             let cover = model.coverActive
 
             ZStack {
-                AmbientBackground(image: model.art.blurred, colors: model.colors)
+                AmbientBackground(image: model.art.blurred, colors: model.colors,
+                                  animated: model.animated, paused: model.clipURL != nil)
                 // clip en fond : prioritaire sur l'artiste derrière l'horloge et la pochette 3D
                 if let clip = model.clipURL {
                     ClipVideo(url: clip, playing: model.state?.playing ?? false)

@@ -242,6 +242,11 @@ namespace Mixtape.Tests
             Check(First("Bruxelles la nuit") == "🇧🇪", "Bruxelles → Belgique");
             Check(First("j'arrive d'Anvers") == "🇧🇪", "d'Anvers → Belgique");
             Check(!EmojiWords.Picks("nice car").Any(p => p.Emoji == "🇫🇷"), "« nice car » : pas de drapeau français");
+            foreach (var (line, want) in new[] { ("I drive my car all night", "🚗"), ("elle pleure car il est parti", "😭"), ("ik dans met jou in de regen", "🕺"), ("she is crying in the rain", "😭"), ("je suis malade sans toi", "🤒") })
+                Check(EmojiWords.Picks(line).Any(p => p.Emoji == want), "« " + line + " » donne " + want);
+            Check(!EmojiWords.Picks("elle pleure car il est parti").Any(p => p.Emoji == "🚗"), "« car » en français : pas de voiture");
+            Check(EmojiWords.Picks("monkey").Count == 0 && EmojiWords.Picks("the black one").Count == 0, "mots qui peuvent viser une personne : aucun emoji");
+            Check(EmojiWords.Motion("❤️") == EmojiMotion.Beat && EmojiWords.Motion("🚗") == EmojiMotion.Drive && EmojiWords.Motion("🥖") == EmojiMotion.Pop, "mouvement selon l'emoji");
             Check(EmojiWords.Picks("rebeu").Count == 0 && EmojiWords.Picks("les rebeus").Count == 0, "mot ethnique : aucun emoji");
             Check(First("no cap") == "🧢", "cap → 🧢");
             Check(First("ik moet gaan") == null, "néerlandais « moet » : pas de champagne");
@@ -280,6 +285,32 @@ namespace Mixtape.Tests
             }
             bool Silver(Color[] s) => s.Length == 2 && s[0] == Color.FromRgb(242, 242, 247) && s[1] == Color.FromRgb(168, 171, 181);
             Check(Silver(Extract(Image((x, y) => ((byte)128, (byte)128, (byte)128)))), "pochette grise : blanc et argent");
+
+            // pochettes en haute définition
+            foreach (var (found, wanted, rank) in new[]
+            {
+                ("Love Deluxe", "Love Deluxe", 0), ("Take Care (Deluxe)", "Take Care", 1), ("Pyramide - Single", "Pyramide", 1),
+                ("Stronger Than Pride", "Stronger Than Pride Remastered", 2),
+                ("Love Story", "Love", -1), ("Scorpion", "Views", -1), ("", "Views", -1),
+            })
+                Check(ArtworkService.AlbumRank(found, wanted) == rank, "album « " + found + " » pour « " + wanted + " »");
+            Check(ArtworkService.SameArtist("Ninho & Jul", "Ninho") && ArtworkService.SameArtist("Beyoncé", "Beyonce")
+                  && !ArtworkService.SameArtist("Drake", "Sade") && !ArtworkService.SameArtist("Drake", ""), "artiste de la pochette");
+            Check(ArtworkService.Sized("https://a.mzstatic.com/x/100x100bb.jpg", 3000) == "https://a.mzstatic.com/x/3000x3000bb.jpg"
+                  && ArtworkService.Sized("https://a.mzstatic.com/x.jpg", 3000) == null, "adresse de la pochette HD");
+            Check(ArtworkService.Enlargement(640) == 1.875 && ArtworkService.Enlargement(300) == 2
+                  && ArtworkService.Enlargement(3000) == 1 && ArtworkService.Enlargement(32) == 1, "agrandissement mesuré");
+            var mid = ArtworkService.SquareCrop(1280, 720);
+            Check(mid != null && mid.Value.X == 280 && mid.Value.Width == 720 && ArtworkService.SquareCrop(640, 638) == null, "vignette 16:9 : carré du milieu");
+            var dark = ArtworkService.Shrink(Pixels(i => (30, 30, 30)), 32, 32, 0, 0, 32);
+            var light = ArtworkService.Shrink(Pixels(i => (230, 230, 230)), 32, 32, 0, 0, 32);
+            Check(ArtworkService.Distance(dark, dark) == 0 && ArtworkService.Distance(dark, light) > 0.5, "même pochette reconnue, une autre refusée");
+            var flat = Pixels(i => (90, 120, 150));
+            ArtworkService.Sharpen(flat, 32, 32, 0.45);
+            Check(flat.SequenceEqual(Pixels(i => (90, 120, 150))), "accentuation : un aplat ne change pas");
+            var edge = Pixels(i => i % 32 < 16 ? (80, 80, 80) : (160, 160, 160));
+            ArtworkService.Sharpen(edge, 32, 32, 0.45);
+            Check(edge[(16 * 32 + 15) * 4] < 80 && edge[(16 * 32 + 16) * 4] > 160 && edge[(16 * 32 + 15) * 4 + 3] == 255, "accentuation : un bord devient plus net");
 
             // pixels BGRA d'une image 32 × 32
             byte[] Pixels(Func<int, (int r, int g, int b)> at)

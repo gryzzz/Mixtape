@@ -13,17 +13,72 @@ struct AmbientBackground: NSViewRepresentable {
     let image: CGImage?
     let colors: [NSColor]
     var foreground: Bool = false
+    /// Aurore animée aux couleurs de la pochette (sinon deux halos calmes)
+    var animated: Bool = false
+    /// Aurore figée : économie d'énergie, ou cachée par un clip
+    var paused: Bool = false
 
     func makeNSView(context: Context) -> AmbientBackgroundView {
         let view = AmbientBackgroundView(foreground: foreground)
         view.set(image: image)
         view.set(colors: colors)
+        view.set(animated: animated, paused: paused)
         return view
     }
 
     func updateNSView(_ view: AmbientBackgroundView, context: Context) {
         view.set(image: image)
         view.set(colors: colors)
+        view.set(animated: animated, paused: paused)
+    }
+}
+
+/// Les nappes de couleur du fond animé : teintes et trajets. Fonctions pures, testées.
+enum Aurora {
+    struct Sheet {
+        /// Taille (fraction du grand côté) et proportion hauteur / largeur
+        let size: CGFloat
+        let ratio: CGFloat
+        /// Trajet du centre, en fraction de l'écran (boucle fermée)
+        let path: [CGPoint]
+        let seconds: Double
+        /// Durée d'un tour (négative : dans l'autre sens)
+        let turn: Double
+    }
+
+    static let sheets: [Sheet] = [
+        Sheet(size: 1.05, ratio: 0.55, path: points([0.15, 0.75, 0.55, 0.9, 0.7, 0.45, 0.3, 0.35]), seconds: 26, turn: 64),
+        Sheet(size: 0.95, ratio: 0.6, path: points([0.85, 0.3, 0.5, 0.15, 0.25, 0.5, 0.65, 0.7]), seconds: 31, turn: -53),
+        Sheet(size: 0.8, ratio: 0.45, path: points([0.5, 0.5, 0.85, 0.75, 0.6, 0.2, 0.15, 0.3]), seconds: 22, turn: 47),
+        Sheet(size: 0.7, ratio: 0.7, path: points([0.1, 0.2, 0.35, 0.6, 0.8, 0.85, 0.55, 0.3]), seconds: 37, turn: -71),
+        Sheet(size: 0.6, ratio: 0.5, path: points([0.9, 0.8, 0.65, 0.5, 0.9, 0.2, 0.75, 0.55]), seconds: 19, turn: 41),
+    ]
+
+    private static func points(_ v: [CGFloat]) -> [CGPoint] {
+        stride(from: 0, to: v.count, by: 2).map { CGPoint(x: v[$0], y: v[$0 + 1]) }
+    }
+
+    /// Une couleur par nappe : les deux de la pochette, leur mélange et deux nuances. Aucune teinte inventée.
+    static func tones(_ colors: [NSColor]) -> [NSColor] {
+        guard let first = colors.first else { return [] }
+        let a = first.usingColorSpace(.sRGB) ?? first
+        let last = colors.count > 1 ? colors[1] : first
+        let b = last.usingColorSpace(.sRGB) ?? last
+        return [a, b, mix(a, b, 0.5), mix(a, .white, 0.25), mix(b, .black, 0.35)]
+    }
+
+    /// Opacité au centre : plus la couleur est claire, plus la nappe est discrète (paroles blanches lisibles).
+    static func opacity(_ color: NSColor) -> CGFloat {
+        let c = color.usingColorSpace(.sRGB) ?? color
+        let light = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
+        return 0.6 - 0.36 * light
+    }
+
+    private static func mix(_ x: NSColor, _ y: NSColor, _ part: CGFloat) -> NSColor {
+        let end = y.usingColorSpace(.sRGB) ?? y
+        return NSColor(srgbRed: x.redComponent + (end.redComponent - x.redComponent) * part,
+                       green: x.greenComponent + (end.greenComponent - x.greenComponent) * part,
+                       blue: x.blueComponent + (end.blueComponent - x.blueComponent) * part, alpha: 1)
     }
 }
 
@@ -33,6 +88,12 @@ final class AmbientBackgroundView: NSView {
     private let imageLayer = CALayer()
     private let blobA = CAGradientLayer()
     private let blobB = CAGradientLayer()
+    private let aurora = CALayer()
+    private let sheets: [CAGradientLayer] = Aurora.sheets.map { _ in CAGradientLayer() }
+    /// Les nappes sont dessinées en petit puis agrandies : très floues, donc sans perte visible
+    private static let auroraZoom: CGFloat = 8
+    private var animated = false
+    private var auroraPaused = false
     private let shade = CAGradientLayer()
     private var currentImage: CGImage?
     private var currentColors: [NSColor] = []
@@ -77,6 +138,16 @@ final class AmbientBackgroundView: NSView {
             root.addSublayer(blob)
         }
 
+        for sheet in sheets {
+            sheet.type = .radial
+            sheet.startPoint = CGPoint(x: 0.5, y: 0.5)
+            sheet.endPoint = CGPoint(x: 1, y: 1)
+            aurora.addSublayer(sheet)
+        }
+        aurora.transform = CATransform3DMakeScale(Self.auroraZoom, Self.auroraZoom, 1)
+        aurora.isHidden = true
+        root.addSublayer(aurora)
+
         shade.colors = [
             NSColor.black.withAlphaComponent(0.5).cgColor,
             NSColor.black.withAlphaComponent(0.12).cgColor,
@@ -117,6 +188,14 @@ final class AmbientBackgroundView: NSView {
             blobA.position = CGPoint(x: w * 0.28, y: h * 0.62)
             blobB.bounds = CGRect(x: 0, y: 0, width: d * 0.85, height: d * 0.85)
             blobB.position = CGPoint(x: w * 0.75, y: h * 0.35)
+            let zoom = Self.auroraZoom
+            aurora.bounds = CGRect(x: 0, y: 0, width: w / zoom, height: h / zoom)
+            aurora.position = CGPoint(x: w / 2, y: h / 2)
+            for (layer, s) in zip(sheets, Aurora.sheets) {
+                let side = max(w, h) / zoom * s.size
+                layer.bounds = CGRect(x: 0, y: 0, width: side, height: side * s.ratio)
+                layer.position = CGPoint(x: w / zoom * s.path[0].x, y: h / zoom * s.path[0].y)
+            }
             shade.frame = bounds
         }
         CATransaction.commit()
@@ -175,6 +254,64 @@ final class AmbientBackgroundView: NSView {
         moveB.calculationMode = .cubic
         forever(moveB, duration: 29)
         blobB.add(moveB, forKey: "move")
+
+        startAurora(w: w / Self.auroraZoom, h: h / Self.auroraZoom)
+    }
+
+    /// Chaque nappe dérive, tourne et respire à son propre rythme : le mélange ne se répète presque jamais.
+    private func startAurora(w: CGFloat, h: CGFloat) {
+        for (layer, s) in zip(sheets, Aurora.sheets) {
+            layer.removeAllAnimations()
+
+            let move = CAKeyframeAnimation(keyPath: "position")
+            let loop: [CGPoint] = s.path + [s.path[0]]
+            move.values = loop.map { NSValue(point: CGPoint(x: w * $0.x, y: h * $0.y)) }
+            move.calculationMode = .cubicPaced
+            forever(move, duration: s.seconds)
+            layer.add(move, forKey: "move")
+
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.fromValue = 0
+            turn.toValue = s.turn < 0 ? -2 * Double.pi : 2 * Double.pi
+            forever(turn, duration: abs(s.turn))
+            layer.add(turn, forKey: "turn")
+
+            let breathe = CAKeyframeAnimation(keyPath: "transform.scale")
+            breathe.values = [1.0, 1.3, 0.85, 1.0]
+            breathe.calculationMode = .cubic
+            forever(breathe, duration: s.seconds * 0.7)
+            layer.add(breathe, forKey: "breathe")
+        }
+    }
+
+    func set(animated on: Bool, paused: Bool) {
+        guard !isForeground else { return }
+        if on != animated {
+            animated = on
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.8)
+            aurora.isHidden = !on
+            blobA.isHidden = on
+            blobB.isHidden = on
+            CATransaction.commit()
+        }
+        guard paused != auroraPaused else { return }
+        auroraPaused = paused
+        // figer puis reprendre au même endroit (technique d'Apple, QA1673)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if paused {
+            let now = aurora.convertTime(CACurrentMediaTime(), from: nil)
+            aurora.speed = 0
+            aurora.timeOffset = now
+        } else {
+            let stopped = aurora.timeOffset
+            aurora.speed = 1
+            aurora.timeOffset = 0
+            aurora.beginTime = 0
+            aurora.beginTime = aurora.convertTime(CACurrentMediaTime(), from: nil) - stopped
+        }
+        CATransaction.commit()
     }
 
     func set(image: CGImage?) {
@@ -206,6 +343,15 @@ final class AmbientBackgroundView: NSView {
         CATransaction.setAnimationDuration(1.2)
         blobA.colors = [a.withAlphaComponent(0.4).cgColor, a.withAlphaComponent(0).cgColor]
         blobB.colors = [b.withAlphaComponent(0.3).cgColor, b.withAlphaComponent(0).cgColor]
+        for (layer, tone) in zip(sheets, Aurora.tones(colors)) {
+            let top = Aurora.opacity(tone)
+            layer.colors = [
+                tone.withAlphaComponent(top).cgColor,
+                tone.withAlphaComponent(top * 0.45).cgColor,
+                tone.withAlphaComponent(0).cgColor,
+            ]
+            layer.locations = [0, 0.45, 1]
+        }
         CATransaction.commit()
     }
 }
@@ -653,12 +799,7 @@ struct WordStack: View {
                             word(item.word)
                                 .foregroundStyle(active ? accent : Color.white)
                                 .animation(.easeOut(duration: 0.25), value: active)
-                                .overlay(alignment: .topTrailing) {
-                                    if let emoji = emojis.first(where: { $0.index == item.index }) {
-                                        EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: true)
-                                            .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
-                                    }
-                                }
+                                .overlay(alignment: .top) { burst(for: item.index, row: r) }
                                 .transition(.asymmetric(
                                     insertion: .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity),
                                     removal: .opacity))
@@ -667,6 +808,17 @@ struct WordStack: View {
                     .animation(.spring(response: 0.22, dampingFraction: 0.62), value: litWords)
                 }
             }
+        }
+    }
+
+    /// L'emoji du mot, à sa verticale mais au-dessus de tout le bloc : il ne couvre jamais les paroles.
+    @ViewBuilder
+    private func burst(for index: Int, row: Int) -> some View {
+        if let k = emojis.firstIndex(where: { $0.index == index }) {
+            let shift = (CGFloat(k) - CGFloat(emojis.count - 1) / 2) * fontSize * 0.4
+            let up = fontSize * (0.62 + 1.05 * CGFloat(row))
+            EmojiBurst(emoji: emojis[k].emoji, size: fontSize * 0.7, active: true)
+                .offset(x: shift, y: -up)
         }
     }
 
@@ -848,7 +1000,7 @@ struct KaraokeLyricsView: View, Equatable {
                             EmojiBurst(emoji: pick.emoji, size: 50 * scale, active: litWords > pick.index)
                         }
                     }
-                    .offset(x: (CGFloat(picks.count) * 56 + 10) * scale, y: -14 * scale)
+                    .offset(x: (CGFloat(picks.count) * 56 + 64) * scale, y: -14 * scale)
                 }
             }
         } else {
@@ -899,7 +1051,7 @@ struct MinimalLyricsView: View, Equatable {
                         EmojiBurst(emoji: pick.emoji, size: 34 * scale, active: litWords > pick.index)
                     }
                 }
-                .offset(x: (CGFloat(picks.count - 1) * 38 + 14) * scale, y: -22 * scale)
+                .offset(x: 0, y: -48 * scale)
             }
         }
         .id(index)
@@ -956,10 +1108,13 @@ struct WaveLyricsView: View, Equatable {
                             .foregroundStyle(active ? accent : Color.white.opacity(sung ? 1 : 0.42))
                             .scaleEffect(active ? 1.12 : 1, anchor: .bottom)
                             .animation(.easeOut(duration: 0.25), value: active)
-                            .overlay(alignment: .topTrailing) {
-                                if let pick = picks.first(where: { $0.index == item.index }) {
-                                    EmojiBurst(emoji: pick.emoji, size: size * 0.7, active: litWords > pick.index)
-                                        .offset(x: size * 0.42, y: -size * 0.42)
+                            .overlay(alignment: .top) {
+                                if let k = picks.firstIndex(where: { $0.index == item.index }) {
+                                    // au-dessus de tout le bloc, à la verticale du mot
+                                    let shift = (CGFloat(k) - CGFloat(picks.count - 1) / 2) * size * 0.4
+                                    let up = size * 0.85 + (size * 1.19 + 6 * scale) * CGFloat(r)
+                                    EmojiBurst(emoji: picks[k].emoji, size: size * 0.7, active: litWords > picks[k].index)
+                                        .offset(x: shift, y: -up)
                                 }
                             }
                     }
@@ -1042,7 +1197,7 @@ struct TypewriterLyricsView: View, Equatable {
                             EmojiBurst(emoji: pick.emoji, size: 46 * scale, active: litWords > pick.index)
                         }
                     }
-                    .offset(x: (CGFloat(picks.count) * 52 + 6) * scale, y: -30 * scale)
+                    .offset(x: 0, y: -72 * scale)
                 }
             }
             .padding(.horizontal, 28 * scale)
@@ -1080,10 +1235,11 @@ struct RapLyricsView: View, Equatable {
             ForEach(Array(chunk), id: \.self) { i in
                 RapWord(word: words[i].uppercased(with: L10n.locale),
                         color: i % 2 == 0 ? .white : accent, size: size)
-                    .overlay(alignment: .topTrailing) {
+                    .overlay(alignment: .trailing) {
                         if let pick = picks.first(where: { $0.index == i }) {
-                            EmojiBurst(emoji: pick.emoji, size: size * 0.6, active: true)
-                                .offset(x: size * 0.4, y: -size * 0.2)
+                            // à droite du mot, sans le couvrir
+                            EmojiBurst(emoji: pick.emoji, size: size * 0.55, active: true)
+                                .offset(x: size * 0.85)
                         }
                     }
             }
@@ -1404,35 +1560,165 @@ struct DepthShade: View {
 
 // MARK: - Emojis qui jaillissent avec les paroles
 
-/// Un emoji qui surgit quand son mot est chanté, puis s'envole et disparaît.
+/// Position d'un emoji à un instant de son animation. x et y en fraction de sa taille (y négatif = vers le haut).
+struct EmojiPose: Equatable {
+    var x: Double = 0
+    var y: Double = 0
+    var scale: Double = 1
+    var angle: Double = 0
+    var opacity: Double = 1
+}
+
+/// Un mouvement par famille d'emojis : le cœur bat, le feu vacille, la voiture traverse…
+/// Fonctions pures, testées. L'emoji commence et finit toujours invisible.
+enum EmojiChoreography {
+    static func duration(_ motion: EmojiMotion) -> Double {
+        switch motion {
+        case .shake: return 1.6
+        case .pop, .beat, .drive: return 2.0
+        case .flicker, .sway: return 2.2
+        case .fall, .rain: return 2.4
+        }
+    }
+
+    static func copies(_ motion: EmojiMotion) -> Int {
+        switch motion {
+        case .fall: return 3
+        case .rain: return 6
+        default: return 1
+        }
+    }
+
+    /// Ces emojis regardent à gauche : on les retourne pour qu'ils roulent vers l'avant.
+    static let facingLeft: Set<String> = ["🚗", "🏎️", "🚙", "🏍️", "🚲", "🛵", "🚕", "🚓", "🚌", "🚚", "🏇", "🐎", "🚴"]
+
+    /// `t` : 0 au départ, 1 à la fin. `copy` : numéro de l'exemplaire (pluie, chute).
+    static func pose(_ motion: EmojiMotion, copy: Int, t: Double) -> EmojiPose {
+        let total = duration(motion)
+        let delay: Double = motion == .fall ? 0.18 : (motion == .rain ? 0.09 : 0)
+        let u = t * total - Double(copy) * delay
+        let life = total - Double(copies(motion) - 1) * delay
+        guard u > 0, u < life else { return EmojiPose(scale: 0.2, opacity: 0) }
+
+        // arrivée avec ressort, sortie douce
+        let spring = 1 - exp(-9 * u) * cos(14 * u)
+        let out = smooth((u - (life - 0.6)) / 0.6)
+        var p = EmojiPose()
+        p.opacity = min(1, u / 0.12) * (1 - out)
+        p.scale = max(0.05, spring)
+        let k = u / life
+
+        switch motion {
+        case .pop:
+            p.angle = -30 * exp(-5 * u) * cos(12 * u) + 6 * sin(4.5 * u)
+            p.y = -out
+            p.scale *= 1 - 0.25 * out
+        case .beat:
+            for c in [0.55, 0.78, 1.18, 1.41] {
+                let d = (u - c) / 0.075
+                p.scale += 0.3 * exp(-d * d)
+            }
+            p.y = -0.5 * out
+        case .flicker:
+            p.angle = 6 * sin(15 * u) + 3 * sin(27 * u)
+            p.scale *= 1 + 0.07 * sin(21 * u)
+            p.y = -0.9 * k
+        case .fall:
+            let side = Double(copy) - 1
+            p.x = side * 0.65 + 0.2 * sin(3.4 * u + Double(copy) * 2)
+            p.y = -1.3 + 1.2 * k
+            p.angle = 24 * sin(3.4 * u + Double(copy) * 2)
+            p.scale *= 0.7
+        case .drive:
+            p.x = -0.3 + 1.9 * smooth(k)
+            p.y = 0.035 * sin(24 * u)
+            p.angle = -7 * (1 - k)
+        case .rain:
+            let side = Double(copy) - 2.5
+            p.x = side * (0.3 + 0.2 * k)
+            p.y = -1.3 + 1.2 * k * k
+            p.angle = side * 7
+            p.scale *= 0.55
+        case .sway:
+            p.angle = 17 * sin(4.4 * u)
+            p.x = 0.1 * sin(4.4 * u)
+            p.y = -0.4 * out
+        case .shake:
+            let force = 1 - smooth(u / 1.1)
+            p.x = 0.09 * sin(46 * u) * force
+            p.angle = 8 * sin(39 * u) * force
+        }
+        return p
+    }
+
+    static func smooth(_ x: Double) -> Double {
+        let c = min(1, max(0, x))
+        return c * c * (3 - 2 * c)
+    }
+}
+
+/// Applique la chorégraphie à une seule valeur animée (comme `ImpactEffect`) : rien ne tourne après la fin.
+private struct EmojiFlight: ViewModifier, Animatable {
+    var t: Double
+    let motion: EmojiMotion
+    let copy: Int
+    let size: CGFloat
+    let mirrored: Bool
+    let reduced: Bool
+
+    var animatableData: Double {
+        get { t }
+        set { t = newValue }
+    }
+
+    private var pose: EmojiPose {
+        guard reduced else { return EmojiChoreography.pose(motion, copy: copy, t: t) }
+        // « Réduire les animations » : l'emoji apparaît et disparaît sur place
+        return EmojiPose(opacity: min(1, t / 0.15) * min(1, (1 - t) / 0.25))
+    }
+
+    func body(content: Content) -> some View {
+        let p = pose
+        let flip: CGFloat = mirrored ? -1 : 1
+        return content
+            .scaleEffect(x: CGFloat(p.scale) * flip, y: CGFloat(p.scale))
+            .rotationEffect(.degrees(p.angle))
+            .offset(x: CGFloat(p.x) * size, y: CGFloat(p.y) * size)
+            .opacity(p.opacity)
+    }
+}
+
+/// Un emoji qui surgit quand son mot est chanté, vit sa petite animation, puis disparaît.
 struct EmojiBurst: View {
     let emoji: String
     let size: CGFloat
     let active: Bool
 
-    /// 0 caché, 1 sorti, 2 envolé
-    @State private var phase = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var t: Double = 0
 
     var body: some View {
-        Text(verbatim: emoji)
-            .font(.system(size: size))
-            .fixedSize()
-            .scaleEffect(phase == 0 ? 0.2 : (phase == 1 ? 1.0 : 0.8))
-            .rotationEffect(.degrees(phase == 0 ? -30 : (phase == 1 ? 10 : 22)))
-            .offset(y: phase == 2 ? -size * 1.3 : 0)
-            .opacity(phase == 1 ? 1 : 0)
-            .shadow(color: .black.opacity(0.35), radius: size * 0.12, y: size * 0.05)
-            .allowsHitTesting(false)
-            .onAppear { if active { fire() } }
-            .onChange(of: active) { _, on in if on { fire() } }
+        let motion = EmojiWords.motion(emoji)
+        let count = reduceMotion ? 1 : EmojiChoreography.copies(motion)
+        let mirrored = motion == .drive && EmojiChoreography.facingLeft.contains(emoji)
+        ZStack {
+            ForEach(0..<count, id: \.self) { i in
+                Text(verbatim: emoji)
+                    .font(.system(size: size))
+                    .fixedSize()
+                    .modifier(EmojiFlight(t: t, motion: motion, copy: i, size: size,
+                                          mirrored: mirrored, reduced: reduceMotion))
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear { if active { fire() } }
+        .onChange(of: active) { _, on in if on { fire() } }
     }
 
     private func fire() {
-        guard phase == 0 else { return }
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.45)) { phase = 1 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-            withAnimation(.easeIn(duration: 0.9)) { phase = 2 }
-        }
+        guard t == 0 else { return }
+        let seconds = EmojiChoreography.duration(EmojiWords.motion(emoji))
+        withAnimation(.linear(duration: seconds)) { t = 1 }
     }
 }
 

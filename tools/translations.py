@@ -1,6 +1,8 @@
 # Traductions communes Mac + Windows : français → (anglais, néerlandais)
 # Lancer :  python3 tools/translations.py   (régénère les fichiers Strings des deux apps)
 T = {
+"Fond animé": ("Animated background", "Bewegende achtergrond"),
+"Le fond bouge doucement aux couleurs de la pochette quand il n'y a pas de clip.": ("The background gently moves in the cover's colors when there's no video.", "De achtergrond beweegt zacht in de kleuren van de hoes als er geen clip is."),
 "Ouvrir mon dossier de clips": ("Open my clips folder", "Mijn clipsmap openen"),
 "Mets-y tes vidéos nommées « Artiste - Titre » (mp4, m4v ou mov) : elles passent toutes seules sur la bonne chanson.": ("Put your videos there, named “Artist - Title” (mp4, m4v or mov): they play on the right song by themselves.", "Zet hier je video's met de naam ‘Artiest - Titel’ (mp4, m4v of mov): ze spelen vanzelf bij het juiste nummer."),
 "Mets-y tes vidéos nommées « Artiste - Titre » : Mixtape les lance toute seule sur la bonne chanson.": ("Put your videos there, named “Artist - Title”: Mixtape plays them on the right song by itself.", "Zet hier je video's met de naam ‘Artiest - Titel’: Mixtape speelt ze vanzelf bij het juiste nummer."),

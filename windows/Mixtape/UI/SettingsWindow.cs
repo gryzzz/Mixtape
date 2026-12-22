@@ -206,6 +206,10 @@ namespace Mixtape.UI
             clipHint.TextTrimming = TextTrimming.None;
             clipHint.Margin = new Thickness(8, 0, 4, 6);
 
+            var aurora = Ui.Switch(L.T("Fond animé"), () => s.AnimatedBackground && !Perf.Light,
+                v => { s.AnimatedBackground = v; s.Save(); _host.ApplyAurora(); _preview?.UpdateAurora(); });
+            if (Perf.Light) { aurora.IsEnabled = false; aurora.Opacity = 0.45; }
+
             root.Children.Add(Card(new UIElement[] {
                 Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }),
                 depthSwitch,
@@ -216,6 +220,7 @@ namespace Mixtape.UI
                 Ui.Switch(L.T("Clip en fond"), () => s.ClipEnabled, v => { s.ClipEnabled = v; s.Save(); _host.ApplyClip(); }),
                 clipFolder,
                 clipHint,
+                aurora,
                 Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); }) }));
 
             // Thème de couleur

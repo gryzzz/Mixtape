@@ -241,6 +241,13 @@ enum MixtapeTests {
         check(first("Bruxelles la nuit") == "🇧🇪", "Bruxelles → Belgique", first("Bruxelles la nuit") ?? "nil")
         check(first("j'arrive d'Anvers") == "🇧🇪", "d'Anvers → Belgique", first("j'arrive d'Anvers") ?? "nil")
         check(!EmojiWords.picks("nice car").contains { $0.emoji == "🇫🇷" }, "« nice car » : pas de drapeau français")
+        for (line, want) in [("I drive my car all night", "🚗"), ("elle pleure car il est parti", "😭"), ("ik dans met jou in de regen", "🕺"), ("she is crying in the rain", "😭"), ("je suis malade sans toi", "🤒")] {
+            check(EmojiWords.picks(line).contains { $0.emoji == want }, "« \(line) » donne \(want)", "\(EmojiWords.picks(line))")
+        }
+        check(!EmojiWords.picks("elle pleure car il est parti").contains { $0.emoji == "🚗" }, "« car » en français : pas de voiture")
+        check(EmojiWords.picks("monkey").isEmpty && EmojiWords.picks("the black one").isEmpty, "mots qui peuvent viser une personne : aucun emoji")
+        check(EmojiWords.byLanguage.values.allSatisfy { $0.count > 800 }, "listes par langue bien lues", "\(EmojiWords.byLanguage.mapValues(\.count))")
+        check(EmojiWords.motion("❤️") == .beat && EmojiWords.motion("🚗") == .drive && EmojiWords.motion("🥖") == .pop, "mouvement selon l'emoji")
         check(EmojiWords.picks("rebeu").isEmpty && EmojiWords.picks("les rebeus").isEmpty, "mot ethnique : aucun emoji")
         check(first("no cap") == "🧢", "cap → 🧢", first("no cap") ?? "nil")
         check(first("ik moet gaan") == nil, "néerlandais « moet » : pas de champagne", first("ik moet gaan") ?? "nil")
@@ -270,6 +277,44 @@ enum MixtapeTests {
         let gray = ArtworkProcessing.colorsOnly(image { _, _ in (128, 128, 128) })
         check(gray == Palette.silver, "pochette grise : blanc et argent", "\(gray)")
         check(ArtworkProcessing.colorsOnly(Data([1, 2, 3])).isEmpty, "image illisible : pas de plantage")
+
+        // pochettes en haute définition
+        for (found, wanted, rank) in [
+            ("Love Deluxe", "Love Deluxe", 0), ("Take Care (Deluxe)", "Take Care", 1), ("Pyramide - Single", "Pyramide", 1),
+            ("Stronger Than Pride", "Stronger Than Pride Remastered", 2),
+            ("Love Story", "Love", nil), ("Scorpion", "Views", nil), ("", "Views", nil),
+        ] as [(String, String, Int?)] {
+            check(HighResArtwork.albumRank(found, wanted) == rank, "album « \(found) » pour « \(wanted) »")
+        }
+        check(HighResArtwork.sameArtist("Ninho & Jul", "Ninho") && HighResArtwork.sameArtist("Beyoncé", "Beyonce")
+              && !HighResArtwork.sameArtist("Drake", "Sade") && !HighResArtwork.sameArtist("Drake", ""), "artiste de la pochette")
+        check(HighResArtwork.sized("https://a.mzstatic.com/x/100x100bb.jpg", 3000)?.absoluteString == "https://a.mzstatic.com/x/3000x3000bb.jpg"
+              && HighResArtwork.sized("https://a.mzstatic.com/x.jpg", 3000) == nil, "adresse de la pochette HD")
+        check(ArtworkProcessing.enlargement(side: 640) == 1.875 && ArtworkProcessing.enlargement(side: 300) == 2
+              && ArtworkProcessing.enlargement(side: 3000) == 1 && ArtworkProcessing.enlargement(side: 32) == 1, "agrandissement mesuré")
+        check(ArtworkProcessing.squareCrop(width: 1280, height: 720) == CGRect(x: 280, y: 0, width: 720, height: 720)
+              && ArtworkProcessing.squareCrop(width: 640, height: 638) == nil, "vignette 16:9 : carré du milieu")
+        let one = ArtworkProcessing.fingerprint(data), other = ArtworkProcessing.fingerprint(image { _, _ in (240, 240, 235) })
+        if let one, let other {
+            check(ArtworkProcessing.sameCover(one, one) && !ArtworkProcessing.sameCover(one, other), "même pochette reconnue, une autre refusée")
+        } else { check(false, "résumé de la pochette lisible") }
+        check(ArtworkProcessing.process(data, mask: Data()).sharp?.width == 64, "image minuscule laissée telle quelle")
+        // petite pochette : agrandie 2 fois, mêmes couleurs, pas d'image vide
+        if let ctx = CGContext(data: nil, width: 200, height: 200, bitsPerComponent: 8, bytesPerRow: 0,
+                               space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            ctx.setFillColor(CGColor(srgbRed: 0.9, green: 0.9, blue: 0.9, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+            ctx.setFillColor(CGColor(srgbRed: 0.8, green: 0.1, blue: 0.1, alpha: 1))
+            ctx.fill(CGRect(x: 0, y: 0, width: 100, height: 200))
+            if let cg = ctx.makeImage(), let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) {
+                let big = ArtworkProcessing.process(png, mask: Data()).sharp
+                check(big?.width == 400, "petite pochette agrandie", "\(big?.width ?? 0)")
+                if let before = Palette.pixels(cg), let after = big.flatMap({ Palette.pixels($0) }) {
+                    let gap = ArtworkProcessing.distance(before, after)
+                    check(gap < 0.05, "agrandissement : mêmes couleurs", "\(gap)")
+                }
+            }
+        }
     }
 
     static func layout() {
@@ -475,6 +520,28 @@ enum MixtapeTests {
         let songs = MusicLibrary.parse("A1B2|~|Pearls|~|Sade|~|Love Deluxe|~|273,5\nligne cassée\n")
         check(songs.count == 1 && songs[0].name == "Pearls" && songs[0].duration == 273.5, "réponse de Musique lue", "\(songs)")
         check(MusicLibrary.quoted("a\"b\\c\nd") == "\"a\\\"b\\\\c d\"", "texte protégé pour AppleScript", MusicLibrary.quoted("a\"b\\c\nd"))
+        // chorégraphies d'emojis : invisible au départ et à la fin, visible au milieu
+        for motion in [EmojiMotion.pop, .beat, .flicker, .fall, .drive, .rain, .sway, .shake] {
+            var seen = true
+            for copy in 0..<EmojiChoreography.copies(motion) {
+                let start = EmojiChoreography.pose(motion, copy: copy, t: 0)
+                let middle = EmojiChoreography.pose(motion, copy: copy, t: 0.5)
+                let end = EmojiChoreography.pose(motion, copy: copy, t: 1)
+                seen = seen && start.opacity == 0 && end.opacity == 0 && middle.opacity > 0.5 && abs(middle.x) < 2 && abs(middle.y) < 2
+            }
+            check(seen, "animation d'emoji « \(motion.rawValue) »")
+            let seconds = EmojiChoreography.duration(motion)
+            check(seconds >= 1.6 && seconds <= 2.4, "durée de l'animation « \(motion.rawValue) »", "\(seconds)")
+        }
+        // fond animé : une couleur par nappe, trajets dans l'écran, gris qui reste gris
+        check(Aurora.tones(Palette.defaultColors).count == Aurora.sheets.count, "fond animé : une couleur par nappe")
+        check(Aurora.tones([]).isEmpty, "fond animé sans couleur : pas de plantage")
+        let inside = Aurora.sheets.allSatisfy { s in s.path.allSatisfy { $0.x >= 0 && $0.x <= 1 && $0.y >= 0 && $0.y <= 1 } }
+        check(inside, "fond animé : trajets dans l'écran")
+        let greyTones = Aurora.tones(Palette.silver).allSatisfy { max($0.redComponent, $0.greenComponent, $0.blueComponent)
+            - min($0.redComponent, $0.greenComponent, $0.blueComponent) < 0.06 }
+        check(greyTones, "pochette grise : fond animé gris")
+        check(Aurora.opacity(.white) < Aurora.opacity(NSColor(srgbRed: 0.4, green: 0, blue: 0.6, alpha: 1)), "couleur claire : nappe plus discrète")
         func flat(_ list: [(UInt8, UInt8, UInt8)]) -> [UInt8] {
             var out: [UInt8] = []
             for c in list { for _ in 0..<200 { out += [c.0, c.1, c.2, 255] } }

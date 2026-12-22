@@ -32,6 +32,13 @@ namespace Mixtape.UI
         private readonly Ellipse _blobA = new Ellipse { Width = 1100, Height = 1100, IsHitTestVisible = false };
         private readonly Ellipse _blobB = new Ellipse { Width = 950, Height = 950, IsHitTestVisible = false };
 
+        // Fond animé (« aurore ») : grandes nappes de couleur qui dérivent, tournent et se mélangent
+        private readonly Grid _aurora = new Grid { IsHitTestVisible = false, Opacity = 0, Visibility = Visibility.Collapsed };
+        private readonly List<Ellipse> _sheets = new List<Ellipse>();
+        private readonly List<(Animatable Target, DependencyProperty Prop, double From, double To, double Seconds)> _auroraMotion
+            = new List<(Animatable, DependencyProperty, double, double, double)>();
+        private bool _auroraOn, _auroraMoving;
+
         private readonly Grid _glow = new Grid { IsHitTestVisible = false };
         private readonly Rectangle _gTop = new Rectangle { Height = 120, VerticalAlignment = VerticalAlignment.Top };
         private readonly Rectangle _gBottom = new Rectangle { Height = 120, VerticalAlignment = VerticalAlignment.Bottom };
@@ -123,9 +130,8 @@ namespace Mixtape.UI
 
         private SolidColorBrush _accent = Ui.Solid(ArtworkService.DefaultColors[0]);
 
-        // Emoji qui jaillit à côté d'un mot (au plus un par ligne)
-        // Emojis de la ligne en cours (deux au plus), chacun avec l'indice de son mot
-        private sealed class EmojiSlot { public FrameworkElement El; public int Index; public bool Fired; }
+        // Emojis de la ligne en cours (trois au plus), chacun avec l'indice de son mot
+        private sealed class EmojiSlot { public EmojiBurst El; public int Index; public bool Fired; }
         private readonly List<EmojiSlot> _emojis = new List<EmojiSlot>();
         private TextBlock _karaokeCurrent;
         private readonly Canvas _minimalEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
@@ -168,6 +174,8 @@ namespace Mixtape.UI
                 Ambient(t, TranslateTransform.XProperty, x, -x * 0.5, dur, true, true);
                 Ambient(t, TranslateTransform.YProperty, y, -y, dur * 0.8, true, true);
             }
+
+            BuildAurora();
 
             // ── Clip en fond (prioritaire sur l'artiste et la pochette 3D) ──
             _clip = new ClipLayer(np);
@@ -365,17 +373,19 @@ namespace Mixtape.UI
 
             SetColors(Themes.Current(null));
             ApplyLayout();
+            UpdateAurora();
 
             _np.TrackChanged += OnTrack;
             _np.ArtworkChanged += OnArtwork;
             _np.DepthChanged += UpdateDepth;
             _clip.ActiveChanged += UpdateDepth;
             _clip.ActiveChanged += UpdateColors;
+            _clip.ActiveChanged += UpdateAurora;
             _clip.ColorsChanged += UpdateColors;
             _np.LyricsChanged += OnLyrics;
             SizeChanged += (s, e) => { LayoutDepth(); ApplyLayout(); };
             _lyricsTimer.Tick += (s, e) => UpdateLyrics();
-            _clockTimer.Tick += (s, e) => UpdateClock();
+            _clockTimer.Tick += (s, e) => { UpdateClock(); UpdateAurora(); };   // la batterie a pu être branchée ou débranchée
             UpdateClock();
             OnTrack();
             OnArtwork();
@@ -433,6 +443,7 @@ namespace Mixtape.UI
             if (frozen == _frozen) return;
             _frozen = frozen;
             _clip.SetFrozen(frozen);
+            UpdateAurora();
             if (frozen)
             {
                 _lyricsTimer.Stop();
@@ -474,6 +485,7 @@ namespace Mixtape.UI
             _np.DepthChanged -= UpdateDepth;
             _clip.ActiveChanged -= UpdateDepth;
             _clip.ActiveChanged -= UpdateColors;
+            _clip.ActiveChanged -= UpdateAurora;
             _clip.ColorsChanged -= UpdateColors;
             _np.LyricsChanged -= OnLyrics;
             _clip.Detach();
@@ -481,6 +493,7 @@ namespace Mixtape.UI
             _clockTimer.Stop();
             _beatTimer.Stop();
             _introTimer.Stop();
+            MoveAurora(false);
         }
 
         // La pochette 3D laisse la place au clip et à la scène « horloge derrière l'artiste »
@@ -806,6 +819,7 @@ namespace Mixtape.UI
                 Ui.FadeTo(old, 0, 1.0);
                 _useA = !_useA;
 
+                RenderOptions.SetBitmapScalingMode(_cover, BitmapScalingMode.HighQuality);   // réduction nette de la pochette HD
                 if (art.Sharp != null)
                     _cover.Background = new ImageBrush(Themes.Mono ? Gray(art.Sharp) : art.Sharp) { Stretch = Stretch.UniformToFill };
             }
@@ -851,11 +865,105 @@ namespace Mixtape.UI
 
             _blobA.Fill = Radial(a, 0.4);
             _blobB.Fill = Radial(b, 0.3);
+            ColorAurora(a, b);
             _gTop.Fill = Edge(a, new Point(0.5, 0), new Point(0.5, 1));
             _gBottom.Fill = Edge(a, new Point(0.5, 1), new Point(0.5, 0));
             _gLeft.Fill = Edge(b, new Point(0, 0.5), new Point(1, 0.5));
             _gRight.Fill = Edge(b, new Point(1, 0.5), new Point(0, 0.5));
             _frame = new LyricsFrame(-2, "", "", 0);   // force le redessin avec la nouvelle couleur
+        }
+
+        // ── Fond animé ─────────────────────────────────────────────
+
+        /// <summary>Cinq nappes allongées. Seuls les déplacements, rotations et tailles sont animés : la carte graphique fait tout.</summary>
+        private void BuildAurora()
+        {
+            if (Perf.Light) return;
+            // léger voile : les couleurs ressortent et les paroles restent lisibles
+            _aurora.Children.Add(new Rectangle { Fill = Ui.Black(0.2) });
+            void Move(Animatable t, DependencyProperty p, double from, double to, double seconds) => _auroraMotion.Add((t, p, from, to, seconds));
+            foreach (var (w, h, x, y, a0, a1, s) in new[]
+            {
+                (1700.0, 900.0, -620.0, -330.0, -25.0, 35.0, 13.0),
+                (1500.0, 850.0, 640.0, 300.0, 40.0, -30.0, 16.0),
+                (1300.0, 760.0, 520.0, -360.0, -50.0, 20.0, 19.0),
+                (1400.0, 700.0, -560.0, 360.0, 15.0, -45.0, 11.0),
+                (1000.0, 900.0, 60.0, -40.0, 0.0, 90.0, 23.0),
+            })
+            {
+                var scale = new ScaleTransform(1, 1);
+                var turn = new RotateTransform(a0);
+                var move = new TranslateTransform(x, y);
+                var sheet = new Ellipse
+                {
+                    Width = w, Height = h,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(-w, -h, -w, -h),   // plus grande que l'écran sans être coupée
+                    RenderTransformOrigin = new Point(0.5, 0.5),
+                    RenderTransform = new TransformGroup { Children = { scale, turn, move } },
+                    // dégradé très doux : une petite image suffit
+                    CacheMode = new BitmapCache { RenderAtScale = 0.25 },
+                };
+                _sheets.Add(sheet);
+                _aurora.Children.Add(sheet);
+                Move(move, TranslateTransform.XProperty, x, -x * 0.65, s);
+                Move(move, TranslateTransform.YProperty, y, -y * 0.8, s * 0.73);
+                Move(turn, RotateTransform.AngleProperty, a0, a1, s * 1.2);
+                Move(scale, ScaleTransform.ScaleXProperty, 0.85, 1.25, s * 0.6);
+                Move(scale, ScaleTransform.ScaleYProperty, 1.2, 0.8, s * 0.87);
+            }
+            Children.Add(_aurora);
+        }
+
+        private void ColorAurora(Color a, Color b)
+        {
+            if (_sheets.Count == 0) return;
+            // pochette grise (ou thème noir et blanc) : argent, plus discret
+            int Spread(Color c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
+            bool gray = Spread(a) < 24 && Spread(b) < 24;
+            double k = gray ? 0.45 : 1;
+            var mix = Blend(a, b, 0.5);
+            _sheets[0].Fill = Radial(Blend(a, Colors.Black, 0.12), 0.62 * k);
+            _sheets[1].Fill = Radial(Blend(b, Colors.Black, 0.12), 0.58 * k);
+            _sheets[2].Fill = Radial(Blend(mix, Colors.Black, 0.2), 0.5 * k);
+            _sheets[3].Fill = Radial(Blend(a, Colors.Black, 0.4), 0.6 * k);
+            _sheets[4].Fill = Radial(Blend(b, Colors.Black, 0.45), 0.5 * k);
+        }
+
+        private static Color Blend(Color a, Color b, double t) => Color.FromRgb(
+            (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+        /// <summary>
+        /// Montre l'aurore quand aucun clip n'est à l'écran, et la fige dès que personne n'en profite :
+        /// clip, bureau caché, batterie avec le mode économie. Réglage coupé : les deux halos calmes d'avant.
+        /// </summary>
+        public void UpdateAurora()
+        {
+            bool enabled = Settings.Current.AnimatedBackground && _sheets.Count > 0;
+            var halos = enabled ? Visibility.Collapsed : Visibility.Visible;
+            if (_blobA.Visibility != halos) _blobA.Visibility = _blobB.Visibility = halos;
+            var shown = enabled ? Visibility.Visible : Visibility.Collapsed;
+            if (_aurora.Visibility != shown) _aurora.Visibility = shown;
+            bool on = enabled && !_clip.Active;
+            MoveAurora(on && !_frozen && !ClipLayer.PowerSaving);
+            if (on == _auroraOn) return;
+            _auroraOn = on;
+            Ui.FadeTo(_aurora, on ? 1 : 0, 1.0);
+        }
+
+        private void MoveAurora(bool moving)
+        {
+            if (moving == _auroraMoving) return;
+            _auroraMoving = moving;
+            foreach (var m in _auroraMotion)
+            {
+                if (moving) { Ui.Animate(m.Target, m.Prop, m.From, m.To, m.Seconds, true, true); continue; }
+                // s'arrête là où elle est, sans saut
+                var here = m.Target.GetValue(m.Prop);
+                m.Target.BeginAnimation(m.Prop, null);
+                m.Target.SetValue(m.Prop, here);
+            }
         }
 
         private static Brush Radial(Color c, double alpha)
@@ -949,9 +1057,9 @@ namespace Mixtape.UI
 
         private void ResetEmoji() => _emojis.Clear();
 
-        private FrameworkElement NewEmoji(string emoji, double size, int index)
+        private EmojiBurst NewEmoji(string emoji, double size, int index, int side = 0, double rise = 1)
         {
-            var el = EmojiImages.Create(emoji, size);
+            var el = new EmojiBurst(emoji, size, side, rise);
             _emojis.Add(new EmojiSlot { El = el, Index = index });
             return el;
         }
@@ -963,59 +1071,42 @@ namespace Mixtape.UI
             {
                 if (slot.Fired || lit <= slot.Index) continue;
                 slot.Fired = true;
-                FireEmoji(slot.El);
+                slot.El.Fire();
             }
         }
 
-        /// <summary>Point d'accroche de taille nulle en haut à droite d'un mot : ne change pas la mise en page.</summary>
-        private Canvas EmojiAnchor(string emoji, int index, double size, double dx, double dy)
+        /// <summary>Accroche de taille nulle au-dessus d'un mot, centrée : ne change pas la mise en page.
+        /// `step` décale les emojis de mots voisins pour qu'ils ne se recouvrent pas.</summary>
+        private Canvas EmojiAbove(string emoji, int index, double size, double gap, int step)
+        {
+            bool shifted = step % 2 == 1;
+            return EmojiHost(NewEmoji(emoji, size, index), HorizontalAlignment.Center,
+                             -size / 2 + (shifted ? size * 0.2 : 0), gap - size - (shifted ? size * 0.6 : 0));
+        }
+
+        /// <summary>Accroche au bout d'une ligne : à droite, puis à gauche, puis plus loin à droite. Jamais sur le texte.</summary>
+        private Canvas EmojiBeside(string emoji, int index, double size, double top, int step)
+        {
+            bool right = step % 2 == 0;
+            double away = 14 + step / 2 * (size + 8);
+            return EmojiHost(NewEmoji(emoji, size, index, right ? 1 : -1, 0.5),
+                             right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                             right ? away : -away - size, top);
+        }
+
+        private static Canvas EmojiHost(EmojiBurst burst, HorizontalAlignment side, double left, double top)
         {
             var canvas = new Canvas
             {
                 Width = 0, Height = 0,
-                HorizontalAlignment = HorizontalAlignment.Right,
+                HorizontalAlignment = side,
                 VerticalAlignment = VerticalAlignment.Top,
                 IsHitTestVisible = false,
             };
-            var el = NewEmoji(emoji, size, index);
-            Canvas.SetLeft(el, dx);
-            Canvas.SetTop(el, dy);
-            canvas.Children.Add(el);
+            Canvas.SetLeft(burst, left);
+            Canvas.SetTop(burst, top);
+            canvas.Children.Add(burst);
             return canvas;
-        }
-
-        /// <summary>L'emoji surgit quand son mot est chanté, puis s'envole et disparaît.</summary>
-        private void FireEmoji(FrameworkElement e)
-        {
-            double size = e.Width;
-            var scale = new ScaleTransform(0.2, 0.2);
-            var rotate = new RotateTransform(-30);
-            var move = new TranslateTransform();
-            e.RenderTransformOrigin = new Point(0.5, 0.5);
-            e.RenderTransform = new TransformGroup { Children = { scale, rotate, move } };
-
-            var pop = new ElasticEase { EasingMode = EasingMode.EaseOut, Oscillations = 1, Springiness = 4 };
-            var d = TimeSpan.FromSeconds(0.45);
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.2, 1, d) { EasingFunction = pop });
-            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.2, 1, d) { EasingFunction = pop });
-
-            // puis il s'envole en s'effaçant
-            var later = TimeSpan.FromSeconds(1.4);
-            var fly = TimeSpan.FromSeconds(0.9);
-            var easeIn = new QuadraticEase { EasingMode = EasingMode.EaseIn };
-            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -size * 1.3, fly) { BeginTime = later, EasingFunction = easeIn });
-            var turn = new DoubleAnimationUsingKeyFrames();
-            turn.KeyFrames.Add(new LinearDoubleKeyFrame(-30, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            turn.KeyFrames.Add(new EasingDoubleKeyFrame(10, KeyTime.FromTimeSpan(d), pop));
-            turn.KeyFrames.Add(new LinearDoubleKeyFrame(10, KeyTime.FromTimeSpan(later)));
-            turn.KeyFrames.Add(new LinearDoubleKeyFrame(22, KeyTime.FromTimeSpan(later + fly)));
-            rotate.BeginAnimation(RotateTransform.AngleProperty, turn);
-            var appear = new DoubleAnimationUsingKeyFrames();
-            appear.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            appear.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(0.15))));
-            appear.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(later)));
-            appear.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(later + fly), easeIn));
-            e.BeginAnimation(OpacityProperty, appear);
         }
 
         /// <summary>Ligne en cours : mots allumés en couleur, les autres en blanc.</summary>
@@ -1058,7 +1149,7 @@ namespace Mixtape.UI
                             var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
                             host.Children.Add(tb);
                             for (int k = 0; k < picks.Count; k++)
-                                host.Children.Add(EmojiAnchor(picks[k].Emoji, picks[k].Index, 50, 12 + k * 56, -18));
+                                host.Children.Add(EmojiBeside(picks[k].Emoji, picks[k].Index, 50, 20, k));
                             _karaoke.Children.Add(host);
                             continue;
                         }
@@ -1089,8 +1180,8 @@ namespace Mixtape.UI
                     for (int k = 0; k < picks.Count; k++)
                     {
                         var el = NewEmoji(picks[k].Emoji, 34, picks[k].Index);
-                        Canvas.SetLeft(el, -(picks.Count - 1 - k) * 38);
-                        Canvas.SetTop(el, -26);
+                        Canvas.SetLeft(el, -34 - (picks.Count - 1 - k) * 40);
+                        Canvas.SetTop(el, -56);
                         _minimalEmojiHost.Children.Add(el);
                     }
                 }
@@ -1152,14 +1243,18 @@ namespace Mixtape.UI
                 ? EmojiWords.Picks(frame.Current) : new List<(int Index, string Emoji)>();
             var words = frame.Current.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             StackPanel row = null;
-            int length = 0, inRow = 0;
+            Grid rowHost = null;
+            int length = 0, inRow = 0, beside = 0;
             for (int i = 0; i < words.Length; i++)
             {
                 // rangées d'environ 24 lettres (5 mots au plus)
                 if (row == null || (inRow > 0 && (length + words[i].Length > 24 || inRow >= 5)))
                 {
                     row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
-                    _wave.Children.Add(row);
+                    rowHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
+                    rowHost.Children.Add(row);
+                    _wave.Children.Add(rowHost);
+                    beside = 0;
                     length = 0; inRow = 0;
                 }
                 var tb = Ui.Text(words[i], 66, FontWeights.Black, Ui.White(0.42), Ui.Condensed);
@@ -1181,14 +1276,19 @@ namespace Mixtape.UI
                 if (!_frozen) move.BeginAnimation(TranslateTransform.YProperty, anim);
 
                 int pickAt = PickAt(picks, i);
-                if (pickAt >= 0)
+                if (pickAt >= 0 && _wave.Children.Count == 1)
                 {
+                    // première rangée : la place est libre au-dessus du mot
                     var host = new Grid();
                     host.Children.Add(tb);
-                    host.Children.Add(EmojiAnchor(picks[pickAt].Emoji, picks[pickAt].Index, 46, -20, -30));
+                    host.Children.Add(EmojiAbove(picks[pickAt].Emoji, picks[pickAt].Index, 46, 4, pickAt));
                     row.Children.Add(host);
                 }
-                else row.Children.Add(tb);
+                else
+                {
+                    row.Children.Add(tb);
+                    if (pickAt >= 0) rowHost.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 46, 30, beside++));
+                }
                 _waveWords.Add(tb);
                 length += words[i].Length + 1;
                 inRow++;
@@ -1223,8 +1323,8 @@ namespace Mixtape.UI
                     for (int k = 0; k < picks.Count; k++)
                     {
                         var el = NewEmoji(picks[k].Emoji, 46, picks[k].Index);
-                        Canvas.SetLeft(el, 10 + k * 52);
-                        Canvas.SetTop(el, -34);
+                        Canvas.SetLeft(el, -46 - (picks.Count - 1 - k) * 54);
+                        Canvas.SetTop(el, -58);
                         _typerEmojiHost.Children.Add(el);
                     }
                 }
@@ -1308,7 +1408,7 @@ namespace Mixtape.UI
             if (pickAt < 0) return tb;
             var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
             host.Children.Add(tb);
-            host.Children.Add(EmojiAnchor(_rapPicks[pickAt].Emoji, index, 70, -24, -10));
+            host.Children.Add(EmojiBeside(_rapPicks[pickAt].Emoji, index, 70, 38, pickAt % 2));
             return host;
         }
 
@@ -1354,6 +1454,8 @@ namespace Mixtape.UI
                 rowGrid.Children.Add(sizer);
                 var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
                 rowGrid.Children.Add(panel);
+                bool firstRow = _lyrics.Children.Count == 0;
+                int beside = 0;
                 foreach (var word in row)
                 {
                     var tb = Ui.Text(word, 104, FontWeights.Bold, Ui.White(), Ui.Condensed);
@@ -1364,11 +1466,14 @@ namespace Mixtape.UI
                     tb.RenderTransform = new ScaleTransform(0.55, 0.55);
                     int pickAt = -1;
                     for (int k = 0; k < picks.Count; k++) if (picks[k].Index == _words.Count) pickAt = k;
-                    if (pickAt >= 0)
+                    // première rangée : au-dessus du mot ; les suivantes : à côté, pour ne pas couvrir la rangée du dessus
+                    if (pickAt >= 0 && !firstRow)
+                        rowGrid.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 84, 26, beside++));
+                    if (pickAt >= 0 && firstRow)
                     {
                         var host = new Grid();
                         host.Children.Add(tb);
-                        host.Children.Add(EmojiAnchor(picks[pickAt].Emoji, picks[pickAt].Index, 84, -36, -38));
+                        host.Children.Add(EmojiAbove(picks[pickAt].Emoji, picks[pickAt].Index, 84, 14, pickAt));
                         host.Visibility = Visibility.Collapsed;
                         panel.Children.Add(host);
                         _wordBoxes.Add(host);

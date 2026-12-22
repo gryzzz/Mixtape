@@ -16,7 +16,9 @@ struct WallpaperView: View {
         let queueShown = model.showQueue && model.controlsVisible && model.player.isSpotify
 
         ZStack {
-            AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
+            AmbientBackground(image: model.shownArt.blurred, colors: model.colors,
+                              animated: model.animatedBackground,
+                              paused: model.economy || model.clipShown != nil)
             WallpaperClip()
             if model.edgeGlow {
                 EdgeGlow(colors: model.colors, driver: model.glowDriver)
@@ -252,7 +254,8 @@ struct PreviewScene: View {
             let depth = model.depthReady
             let cover = model.coverReady
             ZStack {
-                AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
+                AmbientBackground(image: model.shownArt.blurred, colors: model.colors,
+                                  animated: model.animatedBackground, paused: model.economy)
                 if model.edgeGlow {
                     EdgeGlow(colors: model.colors, thickness: 120 * s)
                 }

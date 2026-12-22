@@ -42,83 +42,209 @@ namespace Mixtape.Core
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         private static readonly Dictionary<string, string> HdCache = new Dictionary<string, string>();
 
-        /// <summary>Spotify donne des pochettes en 300 px : on cherche la même en 3000 px chez Apple.</summary>
-        public static async Task<byte[]> DownloadHdAsync(string artist, string album, string title = null)
+        /// <summary>Plusieurs catalogues : une pochette absente en Belgique existe souvent ailleurs.</summary>
+        private static readonly string[] Countries = { "BE", "FR", "US", "GB" };
+
+        /// <summary>
+        /// Windows donne des pochettes en 300 px : on cherche la même en 3000 px chez Apple, par l'album puis par le titre.
+        /// `like` : la petite pochette déjà reçue. On préfère l'image qui lui ressemble ; sinon la première trouvée
+        /// (la vignette de Windows est parfois recadrée ou accompagnée d'un logo).
+        /// </summary>
+        public static async Task<byte[]> DownloadHdAsync(string artist, string album, string title = null, byte[] like = null)
         {
             try
             {
-                // Les lecteurs web ne donnent souvent pas l'album : on cherche alors par le titre
-                var url = await FindHdUrlAsync(artist, album) ?? await FindHdByTitleAsync(artist, title);
-                if (url == null) return null;
-                return await Http.GetByteArrayAsync(url);
+                var url = await FindHdAsync(artist, album, title, like);
+                return url == null ? null : await Http.GetByteArrayAsync(url);
             }
             catch { return null; }
         }
 
-        private static async Task<string> FindHdByTitleAsync(string artist, string title)
+        private static async Task<string> FindHdAsync(string artist, string album, string title, byte[] like)
         {
-            if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(title)) return null;
-            var key = (artist + "|titre|" + title).ToLowerInvariant();
-            if (HdCache.TryGetValue(key, out var cached)) return cached;
-            var titles = LyricsMatch.TitleVariants(title);
+            if (string.IsNullOrWhiteSpace(artist)) return null;
+            var key = (artist + "|" + album + "|" + title).ToLowerInvariant();
+            lock (HdCache) if (HdCache.TryGetValue(key, out var cached)) return cached;   // null = déjà cherché, rien
+
+            var titles = LyricsMatch.TitleVariants(title ?? "");
             var artists = LyricsMatch.Artists(artist);
-            foreach (var country in new[] { "BE", "US" })
+            var steps = new List<(string entity, string term, string country)>();
+            if (!string.IsNullOrWhiteSpace(album))
             {
+                var name = Clean(album);
+                foreach (var c in Countries) steps.Add(("album", artist + " " + (name.Length > 0 ? name : album), c));
+            }
+            if (!string.IsNullOrWhiteSpace(title))
+                foreach (var c in new[] { "BE", "US" }) steps.Add(("song", artist + " " + titles[titles.Count - 1], c));
+
+            var prints = await Task.Run(() => Fingerprints(like));
+            string first = null;
+            bool complete = true;
+            var tried = new HashSet<string>();
+            foreach (var (entity, term, country) in steps)
+            {
+                var found = new List<(int rank, string url)>();
                 try
                 {
-                    var term = Uri.EscapeDataString(artist + " " + titles[titles.Count - 1]);
                     var json = await Http.GetStringAsync(
-                        $"https://itunes.apple.com/search?term={term}&entity=song&limit=15&country={country}");
+                        $"https://itunes.apple.com/search?term={Uri.EscapeDataString(term)}&entity={entity}&limit=25&country={country}");
                     using var doc = JsonDocument.Parse(json);
                     foreach (var item in doc.RootElement.GetProperty("results").EnumerateArray())
                     {
                         var small = Str(item, "artworkUrl100");
-                        if (small.Length == 0 || !LyricsMatch.SameTitle(Str(item, "trackName"), titles)
-                            || !LyricsMatch.SameArtist(Str(item, "artistName"), artists)) continue;
-                        var hd = small.Replace("100x100bb", "3000x3000bb");
-                        HdCache[key] = hd;
-                        return hd;
+                        if (Sized(small, 3000) == null) continue;
+                        if (entity == "album")
+                        {
+                            var rank = AlbumRank(Str(item, "collectionName"), album);
+                            if (rank >= 0 && SameArtist(Str(item, "artistName"), artist)) found.Add((rank, small));
+                        }
+                        else if (LyricsMatch.ExactTitle(Str(item, "trackName"), titles) && LyricsMatch.SameArtist(Str(item, "artistName"), artists))
+                            found.Add((0, small));
                     }
                 }
-                catch { }
+                catch { complete = false; continue; }   // réseau : on réessaiera la prochaine fois
+
+                foreach (var (_, small) in found.OrderBy(f => f.rank).Take(4))
+                {
+                    if (tried.Count >= 8 || !tried.Add(small)) continue;
+                    var hd = Sized(small, 3000);
+                    first ??= hd;
+                    if (prints.Count > 0 && !await LooksLikeAsync(Sized(small, 200), prints)) continue;
+                    lock (HdCache) HdCache[key] = hd;
+                    return hd;
+                }
             }
-            return null;
+            if (complete || first != null) lock (HdCache) HdCache[key] = first;
+            return first;
         }
 
-        private static async Task<string> FindHdUrlAsync(string artist, string album)
+        private static async Task<bool> LooksLikeAsync(string preview, List<byte[]> prints)
         {
-            if (string.IsNullOrWhiteSpace(album)) return null;
-            var key = (artist + "|" + album).ToLowerInvariant();
-            if (HdCache.TryGetValue(key, out var cached)) return cached;
-
-            foreach (var country in new[] { "BE", "FR", "US" })
+            try
             {
-                try
-                {
-                    var term = Uri.EscapeDataString(artist + " " + Clean(album));
-                    var json = await Http.GetStringAsync(
-                        $"https://itunes.apple.com/search?term={term}&entity=album&limit=15&country={country}");
-                    using var doc = JsonDocument.Parse(json);
-                    var wantedAlbum = Normalize(Clean(album));
-                    var wantedArtist = Normalize(artist);
-                    foreach (var item in doc.RootElement.GetProperty("results").EnumerateArray())
-                    {
-                        var a = Normalize(Clean(Str(item, "collectionName")));
-                        var ar = Normalize(Str(item, "artistName"));
-                        bool albumOk = a.Length > 0 && (a == wantedAlbum || a.Contains(wantedAlbum) || wantedAlbum.Contains(a));
-                        bool artistOk = ar.Contains(wantedArtist) || wantedArtist.Contains(ar);
-                        var small = Str(item, "artworkUrl100");
-                        if (albumOk && artistOk && small.Length > 0)
-                        {
-                            var hd = small.Replace("100x100bb", "3000x3000bb");
-                            HdCache[key] = hd;
-                            return hd;
-                        }
-                    }
-                }
-                catch { }
+                var data = await Http.GetByteArrayAsync(preview);
+                return await Task.Run(() => Fingerprints(data).Any(f => prints.Any(p => Distance(p, f) < 0.12)));
             }
-            return null;
+            catch { return false; }
+        }
+
+        // ── Choix du bon résultat (fonctions pures, testées) ────────
+
+        /// <summary>L'adresse donnée par Apple, à une autre taille (null : adresse inattendue).</summary>
+        public static string Sized(string address, int side) =>
+            address != null && address.Contains("100x100bb") ? address.Replace("100x100bb", side + "x" + side + "bb") : null;
+
+        /// <summary>0 : même nom exact, 1 : même album sans « (Deluxe) » ni « - Single », 2 : même début, -1 : un autre album.</summary>
+        public static int AlbumRank(string found, string wanted)
+        {
+            string exactFound = Normalize(found), exactWanted = Normalize(wanted);
+            if (exactFound.Length == 0 || exactWanted.Length == 0) return -1;
+            if (exactFound == exactWanted) return 0;
+            string f = Normalize(Clean(found)), w = Normalize(Clean(wanted));
+            if (f.Length == 0 || w.Length == 0) return -1;
+            if (f == w) return 1;
+            // noms courts (« Love », « 30 ») : trop d'albums commencent pareil
+            return Math.Min(f.Length, w.Length) >= 5
+                   && (f.StartsWith(w, StringComparison.Ordinal) || w.StartsWith(f, StringComparison.Ordinal)) ? 2 : -1;
+        }
+
+        public static bool SameArtist(string found, string wanted)
+        {
+            string f = Normalize(found), w = Normalize(wanted);
+            if (f.Length == 0 || w.Length == 0) return false;
+            return f == w || (Math.Min(f.Length, w.Length) >= 3 && (f.Contains(w) || w.Contains(f)));
+        }
+
+        private const int PrintSide = 24;
+
+        /// <summary>
+        /// Résumés 24 × 24 de la pochette : entière, et sans la bande du bas (Spotify ajoute parfois son logo
+        /// sous l'image donnée à Windows). Vide : illisible, ou pas carrée (vignette de vidéo).
+        /// </summary>
+        private static List<byte[]> Fingerprints(byte[] data)
+        {
+            var list = new List<byte[]>();
+            try
+            {
+                if (data == null || data.Length == 0) return list;
+                var src = new FormatConvertedBitmap(Decode(data, 300), PixelFormats.Bgra32, null, 0);
+                int w = src.PixelWidth, h = src.PixelHeight;
+                if (SquareCrop(w, h) != null) return list;
+                var px = new byte[w * h * 4];
+                src.CopyPixels(px, w * 4, 0);
+                list.Add(Shrink(px, w, h, 0, 0, Math.Min(w, h)));
+                list.Add(Shrink(px, w, h, (int)(w * 0.11), 0, (int)(Math.Min(w, h) * 0.78)));
+            }
+            catch { list.Clear(); }
+            return list;
+        }
+
+        /// <summary>Moyenne des couleurs d'un carré de l'image, en 24 × 24 (BGR).</summary>
+        public static byte[] Shrink(byte[] bgra, int w, int h, int left, int top, int side)
+        {
+            var o = new byte[PrintSide * PrintSide * 3];
+            for (int gy = 0; gy < PrintSide; gy++)
+                for (int gx = 0; gx < PrintSide; gx++)
+                {
+                    int x0 = left + gx * side / PrintSide, x1 = Math.Min(w, Math.Max(x0 + 1, left + (gx + 1) * side / PrintSide));
+                    int y0 = top + gy * side / PrintSide, y1 = Math.Min(h, Math.Max(y0 + 1, top + (gy + 1) * side / PrintSide));
+                    int b = 0, g = 0, r = 0, c = 0;
+                    for (int y = y0; y < y1; y++)
+                        for (int x = x0; x < x1; x++) { int i = (y * w + x) * 4; b += bgra[i]; g += bgra[i + 1]; r += bgra[i + 2]; c++; }
+                    if (c == 0) continue;
+                    int k = (gy * PrintSide + gx) * 3;
+                    o[k] = (byte)(b / c); o[k + 1] = (byte)(g / c); o[k + 2] = (byte)(r / c);
+                }
+            return o;
+        }
+
+        /// <summary>Écart moyen entre deux résumés (0 = identiques, 1 = opposés).</summary>
+        public static double Distance(byte[] a, byte[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length || a.Length == 0) return 1;
+            long sum = 0;
+            for (int i = 0; i < a.Length; i++) sum += Math.Abs(a[i] - b[i]);
+            return sum / (double)a.Length / 255;
+        }
+
+        /// <summary>Le carré du milieu si l'image n'est pas carrée (vignette 16:9 d'un site vidéo), sinon null.</summary>
+        public static System.Windows.Int32Rect? SquareCrop(int width, int height)
+        {
+            if (width <= 0 || height <= 0 || Math.Abs(width - height) * 100 <= 3 * Math.Max(width, height)) return null;
+            int side = Math.Min(width, height);
+            return new System.Windows.Int32Rect((width - side) / 2, (height - side) / 2, side, side);
+        }
+
+        private const int SmallSide = 1200;
+
+        /// <summary>Agrandissement d'une petite pochette : jamais plus de 2 fois, 1 = inchangée.</summary>
+        public static double Enlargement(int side) =>
+            side < 100 || side >= SmallSide ? 1 : Math.Min(2, SmallSide / (double)side);
+
+        /// <summary>Accentuation légère (masque flou 5 × 5) d'une image BGRA. La transparence ne change pas.</summary>
+        public static void Sharpen(byte[] bgra, int w, int h, double amount)
+        {
+            const int r = 2;
+            var line = new int[w * h];
+            for (int ch = 0; ch < 3; ch++)
+            {
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int s = 0;
+                        for (int k = -r; k <= r; k++) s += bgra[(y * w + Math.Max(0, Math.Min(w - 1, x + k))) * 4 + ch];
+                        line[y * w + x] = s;
+                    }
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int s = 0;
+                        for (int k = -r; k <= r; k++) s += line[Math.Max(0, Math.Min(h - 1, y + k)) * w + x];
+                        int i = (y * w + x) * 4 + ch;
+                        double v = bgra[i] + amount * (bgra[i] - s / 25.0);
+                        bgra[i] = (byte)Math.Max(0, Math.Min(255, Math.Round(v)));
+                    }
+            }
         }
 
         private static string Str(JsonElement e, string name) =>
@@ -149,19 +275,67 @@ namespace Mixtape.Core
             if (data == null || data.Length == 0) return null;
             try
             {
-                var sharp = Decode(data, 1600);
-                var blurred = Decode(data, 40);
-                var tiny = Decode(data, 32);
+                var (width, height) = Size(data);
+                var crop = SquareCrop(width, height);
+                int side = Math.Min(width, height);
+                // la hauteur d'un grand écran ; jamais agrandi ici (une petite pochette passe par Enhance)
+                int keep = Math.Min(side, UI.Perf.Light ? 1400 : 2160);
+                var sharp = Enhance(Square(Decode(data, (int)Math.Round(keep * (double)width / side))));
+                var blurred = Square(Decode(data, crop == null ? 40 : 40 * width / side));
+                var tiny = Square(Decode(data, crop == null ? 32 : 32 * width / side));
                 BitmapSource maskInput = null;
-                try { maskInput = DecodeSquare(data, SubjectCutout.ModelSize); } catch { }
+                try
+                {
+                    maskInput = crop == null ? DecodeSquare(data, SubjectCutout.ModelSize)
+                        : Scaled(sharp, SubjectCutout.ModelSize / (double)sharp.PixelWidth);
+                }
+                catch { }
                 return new ArtworkResult
                 {
                     Sharp = sharp, Blurred = blurred, Colors = ExtractColors(tiny),
-                    Key = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(data)),
+                    // image recadrée : son masque n'est pas celui de l'image entière
+                    Key = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(data)) + (crop == null ? "" : "c"),
                     MaskInput = maskInput,
                 };
             }
             catch { return null; }
+        }
+
+        private static (int width, int height) Size(byte[] data)
+        {
+            var frame = BitmapDecoder.Create(new MemoryStream(data), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+            return (frame.PixelWidth, frame.PixelHeight);
+        }
+
+        private static BitmapSource Square(BitmapSource src)
+        {
+            var crop = SquareCrop(src.PixelWidth, src.PixelHeight);
+            if (crop == null) return src;
+            var c = new CroppedBitmap(src, crop.Value);
+            c.Freeze();
+            return c;
+        }
+
+        private static BitmapSource Scaled(BitmapSource src, double factor)
+        {
+            var t = new TransformedBitmap(src, new ScaleTransform(factor, factor));
+            t.Freeze();
+            return t;
+        }
+
+        /// <summary>Petite pochette (pas trouvée en HD) : agrandie une fois et légèrement accentuée.</summary>
+        private static BitmapSource Enhance(BitmapSource src)
+        {
+            double f = Enlargement(Math.Min(src.PixelWidth, src.PixelHeight));
+            if (f <= 1) return src;
+            var big = new FormatConvertedBitmap(Scaled(src, f), PixelFormats.Bgra32, null, 0);
+            int w = big.PixelWidth, h = big.PixelHeight;
+            var px = new byte[w * h * 4];
+            big.CopyPixels(px, w * 4, 0);
+            Sharpen(px, w, h, 0.45);
+            var o = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4);
+            o.Freeze();
+            return o;
         }
 
         private static BitmapSource Decode(byte[] data, int width)

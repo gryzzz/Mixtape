@@ -451,6 +451,9 @@ namespace Mixtape
             _mini?.RefreshTheme();
         }
 
+        /// <summary>Le réglage « Fond animé » a changé.</summary>
+        public void ApplyAurora() => _wallpaper?.Scene.UpdateAurora();
+
         public void ApplyDepth()
         {
             Player.EnsureDepth();

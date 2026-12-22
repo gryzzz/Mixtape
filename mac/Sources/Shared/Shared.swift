@@ -82,6 +82,8 @@ struct SharedState: Codable, Equatable {
     var lyricsShift: Double?
     /// Extrait du clip en fond (adresse de la vidéo chez Apple), nil = pochette floue
     var clipURL: String? = nil
+    /// Fond animé aux couleurs de la pochette (nil : ancienne app, activé)
+    var animated: Bool? = nil
 }
 
 enum Palette {
@@ -513,15 +515,87 @@ enum ArtworkProcessing {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let cg = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return .empty }
-        // Version nette limitée à 2000 px : assez pour un écran Retina, pas trop lourde
+        // Version nette à la taille de l'écran (voir `maxSide`), pas plus lourde que nécessaire
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 2000,
+            kCGImageSourceThumbnailMaxPixelSize: maxSide,
         ]
-        let sharp = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? cg
+        let sharp = enhance(square(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? cg))
         return ProcessedArtwork(blurred: blur(sharp), sharp: sharp, depth: mask.map { depth(sharp, mask: $0) } ?? depth(sharp), colors: colors(sharp))
     }
+
+    /// Côté gardé pour la pochette nette : la hauteur de l'écran en vrais pixels, entre 2000 et 3000
+    /// (2000 px étaient agrandis, donc flous, sur un écran 5K ; 3000 px = 36 Mo).
+    private static let maxSide: Int = {
+        let height = CGDisplayCopyDisplayMode(CGMainDisplayID())?.pixelHeight ?? 0
+        return min(3000, max(2000, height))
+    }()
+
+    /// En dessous de ce côté, la pochette est agrandie proprement au lieu de l'être par l'affichage.
+    static let smallSide = 1200
+
+    /// Agrandissement d'une petite pochette : jamais plus de 2 fois, 1 = inchangée.
+    static func enlargement(side: Int) -> CGFloat {
+        guard side >= 100, side < smallSide else { return 1 }
+        return min(2, CGFloat(smallSide) / CGFloat(side))
+    }
+
+    /// Le carré du milieu : la vignette 16:9 d'un site vidéo était écrasée dans un carré.
+    static func squareCrop(width: Int, height: Int) -> CGRect? {
+        guard width > 0, height > 0, abs(width - height) * 100 > 3 * max(width, height) else { return nil }
+        let side = min(width, height)
+        return CGRect(x: (width - side) / 2, y: (height - side) / 2, width: side, height: side)
+    }
+
+    private static func square(_ cg: CGImage) -> CGImage {
+        squareCrop(width: cg.width, height: cg.height).flatMap { cg.cropping(to: $0) } ?? cg
+    }
+
+    /// Petite pochette (pas trouvée en HD) : agrandissement Lanczos et légère accentuation, une seule fois.
+    private static func enhance(_ cg: CGImage) -> CGImage {
+        let scale = enlargement(side: min(cg.width, cg.height))
+        guard scale > 1 else { return cg }
+        let target = CGRect(x: 0, y: 0, width: (CGFloat(cg.width) * scale).rounded(.down),
+                            height: (CGFloat(cg.height) * scale).rounded(.down))
+        let output = CIImage(cgImage: cg)
+            .clampedToExtent()
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1.0])
+            .applyingFilter("CISharpenLuminance", parameters: [kCIInputSharpnessKey: 0.35])
+            .cropped(to: target)
+        return context.createCGImage(output, from: target) ?? cg
+    }
+
+    /// Petite version nette pour le mini-lecteur (512 px) : réduite une fois, en bonne qualité.
+    static func thumbnail(_ cg: CGImage, side: Int = 512) -> CGImage {
+        guard min(cg.width, cg.height) > side,
+              let ctx = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return cg }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return ctx.makeImage() ?? cg
+    }
+
+    // MARK: Est-ce la même pochette ?
+
+    /// Résumé 48 × 48 de l'image. nil : illisible, ou pas carrée (vignette de vidéo, rien à comparer).
+    static func fingerprint(_ data: Data) -> [UInt8]? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let cg = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              squareCrop(width: cg.width, height: cg.height) == nil else { return nil }
+        return Palette.pixels(thumbnail(cg, side: 192))
+    }
+
+    /// Écart moyen de couleur entre deux résumés RGBA (0 = identiques, 1 = opposés).
+    static func distance(_ a: [UInt8], _ b: [UInt8]) -> Double {
+        guard a.count == b.count, a.count >= 4 else { return 1 }
+        var sum = 0
+        for i in 0..<a.count where i % 4 != 3 { sum += abs(Int(a[i]) - Int(b[i])) }
+        return Double(sum) / Double(a.count / 4 * 3) / 255
+    }
+
+    static func sameCover(_ a: [UInt8], _ b: [UInt8]) -> Bool { distance(a, b) < 0.12 }
 
     /// Couleurs seules (pour la page artiste).
     static func colorsOnly(_ data: Data) -> [NSColor] {
