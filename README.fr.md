@@ -1,52 +1,62 @@
-<p align="center"><img src="docs/icon.png" width="140" alt="Mixtape"></p>
+<p align="center"><img src="docs/icon.png" width="110" alt="Mixtape"></p>
 
 <h1 align="center">Mixtape</h1>
 
+<p align="center"><b>Ton bureau affiche les paroles en direct.</b><br>
+Les mots tombent un par un, les emojis jaillissent, le halo suit le rythme.<br>
+Pour Spotify, Apple Music et les lecteurs web. Gratuit et open source.</p>
+
 <p align="center">
-Ton bureau devient un écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur,<br>
-grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Windows (bêta)</b>.
+<a href="https://github.com/gryzzz/mixtape/releases/latest"><img src="https://img.shields.io/github/v/release/gryzzz/mixtape?style=flat-square&color=7c5cff&label=version" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/macOS-14%2B-222?style=flat-square&logo=apple" alt="macOS 14+">
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(beta)-222?style=flat-square" alt="Windows 10 and 11, beta">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-222?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
-&nbsp;·&nbsp; <a href="https://gryzzz.github.io/Mixtape/"><b>Site web</b></a>
-&nbsp;·&nbsp; <a href="README.md">English</a>
+<a href="#installer">Installer</a> ·
+<a href="#ce-que-ça-fait">Ce que ça fait</a> ·
+<a href="https://gryzzz.github.io/Mixtape/">Site web</a> ·
+<a href="README.md">English</a>
 </p>
 
-<p align="center"><a href="docs/demo-real.mp4"><img src="docs/demo-real.gif" width="800" alt="Vraies captures de Mixtape sur un Mac : horloge derrière l'artiste, paroles mot par mot, emojis et pochette 3D"></a></p>
+<p align="center"><a href="docs/demo-real.mp4"><img src="docs/demo-real.gif" width="880" alt="Enregistrement d'écran de Mixtape sur un Mac : paroles mot par mot avec emojis, recherche d'un titre, et tout le fond d'écran change avec lui"></a></p>
+<p align="center"><sub>Vrai enregistrement d'écran sur un Mac. <a href="docs/demo-real.mp4">Voir la vidéo</a></sub></p>
 
-<h3 align="center">Vraies captures</h3>
+**Sur Mac**, colle ça dans le Terminal :
 
-<p align="center"><img src="docs/vraies/horloge-drake.jpg" width="800" alt="Horloge derrière l'artiste sur un vrai Mac"></p>
+```bash
+curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
+```
 
-<table>
-<tr>
-<td align="center"><img src="docs/vraies/horloge-jackboys.jpg" width="400"><br><b>Horloge derrière l'artiste</b></td>
-<td align="center"><img src="docs/vraies/horloge-alicia-keys.jpg" width="400"><br><b>Mini-lecteur dans la barre des menus</b></td>
-</tr>
-<tr>
-<td align="center"><img src="docs/vraies/emoji-werenoi.jpg" width="400"><br><b>Emojis avec les paroles</b></td>
-<td align="center"><img src="docs/vraies/file-mary-j-blige.jpg" width="400"><br><b>File « À suivre »</b></td>
-</tr>
-</table>
+**Sur Windows (bêta)**, prends [`Mixtape-Windows-Setup.exe`](https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Windows-Setup.exe). Homebrew, Scoop et l'installation à la main sont dans [Installer](#installer).
 
-<p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Fond d'écran Mixtape : horloge, paroles géantes, pochette 3D et barre de lecture"></p>
-
-<table>
-<tr>
-<td align="center"><img src="docs/apercu-karaoke.png" width="260"><br><b>Karaoké</b></td>
-<td align="center"><img src="docs/apercu-discret.png" width="260"><br><b>Discret</b></td>
-<td align="center"><img src="docs/apercu-transition.png" width="260"><br><b>Transition entre morceaux</b></td>
-</tr>
-</table>
-
-<p align="center"><img src="docs/apercu-themes.png" width="800" alt="Les 4 thèmes de couleur : pochette, néon, noir et blanc, ta couleur"></p>
-
-<p align="center"><sub>Vraies captures prises sur un Mac. Les aperçus plus bas utilisent une pochette et des paroles inventées.</sub></p>
-
----
+Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API ni de Spotify Premium pour les paroles. Pas de musique sous la main ? Active le **mode démo** dans les réglages.
 
 ## Ce que ça fait
+
+- 🎤 **Paroles mot par mot** en 6 styles : mots géants, karaoké, discret, vague, machine à écrire, clip de rap.
+- 🔥 **Emojis qui réagissent aux mots** : 4 000 mots en français, anglais et néerlandais, argot et rap compris (*moula*, *frérot*, *tieks*…). Dis *Casablanca* ou *212* et 🇲🇦 jaillit.
+- 🕒 **Horloge derrière l'artiste**, détouré depuis la pochette.
+- 💓 **Halo et pochette 3D au rythme**, sans enregistrer ton écran ni ton son.
+- 🔎 **Recherche par-dessus tout** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt Espace</kbd> sur Windows (demande Spotify Premium).
+- 📸 **Partager ce moment** : une image format story avec la ligne en cours.
+- 🌙 **Économiseur d'écran et mini-lecteur** dans le même style.
+- 🔋 **Pause automatique** quand le bureau est caché ou qu'une app est en plein écran.
+
+<table>
+<tr>
+<td align="center"><img src="docs/vraies/horloge-drake.jpg" width="400" alt="Horloge derrière l'artiste"><br><b>Horloge derrière l'artiste</b></td>
+<td align="center"><img src="docs/vraies/emoji-werenoi.jpg" width="400" alt="Emojis avec les paroles"><br><b>Emojis avec les paroles</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/vraies/horloge-alicia-keys.jpg" width="400" alt="Mini-lecteur dans la barre des menus"><br><b>Mini-lecteur dans la barre des menus</b></td>
+<td align="center"><img src="docs/vraies/file-mary-j-blige.jpg" width="400" alt="File « À suivre »"><br><b>File « À suivre »</b></td>
+</tr>
+</table>
+
+<details>
+<summary><b>Toutes les fonctions, Mac et Windows</b></summary>
 
 | | Mac | Windows (bêta) |
 |---|:-:|:-:|
@@ -77,6 +87,8 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Mode démo : une chanson inventée en boucle, pour essayer sans musique | ✅ | ✅ |
 | Français, English, Nederlands | ✅ | ✅ |
 
+</details>
+
 Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Ça marche avec Spotify, Apple Music et les lecteurs web ; sur Windows, avec presque toutes les apps de musique. Sur Mac, les lecteurs web demandent d'activer une fois « Autoriser JavaScript depuis les Apple Events » dans le navigateur.
 
 ## Installer
@@ -106,6 +118,7 @@ brew install --cask mixtape
 ### Windows (10 ou 11, bêta)
 
 > **Bêta : testeurs bienvenus.** L'app Windows a été vérifiée sur des machines virtuelles, pas encore sur beaucoup de vrais PC. Un souci ? Clic droit sur l'icône près de l'horloge › **Signaler un bug**.
+
 **Avec [Scoop](https://scoop.sh) :**
 
 ```
