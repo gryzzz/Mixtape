@@ -1075,15 +1075,6 @@ namespace Mixtape.UI
             }
         }
 
-        /// <summary>Accroche de taille nulle au-dessus d'un mot, centrée : ne change pas la mise en page.
-        /// `step` décale les emojis de mots voisins pour qu'ils ne se recouvrent pas.</summary>
-        private Canvas EmojiAbove(string emoji, int index, double size, double gap, int step)
-        {
-            bool shifted = step % 2 == 1;
-            return EmojiHost(NewEmoji(emoji, size, index), HorizontalAlignment.Center,
-                             -size / 2 + (shifted ? size * 0.2 : 0), gap - size - (shifted ? size * 0.6 : 0));
-        }
-
         /// <summary>Accroche au bout d'une ligne : à droite, puis à gauche, puis plus loin à droite. Jamais sur le texte.</summary>
         private Canvas EmojiBeside(string emoji, int index, double size, double top, int step)
         {
@@ -1276,19 +1267,8 @@ namespace Mixtape.UI
                 if (!_frozen) move.BeginAnimation(TranslateTransform.YProperty, anim);
 
                 int pickAt = PickAt(picks, i);
-                if (pickAt >= 0 && _wave.Children.Count == 1)
-                {
-                    // première rangée : la place est libre au-dessus du mot
-                    var host = new Grid();
-                    host.Children.Add(tb);
-                    host.Children.Add(EmojiAbove(picks[pickAt].Emoji, picks[pickAt].Index, 46, 4, pickAt));
-                    row.Children.Add(host);
-                }
-                else
-                {
-                    row.Children.Add(tb);
-                    if (pickAt >= 0) rowHost.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 46, 30, beside++));
-                }
+                row.Children.Add(tb);
+                if (pickAt >= 0) rowHost.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 50, 28, beside++));
                 _waveWords.Add(tb);
                 length += words[i].Length + 1;
                 inRow++;
@@ -1454,8 +1434,7 @@ namespace Mixtape.UI
                 rowGrid.Children.Add(sizer);
                 var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
                 rowGrid.Children.Add(panel);
-                bool firstRow = _lyrics.Children.Count == 0;
-                int beside = 0;
+                int place = 0, onLeft = 0, onRight = 0;
                 foreach (var word in row)
                 {
                     var tb = Ui.Text(word, 104, FontWeights.Bold, Ui.White(), Ui.Condensed);
@@ -1466,24 +1445,16 @@ namespace Mixtape.UI
                     tb.RenderTransform = new ScaleTransform(0.55, 0.55);
                     int pickAt = -1;
                     for (int k = 0; k < picks.Count; k++) if (picks[k].Index == _words.Count) pickAt = k;
-                    // première rangée : au-dessus du mot ; les suivantes : à côté, pour ne pas couvrir la rangée du dessus
-                    if (pickAt >= 0 && !firstRow)
-                        rowGrid.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 84, 26, beside++));
-                    if (pickAt >= 0 && firstRow)
+                    // au bout de la rangée, du côté du mot (pair : à droite, impair : à gauche)
+                    if (pickAt >= 0)
                     {
-                        var host = new Grid();
-                        host.Children.Add(tb);
-                        host.Children.Add(EmojiAbove(picks[pickAt].Emoji, picks[pickAt].Index, 84, 14, pickAt));
-                        host.Visibility = Visibility.Collapsed;
-                        panel.Children.Add(host);
-                        _wordBoxes.Add(host);
+                        bool left = place + 0.5 < row.Count() / 2.0;
+                        rowGrid.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 84, 26, left ? 2 * onLeft++ + 1 : 2 * onRight++));
                     }
-                    else
-                    {
-                        tb.Visibility = Visibility.Collapsed;
-                        panel.Children.Add(tb);
-                        _wordBoxes.Add(tb);
-                    }
+                    place++;
+                    tb.Visibility = Visibility.Collapsed;
+                    panel.Children.Add(tb);
+                    _wordBoxes.Add(tb);
                     _words.Add(tb);
                 }
                 _lyrics.Children.Add(rowGrid);

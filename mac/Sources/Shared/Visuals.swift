@@ -799,7 +799,6 @@ struct WordStack: View {
                             word(item.word)
                                 .foregroundStyle(active ? accent : Color.white)
                                 .animation(.easeOut(duration: 0.25), value: active)
-                                .overlay(alignment: .top) { burst(for: item.index, row: r) }
                                 .transition(.asymmetric(
                                     insertion: .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity),
                                     removal: .opacity))
@@ -807,18 +806,8 @@ struct WordStack: View {
                     }
                     .animation(.spring(response: 0.22, dampingFraction: 0.62), value: litWords)
                 }
+                .emojisBeside(emojis, words: rows[r].map(\.index), lit: litWords, size: fontSize * 0.7, line: text)
             }
-        }
-    }
-
-    /// L'emoji du mot, à sa verticale mais au-dessus de tout le bloc : il ne couvre jamais les paroles.
-    @ViewBuilder
-    private func burst(for index: Int, row: Int) -> some View {
-        if let k = emojis.firstIndex(where: { $0.index == index }) {
-            let shift = (CGFloat(k) - CGFloat(emojis.count - 1) / 2) * fontSize * 0.4
-            let up = fontSize * (0.62 + 1.05 * CGFloat(row))
-            EmojiBurst(emoji: emojis[k].emoji, size: fontSize * 0.7, active: true)
-                .offset(x: shift, y: -up)
         }
     }
 
@@ -992,17 +981,7 @@ struct KaraokeLyricsView: View, Equatable {
             .font(.system(size: 58 * scale, weight: .black).width(.condensed))
             .lineLimit(2)
             .minimumScaleFactor(0.5)
-            .overlay(alignment: .trailing) {
-                let picks = emojis ? EmojiWords.picks(text) : []
-                if !picks.isEmpty {
-                    HStack(spacing: 6 * scale) {
-                        ForEach(picks, id: \.self) { pick in
-                            EmojiBurst(emoji: pick.emoji, size: 50 * scale, active: litWords > pick.index)
-                        }
-                    }
-                    .offset(x: (CGFloat(picks.count) * 56 + 64) * scale, y: -14 * scale)
-                }
-            }
+            .emojisBeside(emojis ? EmojiWords.picks(text) : [], words: wordIndices(text), lit: litWords, size: 50 * scale, line: text)
         } else {
             Text(verbatim: text)
                 .font(.system(size: 36 * scale, weight: .bold).width(.condensed))
@@ -1043,17 +1022,8 @@ struct MinimalLyricsView: View, Equatable {
         .padding(.vertical, 12 * scale)
         .background(Capsule().fill(Color.black.opacity(0.35)))
         .overlay(Capsule().strokeBorder(accent.opacity(0.5), lineWidth: 1))
-        .overlay(alignment: .topTrailing) {
-            let picks = emojis && index >= 0 ? EmojiWords.picks(text) : []
-            if !picks.isEmpty {
-                HStack(spacing: 4 * scale) {
-                    ForEach(picks, id: \.self) { pick in
-                        EmojiBurst(emoji: pick.emoji, size: 34 * scale, active: litWords > pick.index)
-                    }
-                }
-                .offset(x: 0, y: -48 * scale)
-            }
-        }
+        .emojisBeside(emojis && index >= 0 ? EmojiWords.picks(text) : [], words: wordIndices(text),
+                      lit: litWords, size: 36 * scale, line: text)
         .id(index)
         // l'ancienne ligne part tout de suite : les deux ne se mélangent pas
         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10 * scale)), removal: .opacity.animation(.easeOut(duration: 0.08))))
@@ -1108,17 +1078,9 @@ struct WaveLyricsView: View, Equatable {
                             .foregroundStyle(active ? accent : Color.white.opacity(sung ? 1 : 0.42))
                             .scaleEffect(active ? 1.12 : 1, anchor: .bottom)
                             .animation(.easeOut(duration: 0.25), value: active)
-                            .overlay(alignment: .top) {
-                                if let k = picks.firstIndex(where: { $0.index == item.index }) {
-                                    // au-dessus de tout le bloc, à la verticale du mot
-                                    let shift = (CGFloat(k) - CGFloat(picks.count - 1) / 2) * size * 0.4
-                                    let up = size * 0.85 + (size * 1.19 + 6 * scale) * CGFloat(r)
-                                    EmojiBurst(emoji: picks[k].emoji, size: size * 0.7, active: litWords > picks[k].index)
-                                        .offset(x: shift, y: -up)
-                                }
-                            }
                     }
                 }
+                .emojisBeside(picks, words: rows[r].map(\.index), lit: litWords, size: size * 0.75, line: text)
             }
         }
         .lineLimit(1)
@@ -1190,19 +1152,10 @@ struct TypewriterLyricsView: View, Equatable {
             .multilineTextAlignment(.center)
             .lineLimit(3)
             .minimumScaleFactor(0.45)
-            .overlay(alignment: .topTrailing) {
-                if !picks.isEmpty {
-                    HStack(spacing: 6 * scale) {
-                        ForEach(picks, id: \.self) { pick in
-                            EmojiBurst(emoji: pick.emoji, size: 46 * scale, active: litWords > pick.index)
-                        }
-                    }
-                    .offset(x: 0, y: -72 * scale)
-                }
-            }
             .padding(.horizontal, 28 * scale)
             .padding(.vertical, 16 * scale)
             .background(RoundedRectangle(cornerRadius: 14 * scale).fill(Color.black.opacity(0.28)))
+            .emojisBeside(picks, words: wordIndices(text), lit: litWords, size: 50 * scale, line: text)
             .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
             .id(index)
             .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
@@ -1235,13 +1188,7 @@ struct RapLyricsView: View, Equatable {
             ForEach(Array(chunk), id: \.self) { i in
                 RapWord(word: words[i].uppercased(with: L10n.locale),
                         color: i % 2 == 0 ? .white : accent, size: size)
-                    .overlay(alignment: .trailing) {
-                        if let pick = picks.first(where: { $0.index == i }) {
-                            // à droite du mot, sans le couvrir
-                            EmojiBurst(emoji: pick.emoji, size: size * 0.55, active: true)
-                                .offset(x: size * 0.85)
-                        }
-                    }
+                    .emojisBeside(picks, words: [i], lit: i + 1, size: size * 0.6, line: text)
             }
         }
         .rotationEffect(.degrees(tilt))
@@ -1569,6 +1516,73 @@ struct EmojiPose: Equatable {
     var opacity: Double = 1
 }
 
+extension EmojiPose {
+    /// À côté d'une ligne : peu de hauteur (la ligne du dessus reste lisible) et toujours vers l'extérieur.
+    func beside(_ side: Double, motion: EmojiMotion) -> EmojiPose {
+        var p = self
+        p.y *= 0.4
+        switch motion {
+        case .drive: p.x *= side; p.angle *= side
+        case .fall: p.x += 0.75 * side
+        case .rain: p.x += 1.15 * side
+        default: break
+        }
+        return p
+    }
+}
+
+/// Range chaque emoji au bout de la ligne de son mot, du côté du mot : jamais sur les paroles, jamais loin.
+enum EmojiSides {
+    /// `words` : indices des mots de cette ligne. Les emojis des autres lignes sont ignorés.
+    static func split(_ picks: [EmojiPick], words: [Int]) -> (left: [EmojiPick], right: [EmojiPick]) {
+        var left: [EmojiPick] = [], right: [EmojiPick] = []
+        for pick in picks {
+            guard let place = words.firstIndex(of: pick.index) else { continue }
+            // un mot de la première moitié : à gauche ; le milieu et la fin : à droite
+            if Double(place) + 0.5 < Double(words.count) / 2 { left.append(pick) } else { right.append(pick) }
+        }
+        return (left, right)
+    }
+}
+
+/// Indices de tous les mots d'une ligne affichée d'un seul bloc.
+private func wordIndices(_ text: String) -> [Int] { Array(0..<text.split(separator: " ").count) }
+
+extension View {
+    /// Emojis collés au bout de cette ligne de paroles, à gauche ou à droite selon la place de leur mot.
+    func emojisBeside(_ picks: [EmojiPick], words: [Int], lit: Int, size: CGFloat, line: String) -> some View {
+        let sides = EmojiSides.split(picks, words: words)
+        let gap = size * 0.22
+        return self
+            .overlay(alignment: .trailing) {
+                EmojiRow(picks: sides.right, lit: lit, size: size, side: 1)
+                    .id(line)
+                    .alignmentGuide(.trailing) { $0[.leading] - gap }
+            }
+            .overlay(alignment: .leading) {
+                EmojiRow(picks: sides.left, lit: lit, size: size, side: -1)
+                    .id(line)
+                    .alignmentGuide(.leading) { $0[.trailing] + gap }
+            }
+    }
+}
+
+private struct EmojiRow: View {
+    let picks: [EmojiPick]
+    let lit: Int
+    let size: CGFloat
+    let side: Double
+
+    var body: some View {
+        HStack(spacing: size * 0.12) {
+            ForEach(picks, id: \.self) { pick in
+                EmojiBurst(emoji: pick.emoji, size: size, active: lit > pick.index, side: side)
+            }
+        }
+        .fixedSize()
+    }
+}
+
 /// Un mouvement par famille d'emojis : le cœur bat, le feu vacille, la voiture traverse…
 /// Fonctions pures, testées. L'emoji commence et finit toujours invisible.
 enum EmojiChoreography {
@@ -1665,6 +1679,7 @@ private struct EmojiFlight: ViewModifier, Animatable {
     let size: CGFloat
     let mirrored: Bool
     let reduced: Bool
+    let side: Double
 
     var animatableData: Double {
         get { t }
@@ -1672,7 +1687,7 @@ private struct EmojiFlight: ViewModifier, Animatable {
     }
 
     private var pose: EmojiPose {
-        guard reduced else { return EmojiChoreography.pose(motion, copy: copy, t: t) }
+        guard reduced else { return EmojiChoreography.pose(motion, copy: copy, t: t).beside(side, motion: motion) }
         // « Réduire les animations » : l'emoji apparaît et disparaît sur place
         return EmojiPose(opacity: min(1, t / 0.15) * min(1, (1 - t) / 0.25))
     }
@@ -1693,6 +1708,8 @@ struct EmojiBurst: View {
     let emoji: String
     let size: CGFloat
     let active: Bool
+    /// Côté des paroles où se trouve l'emoji : 1 à droite, -1 à gauche. Il bouge toujours vers l'extérieur.
+    var side: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var t: Double = 0
@@ -1700,14 +1717,14 @@ struct EmojiBurst: View {
     var body: some View {
         let motion = EmojiWords.motion(emoji)
         let count = reduceMotion ? 1 : EmojiChoreography.copies(motion)
-        let mirrored = motion == .drive && EmojiChoreography.facingLeft.contains(emoji)
+        let mirrored = motion == .drive && EmojiChoreography.facingLeft.contains(emoji) == (side > 0)
         ZStack {
             ForEach(0..<count, id: \.self) { i in
                 Text(verbatim: emoji)
                     .font(.system(size: size))
                     .fixedSize()
                     .modifier(EmojiFlight(t: t, motion: motion, copy: i, size: size,
-                                          mirrored: mirrored, reduced: reduceMotion))
+                                          mirrored: mirrored, reduced: reduceMotion, side: side))
             }
         }
         .allowsHitTesting(false)

@@ -533,6 +533,20 @@ enum MixtapeTests {
             let seconds = EmojiChoreography.duration(motion)
             check(seconds >= 1.6 && seconds <= 2.4, "durée de l'animation « \(motion.rawValue) »", "\(seconds)")
         }
+        let sides = EmojiSides.split([EmojiPick(index: 4, emoji: "🌍"), EmojiPick(index: 5, emoji: "🔥"), EmojiPick(index: 9, emoji: "🌙")], words: [4, 5, 6])
+        check(sides.left.map(\.emoji) == ["🌍"] && sides.right.map(\.emoji) == ["🔥"], "emoji au bout de la ligne de son mot", "\(sides)")
+        let alone = EmojiSides.split([EmojiPick(index: 3, emoji: "🌍")], words: [3])
+        check(alone.left.isEmpty && alone.right.count == 1, "mot seul sur sa ligne : emoji à droite")
+        for motion in [EmojiMotion.fall, .rain, .drive] {
+            var outside = true
+            for copy in 0..<EmojiChoreography.copies(motion) {
+                for step in 0...20 {
+                    let p = EmojiChoreography.pose(motion, copy: copy, t: Double(step) / 20).beside(-1, motion: motion)
+                    if p.opacity > 0.1 && p.x > 0.5 { outside = false }
+                }
+            }
+            check(outside, "emoji à gauche : « \(motion.rawValue) » ne revient pas sur les paroles")
+        }
         // fond animé : une couleur par nappe, trajets dans l'écran, gris qui reste gris
         check(Aurora.tones(Palette.defaultColors).count == Aurora.sheets.count, "fond animé : une couleur par nappe")
         check(Aurora.tones([]).isEmpty, "fond animé sans couleur : pas de plantage")
