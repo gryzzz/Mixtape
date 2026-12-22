@@ -461,11 +461,11 @@ extension Retro {
 
 struct RetroView: View {
     @Environment(AppModel.self) var model
-    @State private var period: RetroPeriod = .week
-    @State private var retro: Retro?
-    @State private var art: ProcessedArtwork = .empty
-    @State private var asking = false
-    @State private var erased = 0
+    @State var period: RetroPeriod = .week
+    @State var retro: Retro?
+    @State var art: ProcessedArtwork = .empty
+    @State var asking = false
+    @State var erased = 0
 
     private let scale = 0.32
 

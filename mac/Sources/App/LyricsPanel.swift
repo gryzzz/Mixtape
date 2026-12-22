@@ -111,11 +111,11 @@ struct LyricsPanelView: View {
     @Environment(AppModel.self) var model
     let state: LyricsPanelState
 
-    @State private var rows: [LyricLine] = []
-    @State private var current: Int?
-    @State private var hovered: Int?
+    @State var rows: [LyricLine] = []
+    @State var current: Int?
+    @State var hovered: Int?
     /// Une petite correction de position ne fait pas revenir à la ligne d'avant
-    @State private var clock = LyricsClock()
+    @State var clock = LyricsClock()
 
     var body: some View {
         GeometryReader { geo in
