@@ -60,12 +60,18 @@ namespace Mixtape.Core
     /// <summary>« Titres likés » : mots qui les appellent dans la recherche, et page des likes des services web.</summary>
     public static class LikedSongs
     {
-        private static readonly string[] Words = { "like", "favori", "coup de c", "cœur", "coeur" };
+        private static readonly string[] Exact = { "like", "liked", "likes", "favoris", "favorites", "favourites", "favorieten" };
+        private static readonly string[] Starts =
+        {
+            "titres lik", "titre lik", "mes lik", "musiques lik", "liked s", "my lik", "gelikete", "coup de c", "coups de c",
+            "mes favoris", "titres favoris", "favorite s", "favourite s",
+        };
 
+        /// <summary>Les mêmes mots que sur Mac (« Like a Prayer » reste une recherche normale).</summary>
         public static bool Matches(string query)
         {
-            var q = (query ?? "").Trim();
-            return Words.Any(w => q.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+            var q = (query ?? "").Trim().ToLowerInvariant();
+            return Exact.Contains(q) || Starts.Any(w => q.StartsWith(w, StringComparison.Ordinal));
         }
 
         /// <summary>Page des likes du service en cours (null : pas de page connue).</summary>
