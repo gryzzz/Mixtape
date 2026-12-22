@@ -132,6 +132,69 @@ winget (`winget install gryzzz.Mixtape`) is coming soon.
 
 **Uninstall**: right-click the Mixtape icon › **More** › **Uninstall Mixtape**, or Windows Settings › Apps.
 
+## Supported music services
+
+| Service | macOS | Windows (beta) |
+|---|:-:|:-:|
+| Spotify (desktop app) | ✅ | ✅ |
+| Apple Music | ✅ (Music app) | ✅ (Apple Music app) |
+| Deezer, TIDAL, Amazon Music (desktop apps) | — | ✅ |
+| Web players: YouTube Music, Deezer, SoundCloud, TIDAL, Amazon Music… | ✅ Safari, Chrome, Edge, Brave ¹ | ✅ any browser |
+| Other players shown in the Windows media controls (VLC, Media Player…) | — | ✅ |
+
+Pick the source in Settings › Music, by right-clicking the desktop (Mac) or from the tray icon (Windows). **Automatic** follows whatever is playing, Spotify first. Artwork, lyrics and the beat glow work with every service. The queue and ❤️ use the Spotify Web API, so they only show up when the source is Spotify. Search uses Spotify too; on Mac, it also searches your Apple Music library when Apple Music is playing.
+
+¹ On Mac, web players need **Allow JavaScript from Apple Events** turned on once in the browser (Safari: Develop › Developer Settings; Chrome/Edge/Brave: View › Developer), and next/previous rely on each site's buttons, so they can break if a site changes. macOS gives no public way to read other desktop apps (Apple restricted the private MediaRemote framework in macOS 15.4), so on Mac use the web player of Deezer, TIDAL or Amazon Music.
+
+## FAQ
+
+**Do I need Spotify Premium?**
+No for the wallpaper, lyrics, glow, controls and screen saver. Search, playlists, queue and the ❤️ button use the Spotify Web API, which needs **Premium** and a free **Client ID** that you create once on [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard). The welcome screens show you how.
+
+**Where do the lyrics come from?**
+From [LRCLIB](https://lrclib.net), a free and open lyrics database. If a song has no synced lyrics, Mixtape shows the title in big letters instead.
+
+**Does it record my screen or my audio?**
+No. The beat comes from the song's tempo (public [Deezer](https://developers.deezer.com) API), not from listening to your audio.
+
+**The wallpaper doesn't show up on Windows?**
+Open Mixtape again (desktop or Start menu): the mini-player opens and the wallpaper is put back in place. If that's not enough, open an issue with the file `%APPDATA%\Mixtape\journal.txt` (nothing personal in it).
+
+**The lyrics are a bit early or late on one song?**
+Press ⌃⌥⌘ ← / → (Mac) or Ctrl + Alt + Shift + ← / → (Windows) while it plays: the shift is saved for that song. Bluetooth headphones are compensated automatically.
+
+**Where do the music videos come from?**
+From Apple's public, documented [iTunes Search API](https://performance-partners.apple.com/search-api): when a song has an official music video in the Apple Music catalog, Mixtape plays its official 30-second preview, muted and looping, instead of the blurred cover (it's marked "Music video preview · Apple Music", and right-click › *Open the music video in Apple Music*). Only a video with the same artist and title is used: the official one first, a live version if there's nothing else, never a lyric video. No video for a song? Put your own in the *My clips* folder (Settings), named “Artist - Title”, or pick one for that song. Spotify Canvas and Apple Music animated covers aren't available to other apps, so Mixtape doesn't use them. Videos are cached (300 MB max). Turn it off with *Music video background*; it's off on battery with energy saver, and with *Clock behind the artist*.
+
+**Does it slow down my computer?**
+Animations run on the GPU (Core Animation / WPF) and pause automatically when nobody can see them.
+
+**Can my friends use my Client ID?**
+Spotify limits each Client ID to 5 accounts in development mode. Add friends in your Spotify dashboard (*User Management*), or let each person create their own.
+
+## Contributing
+
+Ideas, bugs and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Good first ideas: new emoji words in [`tools/emojis.py`](tools/emojis.py), new languages in [`tools/translations.py`](tools/translations.py).
+
+```
+mac/        macOS app (Swift / SwiftUI) + screen saver
+windows/    Windows app (C# / WPF, .NET 8) + Inno Setup installer
+tools/      translations.py, emojis.py, previews.py (README images)
+docs/       previews, icon and the website (GitHub Pages)
+```
+
+The website lives in `docs/` (GitHub Pages, branch `main`, folder `/docs`): `docs/index.html` is a single self-contained page.
+
+Every push to `main` runs the automated tests (`mac/test.sh`, `windows/Tests`) and builds both apps on GitHub Actions. Changing the number in `VERSION` publishes a new release automatically, and installed apps offer the update.
+
+## Credits
+
+- Lyrics: [LRCLIB](https://lrclib.net) · Tempo: [Deezer](https://developers.deezer.com) · HD artwork: iTunes Search
+- Artist cut-out on Windows: [U²-Net](https://github.com/xuebinqin/U-2-Net) (U²-Netp model, Apache 2.0) run with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT)
+- Emoji images on Windows: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft Corporation, [MIT](https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE)
+- Flag images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Mixtape is not affiliated with Spotify. Spotify is a trademark of Spotify AB.
+
 <p align="center">Like it? A ⭐ helps other people find it.</p>
 
 <p align="center"><a href="LICENSE">MIT License</a></p>
