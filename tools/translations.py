@@ -1,6 +1,13 @@
 # Traductions communes Mac + Windows : français → (anglais, néerlandais)
 # Lancer :  python3 tools/translations.py   (régénère les fichiers Strings des deux apps)
 T = {
+"Mets d'abord Mixtape dans tes Applications": ("Move Mixtape to your Applications first", "Zet Mixtape eerst in je Programma's"),
+"Glisse l'icône Mixtape Mac dans le dossier Applications, puis ouvre-la de là. Sinon elle ne pourra ni se mettre à jour, ni s'ouvrir au démarrage du Mac.": ("Drag the Mixtape Mac icon into the Applications folder, then open it from there. Otherwise it can't update itself or open when your Mac starts.", "Sleep het Mixtape Mac-icoon naar de map Programma's en open het daar. Anders kan het zichzelf niet bijwerken en niet openen wanneer je Mac opstart."),
+"Pas de connexion : paroles indisponibles pour l'instant.": ("No connection: lyrics unavailable for now.", "Geen verbinding: songtekst nu niet beschikbaar."),
+"L'économiseur n'a pas pu être installé.": ("The screen saver couldn't be installed.", "De schermbeveiliging kon niet worden geïnstalleerd."),
+"Le Microsoft Store met Mixtape à jour tout seul.": ("The Microsoft Store updates Mixtape automatically.", "De Microsoft Store werkt Mixtape automatisch bij."),
+"Mixtape vient du Microsoft Store. Les paramètres de Windows vont s'ouvrir : cherche Mixtape, puis clique sur « Désinstaller ».": ("Mixtape comes from the Microsoft Store. Windows Settings will open: look for Mixtape, then click \"Uninstall\".", "Mixtape komt uit de Microsoft Store. De Windows-instellingen worden geopend: zoek Mixtape en klik op \"Verwijderen\"."),
+"Mixtape a été installée avec Scoop. Pour la mettre à jour, ouvre PowerShell et tape :": ("Mixtape was installed with Scoop. To update it, open PowerShell and type:", "Mixtape is geïnstalleerd met Scoop. Open PowerShell en typ het volgende om bij te werken:"),
 "Un instant…": ("One moment…", "Een moment…"),
 "Ta rétro": ("Your recap", "Jouw terugblik"),
 "Ta rétro…": ("Your recap…", "Jouw terugblik…"),

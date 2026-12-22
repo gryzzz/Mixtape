@@ -293,9 +293,10 @@ final class ListeningLog {
 extension AppModel {
     /// Chaque seconde : note ce qui joue pour la rétro.
     func tickRetro() {
-        var song = player.activeKind != .browser
+        // plus de 15 minutes sans paroles : un podcast ou un mix, pas une chanson (comme sous Windows)
+        var song = player.activeKind != .browser && (player.track?.duration ?? 0) <= 15 * 60
         if !song {
-            // navigateur : seulement si des paroles existent, donc si c'est vraiment une chanson
+            // navigateur ou titre très long : seulement si des paroles existent, donc si c'est vraiment une chanson
             switch lyrics.state {
             case .synced, .plainOnly, .instrumental: song = true
             default: break

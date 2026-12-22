@@ -26,6 +26,10 @@ The emoji images in windows/Mixtape/Emoji come from Twemoji
 (https://github.com/jdecked/twemoji), copyright Twitter, Inc and other
 contributors, licensed under CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 
+Most Windows emoji images come from Fluent Emoji
+(https://github.com/microsoft/fluentui-emoji), copyright Microsoft Corporation,
+licensed under the MIT License. See windows/Mixtape/Emoji/LICENCES.txt.
+
 The artist cut-out model windows/Mixtape/Models/u2netp.onnx is U²-Netp from
 U²-Net (https://github.com/xuebinqin/U-2-Net), copyright Xuebin Qin and
 contributors, licensed under the Apache License 2.0
