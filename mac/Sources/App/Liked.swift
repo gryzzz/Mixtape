@@ -78,7 +78,7 @@ enum MusicLibrary {
             end repeat
             return mxOut
         end tell
-        """)
+        """, keep: false)
         return out.ok ? parse(out.text) : nil
     }
 
@@ -106,7 +106,7 @@ extension AppModel {
     func playLiked(shuffle: Bool) {
         Task {
             if searchesAppleMusic {
-                if await MusicLibrary.playFavorites(shuffle: shuffle) { return }
+                if await MusicLibrary.playFavorites(shuffle: shuffle) { player.stopDemo(); return }
                 showToast(T("Playlist des favoris introuvable dans Musique : mets une étoile à un titre, puis réessaie."), warning: true)
                 return
             }

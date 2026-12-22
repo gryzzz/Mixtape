@@ -106,6 +106,10 @@ namespace Mixtape.Core
         // Dernière position précise reçue de l'API Spotify
         private DateTime _apiSyncedAt = DateTime.MinValue;
         private bool _polling;
+        // Contrôles multimédia de Windows perdus (ouverture de session, service redémarré) : on les redemande
+        private int _failures;
+        private bool _unavailableLogged;
+        private DateTime _askedAt = DateTime.MinValue;
 
         public TrackInfo Track { get; private set; }
         public bool IsPlaying { get; private set; }
@@ -218,8 +222,15 @@ namespace Mixtape.Core
 
         public async Task StartAsync()
         {
+            _askedAt = DateTime.UtcNow;
+            _failures = 0;
             try { _manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
-            catch { _manager = null; }
+            catch (Exception e)
+            {
+                _manager = null;
+                if (!_unavailableLogged) Log.Write("contrôles multimédia indisponibles : " + e.Message);
+                _unavailableLogged = true;   // une seule ligne dans le journal, pas une toutes les 10 secondes
+            }
         }
 
         public double PositionAt(DateTime utcNow)
@@ -249,20 +260,27 @@ namespace Mixtape.Core
                 if (PositionAt(DateTime.UtcNow) >= DemoSong.Duration) DemoSeek(0);
                 return;
             }
-            if (_manager == null || _polling) return;
+            if (_polling) return;
             _polling = true;
             try
             {
+                if (_manager == null || _failures >= 10)
+                {
+                    if ((DateTime.UtcNow - _askedAt).TotalSeconds < 10) return;
+                    await StartAsync();
+                    if (_manager == null || Demo) return;
+                }
                 var session = PickSession();
                 _session = session;
                 if (session == null)
                 {
+                    bool had = IsPlaying || SourceKey.Length > 0;
+                    _position = PositionAt(DateTime.UtcNow);
+                    _positionAt = DateTime.UtcNow;
                     SourceKey = "";
-                    if (IsPlaying || Track != null)
-                    {
-                        IsPlaying = false;
-                        StateChanged?.Invoke();
-                    }
+                    IsPlaying = false;
+                    _failures = 0;
+                    if (had) StateChanged?.Invoke();   // une seule fois, pas chaque seconde
                     return;
                 }
 
@@ -285,7 +303,9 @@ namespace Mixtape.Core
                     if (elapsed > 0 && elapsed < 600) position += elapsed;
                 }
 
-                var props = await session.TryGetMediaPropertiesAsync();
+                // une app de musique bloquée ne doit pas arrêter Mixtape avec elle
+                var props = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                _failures = 0;
                 if (props == null || Demo) return;
                 // les navigateurs donnent le titre de la vidéo et le nom de la chaîne
                 var (title, artist) = SourceKey == "browser" || SourceKey == "youtubemusic"
@@ -297,21 +317,12 @@ namespace Mixtape.Core
 
                 if (changed)
                 {
-                    byte[] thumb = null;
-                    try
-                    {
-                        if (props.Thumbnail != null)
-                        {
-                            using var stream = await props.Thumbnail.OpenReadAsync();
-                            using var ms = new MemoryStream();
-                            await stream.AsStreamForRead().CopyToAsync(ms);
-                            thumb = ms.ToArray();
-                        }
-                    }
-                    catch { }
+                    var thumb = await ReadThumbnailAsync(props);
+                    if (Demo) return;
                     // Au changement de morceau, Windows donne parfois encore la pochette du précédent :
-                    // dans ce cas on l'ignore (la pochette HD est cherchée ailleurs).
-                    if (thumb != null && Track?.Thumbnail != null && thumb.AsSpan().SequenceEqual(Track.Thumbnail))
+                    // dans ce cas on l'ignore (la pochette HD est cherchée ailleurs). Même album : c'est la bonne.
+                    if (thumb != null && Track?.Thumbnail != null && !SameAlbum(Track, props.AlbumTitle, artist)
+                        && thumb.AsSpan().SequenceEqual(Track.Thumbnail))
                         thumb = null;
 
                     Track = new TrackInfo
@@ -346,8 +357,36 @@ namespace Mixtape.Core
                 if (changed) TrackChanged?.Invoke();
                 else if (stateChanged) StateChanged?.Invoke();
             }
-            catch { }
+            catch { _failures++; }
             finally { _polling = false; }
+        }
+
+        /// <summary>Deux titres de suite du même album ont la même pochette.</summary>
+        public static bool SameAlbum(TrackInfo previous, string album, string artist) =>
+            previous != null && !string.IsNullOrWhiteSpace(album)
+            && string.Equals(previous.Album, album, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(previous.Artist, artist, StringComparison.OrdinalIgnoreCase);
+
+        private static async Task<byte[]> ReadThumbnailAsync(GlobalSystemMediaTransportControlsSessionMediaProperties props)
+        {
+            try
+            {
+                if (props?.Thumbnail == null) return null;
+                using var stream = await props.Thumbnail.OpenReadAsync();
+                using var ms = new MemoryStream();
+                await stream.AsStreamForRead().CopyToAsync(ms);
+                return ms.ToArray();
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Relit la pochette du titre en cours : Windows la donne parfois quelques secondes après le titre.</summary>
+        public async Task<byte[]> LateThumbnailAsync()
+        {
+            var session = _session;
+            if (session == null || Demo) return null;
+            try { return await ReadThumbnailAsync(await session.TryGetMediaPropertiesAsync()); }
+            catch { return null; }
         }
 
         // ── Commandes ───────────────────────────────────────────────

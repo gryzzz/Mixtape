@@ -42,10 +42,7 @@ namespace Mixtape.UI
             var t = _current;
             t._text.Text = text;
             if (!t.IsVisible) t.Show();
-            t.UpdateLayout();
-            var area = SystemParameters.WorkArea;
-            t.Left = area.Left + (area.Width - t.ActualWidth) / 2;
-            t.Top = area.Bottom - t.ActualHeight - 40;
+            ScreenPlace.PutAtBottom(t, ScreenPlace.Wallpaper, 40, centered: true);
             t._timer.Stop();
             t._timer.Start();
         }

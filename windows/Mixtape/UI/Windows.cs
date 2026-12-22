@@ -53,7 +53,7 @@ namespace Mixtape.UI
         {
             var screens = Forms.Screen.AllScreens;
             var screen = _screenIndex >= 0 && _screenIndex < screens.Length ? screens[_screenIndex] : Forms.Screen.PrimaryScreen;
-            return screen.Bounds;
+            return screen?.Bounds ?? Forms.SystemInformation.VirtualScreen;   // aucun écran branché un instant
         }
 
         private static double Dpi()
@@ -169,7 +169,10 @@ namespace Mixtape.UI
                 Title = "Mixtape";
                 KeyDown += (s, e) => { if (e.Key == Key.Escape || e.Key == Key.F11) Close(); };
                 MouseDoubleClick += (s, e) => Close();
-                Deactivated += (s, e) => Close();
+                // fermer désactive la fenêtre : un deuxième Close() pendant la fermeture lève une erreur
+                bool closing = false;
+                Closing += (s, e) => closing = true;
+                Deactivated += (s, e) => { if (!closing) Close(); };
                 return;
             }
             MouseMove += (s, e) =>

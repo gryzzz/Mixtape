@@ -38,7 +38,7 @@ Press play in your music app and the wallpaper follows. You don't need an accoun
 ## What it does
 
 - 🎤 **Word-by-word lyrics** in 6 styles: giant words, karaoke, minimal, wave, typewriter, rap video.
-- 🔥 **Emojis that react to the words**: 4,000 words in English, French and Dutch, slang included. Say *Casablanca* or *212* and 🇲🇦 pops out.
+- 🔥 **Emojis that react to the words**: thousands of words in English, French and Dutch, slang included. Mixtape spots the language of each line, and every emoji moves its own way: hearts beat, fire flickers, cars drive off. Say *Casablanca* or *212* and 🇲🇦 pops out.
 - 🕒 **A clock behind the artist**, cut out from the cover.
 - 💓 **A glow and a 3D cover on the beat**, without recording your screen or your audio.
 - 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows (needs Spotify Premium).
@@ -67,7 +67,7 @@ Press play in your music app and the wallpaper follows. You don't need an accoun
 | Emojis popping out with the lyrics | ✅ | ✅ |
 | Color themes: artwork, neon, black & white, your color | ✅ | ✅ |
 | Glow and 3D cover on the beat (no permission needed) | ✅ | ✅ |
-| Floating 3D cover, HD artwork (3000 px) | ✅ | ✅ |
+| Floating 3D cover, HD artwork | ✅ | ✅ |
 | Song title shown big when the track changes | ✅ | ✅ |
 | Screen saver | ✅ | ✅ |
 | Mini player (menu bar / next to the clock) | ✅ | ✅ |
@@ -140,7 +140,7 @@ The welcome screens guide you through the rest.
 | Web players: YouTube Music, Deezer, SoundCloud, TIDAL, Amazon Music… | ✅ Safari, Chrome, Edge, Brave ¹ | ✅ any browser |
 | Other players shown in the Windows media controls (VLC, Media Player…) | — | ✅ |
 
-Pick the source in Settings › Music, by right-clicking the desktop (Mac) or from the tray icon (Windows). **Automatic** follows whatever is playing, Spotify first. Artwork, lyrics and the beat glow work with every service. Search, queue and ❤️ use the Spotify Web API, so they only show up when the source is Spotify.
+Pick the source in Settings › Music, by right-clicking the desktop (Mac) or from the tray icon (Windows). **Automatic** follows whatever is playing, Spotify first. Artwork, lyrics and the beat glow work with every service. The queue and ❤️ use the Spotify Web API, so they only show up when the source is Spotify. Search uses Spotify too; on Mac, it also searches your Apple Music library when Apple Music is playing.
 
 ¹ On Mac, web players need **Allow JavaScript from Apple Events** turned on once in the browser (Safari: Develop › Developer Settings; Chrome/Edge/Brave: View › Developer), and next/previous rely on each site's buttons, so they can break if a site changes. macOS gives no public way to read other desktop apps (Apple restricted the private MediaRemote framework in macOS 15.4), so on Mac use the web player of Deezer, TIDAL or Amazon Music.
 
@@ -162,7 +162,7 @@ Double-click the Mixtape icon: the settings open and the wallpaper is put back i
 Press ⌃⌥⌘ ← / → (Mac) or Ctrl + Alt + Shift + ← / → (Windows) while it plays: the shift is saved for that song. Bluetooth headphones are compensated automatically.
 
 **Where do the music videos come from?**
-From Apple's public, documented [iTunes Search API](https://performance-partners.apple.com/search-api): when a song has an official music video in the Apple Music catalog, Mixtape plays its official 30-second preview, muted and looping, instead of the blurred cover (it's marked "Music video preview · Apple Music", and right-click › *Open the music video in Apple Music*). Only a video with the same artist and title is used, never a live or lyric video. Spotify Canvas and Apple Music animated covers aren't available to other apps, so Mixtape doesn't use them. Videos are cached (300 MB max). Turn it off with *Music video background*; it's off on battery with energy saver, and with *Clock behind the artist*.
+From Apple's public, documented [iTunes Search API](https://performance-partners.apple.com/search-api): when a song has an official music video in the Apple Music catalog, Mixtape plays its official 30-second preview, muted and looping, instead of the blurred cover (it's marked "Music video preview · Apple Music", and right-click › *Open the music video in Apple Music*). Only a video with the same artist and title is used: the official one first, a live version if there's nothing else, never a lyric video. No video for a song? Put your own in the *My clips* folder (Settings), named “Artist - Title”, or pick one for that song. Spotify Canvas and Apple Music animated covers aren't available to other apps, so Mixtape doesn't use them. Videos are cached (300 MB max). Turn it off with *Music video background*; it's off on battery with energy saver, and with *Clock behind the artist*.
 
 **Does it slow down my computer?**
 Animations run on the GPU (Core Animation / WPF) and pause automatically when nobody can see them.
@@ -189,7 +189,8 @@ Every push to `main` runs the automated tests (`mac/test.sh`, `windows/Tests`) a
 
 - Lyrics: [LRCLIB](https://lrclib.net) · Tempo: [Deezer](https://developers.deezer.com) · HD artwork: iTunes Search
 - Artist cut-out on Windows: [U²-Net](https://github.com/xuebinqin/U-2-Net) (U²-Netp model, Apache 2.0) run with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT)
-- Emoji images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Emoji images on Windows: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft Corporation, [MIT](https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE)
+- Flag images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Mixtape is not affiliated with Spotify. Spotify is a trademark of Spotify AB.
 
 <p align="center">Like it? A ⭐ helps other people find it.</p>

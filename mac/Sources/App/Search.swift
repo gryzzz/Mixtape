@@ -132,6 +132,7 @@ struct SearchView: View {
                         ForEach(songs) { song in
                             MusicSongRow(song: song) {
                                 model.rememberSearch(query)
+                                model.player.stopDemo()
                                 MusicLibrary.play(song)
                             }
                         }

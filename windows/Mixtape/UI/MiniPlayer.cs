@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -33,6 +34,15 @@ namespace Mixtape.UI
         private Border _searchButton;
         private Border _shareLink;
         private string _controlsKey = "";
+        // Écran où le mini-lecteur est ouvert (celui de la souris)
+        private System.Windows.Forms.Screen _screen;
+        private bool _placing;
+        // « À suivre » : une demande par ouverture ou changement de titre, pas plus
+        private const int QueueLength = 5;
+        private readonly StackPanel _queueBox = new StackPanel { Margin = new Thickness(4, 14, 4, 0), Visibility = Visibility.Collapsed };
+        private string _queueFor;
+        private DateTime _queueDate;
+        private int _queueId;
 
         public MiniPlayer(AppHost host)
         {
@@ -140,6 +150,7 @@ namespace Mixtape.UI
             searchButton.Margin = new Thickness(0, 14, 0, 0);
             _searchButton = searchButton;
             root.Children.Add(searchButton);
+            root.Children.Add(_queueBox);
 
             // Mise à jour disponible
             _updateBox.Margin = new Thickness(0, 12, 0, 0);
@@ -203,6 +214,9 @@ namespace Mixtape.UI
             _timer.Tick += (s2, e) => Refresh();
             IsVisibleChanged += (s2, e) => { if (IsVisible) { Refresh(); _timer.Start(); } else _timer.Stop(); };
             _np.ArtworkChanged += () => { if (IsVisible) Refresh(); };
+            _np.TrackChanged += () => { if (IsVisible) _ = LoadQueueAsync(1500); };   // Spotify met un instant à changer de titre
+            // un message ou « À suivre » agrandit la fenêtre : elle reste collée en bas
+            SizeChanged += (s2, e) => Place();
         }
 
         private void ShowMessage(string text)
@@ -220,7 +234,7 @@ namespace Mixtape.UI
             _heart.Foreground = on ? Ui.Solid(Accent) : Ui.White(0.75);
         }
 
-        private Color Accent => Themes.Current(_np.Art?.Colors)[0];
+        private Color Accent => Themes.Current(_np.SceneColors)[0];
 
         public void RefreshTheme()
         {
@@ -302,12 +316,70 @@ namespace Mixtape.UI
         public void ShowNear()
         {
             Refresh();
-            var area = SystemParameters.WorkArea;
+            _screen = ScreenPlace.Mouse;
             Show();
-            UpdateLayout();
-            Left = area.Right - ActualWidth - 12;
-            Top = area.Bottom - ActualHeight - 12;
+            Place();
             Activate();
+            _ = LoadQueueAsync(0);
+        }
+
+        private void Place()
+        {
+            if (_placing || !IsVisible) return;
+            _placing = true;
+            try { ScreenPlace.PutAtBottom(this, _screen, 12, centered: false); }
+            finally { _placing = false; }
+        }
+
+        // ── À suivre ───────────────────────────────────────────────
+
+        /// <summary>Les prochains titres de la file Spotify. Une erreur ne montre rien : ce n'est qu'un bonus.</summary>
+        private async Task LoadQueueAsync(int delay)
+        {
+            var track = _np.Media.Track?.Id;
+            // rouvert tout de suite sur le même titre : la liste est encore bonne
+            if (track != null && track == _queueFor && (DateTime.UtcNow - _queueDate).TotalSeconds < 30) return;
+            int id = ++_queueId;
+            if (track != _queueFor) _queueBox.Visibility = Visibility.Collapsed;
+            _queueFor = null;
+            var api = _np.Api;
+            if (track == null || !_np.Media.IsSpotify || _np.Media.Demo || api == null || !api.IsConnected || !api.HasAllPermissions) return;
+            try
+            {
+                if (delay > 0) await Task.Delay(delay);
+                if (id != _queueId || !IsVisible || api.WaitSeconds > 0) return;
+                var next = await api.Queue(QueueLength);
+                if (id != _queueId) return;
+                ShowQueue(next);
+                _queueFor = track;
+                _queueDate = DateTime.UtcNow;
+            }
+            catch (Exception e) { Log.Write("file d'attente : " + e.Message); }
+        }
+
+        private void ShowQueue(System.Collections.Generic.List<STrack> tracks)
+        {
+            _queueBox.Children.Clear();
+            if (tracks.Count > 0)
+            {
+                var title = Ui.Text(L.T("À suivre"), 11, FontWeights.Bold, Ui.White(0.5));
+                title.Margin = new Thickness(0, 0, 0, 4);
+                _queueBox.Children.Add(title);
+            }
+            foreach (var t in tracks)
+            {
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.Children.Add(Ui.RemoteImage(t.ImageUrl, 28, 28, 5));
+                var names = new StackPanel { Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                names.Children.Add(Ui.Text(t.Name, 12, FontWeights.SemiBold));
+                names.Children.Add(Ui.Text(t.Artists, 10, FontWeights.Normal, Ui.White(0.55)));
+                Grid.SetColumn(names, 1);
+                row.Children.Add(names);
+                _queueBox.Children.Add(row);
+            }
+            _queueBox.Visibility = tracks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Refresh()
@@ -319,6 +391,7 @@ namespace Mixtape.UI
             var spotifyOnly = m.IsSpotify ? Visibility.Visible : Visibility.Collapsed;
             if (_heartButton != null) _heartButton.Visibility = spotifyOnly;
             if (_searchButton != null) _searchButton.Visibility = spotifyOnly;
+            if (!m.IsSpotify) { _queueBox.Visibility = Visibility.Collapsed; _queueFor = null; }
             if (_shareLink != null) _shareLink.Visibility = t != null ? Visibility.Visible : Visibility.Collapsed;
             if (ControlsKey() != _controlsKey) BuildControls();
             _art.Background = _np.Art?.Sharp != null

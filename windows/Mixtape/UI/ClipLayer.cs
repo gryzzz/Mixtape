@@ -15,7 +15,7 @@ namespace Mixtape.UI
     /// <summary>
     /// Clip en fond : l'extrait de 30 s du clip à la place de la pochette floue.
     /// Muet (jamais de son), en boucle, plein écran recadré au centre, assombri et un peu flouté.
-    /// Une seule vidéo à la fois ; coupé en Perf.Light et sur batterie (avec le mode économie).
+    /// Une seule vidéo à la fois ; coupé en Perf.Light et quand la batterie est basse (avec le mode économie).
     /// En pause avec la musique et en mode économie. Prioritaire : la scène retire l'artiste et la
     /// pochette 3D tant que la vidéo est à l'écran (voir Active et ActiveChanged).
     /// </summary>
@@ -99,13 +99,18 @@ namespace Mixtape.UI
 
                 _samples.AddRange(pixels);
                 ClipColors = ArtworkService.ColorsOf(_samples.ToArray());
+                PublishColors();
                 ColorsChanged?.Invoke();
             }
             catch (Exception ex) { Log.Write("couleurs du clip : " + ex.Message); }
         }
 
+        /// <summary>Donne les couleurs du clip au mini-lecteur, à la recherche et au partage (null : retour à la pochette).</summary>
+        private void PublishColors() => _np.ShareClipColors(this, Active ? ClipColors : null);
+
         private void Notify()
         {
+            PublishColors();
             if (_detached || Active == _wasActive) return;
             _wasActive = Active;
             ActiveChanged?.Invoke();
@@ -197,7 +202,10 @@ namespace Mixtape.UI
             Refresh();
         }
 
-        /// <summary>Sur batterie (avec le mode économie) ou économiseur de batterie de Windows : pas de clip.</summary>
+        /// <summary>Débranché avec 30 % de batterie ou moins (batterie inconnue : `charge` vaut 1).</summary>
+        public static bool BatteryLow(bool unplugged, double charge) => unplugged && Math.Round(charge * 100) <= 30;
+
+        /// <summary>Batterie basse (avec le mode économie) ou économiseur de batterie de Windows : pas de clip.</summary>
         public static bool PowerSaving
         {
             get
@@ -207,8 +215,9 @@ namespace Mixtape.UI
                 bool saving = Perf.Light;
                 try
                 {
+                    var power = System.Windows.Forms.SystemInformation.PowerStatus;
                     if (Settings.Current.EconomyEnabled &&
-                        System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline)
+                        BatteryLow(power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline, power.BatteryLifePercent))
                         saving = true;
                 }
                 catch { }
@@ -254,6 +263,7 @@ namespace Mixtape.UI
                 Notify();
             }
 
+            PublishColors();   // l'autre scène (plein écran) a pu se fermer
             bool play = _np.Media.IsPlaying && !_frozen;
             if (play != _playing)
             {
@@ -287,6 +297,7 @@ namespace Mixtape.UI
         public void Detach()
         {
             _detached = true;
+            _np.ShareClipColors(this, null);
             _np.TrackChanged -= OnTrack;
             _np.StateChanged -= Refresh;
             MusicVideoService.Changed -= Refresh;

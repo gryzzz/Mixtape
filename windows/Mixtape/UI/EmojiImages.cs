@@ -12,7 +12,7 @@ namespace Mixtape.UI
 {
     /// <summary>
     /// Emojis en couleur : WPF n'affiche les emojis qu'en noir et blanc, donc on utilise
-    /// les images Twemoji (CC-BY 4.0) livrées avec l'app (dossier Emoji).
+    /// les images Fluent Emoji 3D (Microsoft, MIT ; drapeaux Twemoji, CC-BY 4.0) livrées avec l'app (dossier Emoji).
     /// </summary>
     public static class EmojiImages
     {
@@ -72,6 +72,20 @@ namespace Mixtape.UI
                 IsHitTestVisible = false,
             };
         }
+    }
+
+    /// <summary>Range chaque emoji au bout de la ligne de son mot, du côté du mot (même règle que sur Mac).</summary>
+    public static class EmojiSides
+    {
+        /// <summary>Un mot de la première moitié : à gauche ; le milieu et la fin : à droite.</summary>
+        public static bool Left(int place, int count) => place + 0.5 < count / 2.0;
+
+        /// <summary>
+        /// Place de l'emoji pour EmojiBeside : impair à gauche, pair à droite, de plus en plus loin du texte.
+        /// `left` et `right` comptent les emojis déjà posés de chaque côté de cette ligne.
+        /// </summary>
+        public static int Step(int place, int count, ref int left, ref int right) =>
+            Left(place, count) ? 2 * left++ + 1 : 2 * right++;
     }
 
     /// <summary>

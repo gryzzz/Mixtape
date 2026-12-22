@@ -24,6 +24,7 @@ namespace Mixtape.Core
 
             var clean = Regex.Replace(title ?? "", @"\s*[\(\[](feat|ft|with|prod)[^\)\]]*[\)\]]", "", RegexOptions.IgnoreCase);
             clean = Regex.Replace(clean, @"\s+-\s+.*$", "").Trim();
+            bool failed = false;
             foreach (var q in new[] { $"artist:\"{artist}\" track:\"{clean}\"", $"{artist} {clean}" })
             {
                 try
@@ -44,9 +45,10 @@ namespace Mixtape.Core
                         if (bpm > 40 && bpm < 260) { Cache[key] = bpm; return bpm; }
                     }
                 }
-                catch { }
+                catch { failed = true; }
             }
-            Cache[key] = 0;
+            // réseau coupé : on ne retient pas « pas de tempo », on réessaiera
+            if (!failed) Cache[key] = 0;
             return 0;
         }
 

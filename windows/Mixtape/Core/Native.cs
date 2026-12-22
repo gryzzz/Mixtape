@@ -260,6 +260,10 @@ namespace Mixtape.Core
         public static void SendToBottom(IntPtr hwnd) =>
             SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, 0x0001 | 0x0002 | SWP_NOACTIVATE);
 
+        /// <summary>Déplace une fenêtre, en pixels écran, sans changer sa taille ni l'activer.</summary>
+        public static void MoveTo(IntPtr hwnd, int x, int y) =>
+            SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, 0x0001 | SWP_NOZORDER | SWP_NOACTIVATE);
+
         /// <summary>Redessine le vrai fond d'écran (à la fermeture).</summary>
         public static void RefreshWallpaper()
         {
@@ -314,6 +318,24 @@ namespace Mixtape.Core
                 return true;
             }
             catch { return false; }
+        }
+
+        /// <summary>
+        /// L'économiseur est une copie de l'app : après une mise à jour, elle restait à l'ancienne version.
+        /// Refaite au démarrage si elle est différente.
+        /// </summary>
+        public static void RefreshScreensaver()
+        {
+            try
+            {
+                var exe = Environment.ProcessPath;
+                if (!File.Exists(ScreensaverPath) || string.Equals(exe, ScreensaverPath, StringComparison.OrdinalIgnoreCase)) return;
+                if (FileVersionInfo.GetVersionInfo(ScreensaverPath).FileVersion == FileVersionInfo.GetVersionInfo(exe).FileVersion
+                    && new FileInfo(ScreensaverPath).Length == new FileInfo(exe).Length) return;
+                File.Copy(exe, ScreensaverPath, true);
+                Log.Write("économiseur mis à jour");
+            }
+            catch (Exception e) { Log.Error("mise à jour de l'économiseur", e); }
         }
 
         public static void RemoveScreensaver()

@@ -208,6 +208,13 @@ namespace Mixtape.Tests
 
         static void Emojis()
         {
+            {
+                // même règle que sur Mac : première moitié à gauche, milieu et fin à droite
+                int left = 0, right = 0;
+                var steps = new[] { 0, 1, 2, 3 }.Select(p => EmojiSides.Step(p, 4, ref left, ref right)).ToArray();
+                Check(steps.SequenceEqual(new[] { 1, 3, 0, 2 }), "emoji du côté de son mot, de plus en plus loin", string.Join(",", steps));
+                Check(!EmojiSides.Left(0, 1) && EmojiSides.Left(0, 3) && !EmojiSides.Left(1, 3), "mot seul ou au milieu : à droite");
+            }
             foreach (var line in new[] { "Oui à la chaleur, ah-ah-ah", "Is happy with a good guy", "money money money cash fire love", "", "a", "🔥🔥 ok" })
             {
                 var picks = EmojiWords.Picks(line);
@@ -378,6 +385,7 @@ namespace Mixtape.Tests
         {
             var s = new Settings();
             Check(!s.EdgeGlow, "halo des bords coupé par défaut");
+            Check(s.UpdateNotifications && s.PendingLikes.Count == 0, "notification de mise à jour activée, aucun « J'aime » en attente");
             Check(s.EmojiBlocked != null && s.EmojiBlocked.Count == 0, "aucun emoji retiré au départ");
             Check(s.ClipEnabled, "clip en fond activé par défaut");
             Check(s.LyricsStyle == "giant", "style de paroles par défaut : mots géants");
@@ -406,6 +414,15 @@ namespace Mixtape.Tests
 
         static void MusicVideo()
         {
+            Check(ClipLayer.BatteryLow(true, 0.3f) && ClipLayer.BatteryLow(true, 0.05f), "30 % de batterie ou moins : pas de clip");
+            Check(!ClipLayer.BatteryLow(true, 0.31f) && !ClipLayer.BatteryLow(false, 0.1f) && !ClipLayer.BatteryLow(true, 1f),
+                "plus de 30 %, branché ou batterie inconnue : clip gardé");
+            var today = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+            Check(MusicVideoService.IsLeftover("copie-1.part", today.AddDays(-2), today) && MusicVideoService.IsLeftover(@"index2.json.42.TMP", today.AddHours(-25), today),
+                "vieux téléchargement abandonné : supprimé");
+            Check(!MusicVideoService.IsLeftover("a.part", today.AddHours(-2), today) && !MusicVideoService.IsLeftover("a.mp4", today.AddDays(-90), today)
+                  && !MusicVideoService.IsLeftover("index2.json", today.AddDays(-90), today), "fichier récent, vidéo ou index : gardé");
+
             const string v = "https://video-ssl.itunes.apple.com/clip.m4v";
 
             var pick = MusicVideoMatch.Pick(ClipJson(("Autre Artiste", "Paris", v + "?bad"), ("Ninho", "Paris c'est magique (Clip officiel)", v)),
@@ -571,6 +588,47 @@ namespace Mixtape.Tests
                 var (ka, kb) = SubjectCutout.GuidedFilter(guide, soft, n, 7, 4e-4f);
                 float At(int x) => ka[32 * n + x] * guide[32 * n + x] + kb[32 * n + x];
                 Check(At(31) > 0.8f && At(31) - At(32) > 0.4f, "découpe calée sur le bord de l'image", At(31) + " / " + At(32));
+            }
+            {
+                var last = new TrackInfo { Id = "a", Title = "Un", Artist = "Sade", Album = "Love Deluxe" };
+                Check(MediaWatcher.SameAlbum(last, "love deluxe", "Sade"), "titre suivant du même album : même pochette");
+                Check(!MediaWatcher.SameAlbum(last, "Diamond Life", "Sade") && !MediaWatcher.SameAlbum(last, "Love Deluxe", "Jul")
+                      && !MediaWatcher.SameAlbum(last, "", "Sade") && !MediaWatcher.SameAlbum(null, "Love Deluxe", "Sade"),
+                      "autre album, autre artiste ou album inconnu : pochette à vérifier");
+            }
+            {
+                System.Text.Json.JsonElement Json(string s) => System.Text.Json.JsonDocument.Parse(s).RootElement;
+                string T(string id) => "{\"id\":\"" + id + "\",\"name\":\"" + id + "\",\"uri\":\"spotify:track:" + id + "\",\"duration_ms\":1000}";
+                var page = SpotifyApi.ParseLikedPage(Json("{\"next\":\"https://x\",\"items\":[{\"track\":" + T("a") + "},{\"track\":null}]}"));
+                Check(page.tracks.Count == 1 && page.more, "titres likés : il reste une page");
+                Check(!SpotifyApi.ParseLikedPage(Json("{\"next\":null,\"items\":[]}")).more, "titres likés : dernière page");
+                var queue = SpotifyApi.ParseQueue(Json("{\"currently_playing\":" + T("a") + ",\"queue\":[" + T("b") + ",null," + T("c") + "," + T("d") + "]}"), 2);
+                Check(queue.Select(t => t.Id).SequenceEqual(new[] { "b", "c" }), "à suivre : les premiers titres de la file");
+                Check(SpotifyApi.ParseQueue(Json("{\"currently_playing\":" + T("a") + ",\"queue\":[" + T("a") + "," + T("a") + "]}"), 5).Count == 0
+                      && SpotifyApi.ParseQueue(Json("{}"), 5).Count == 0, "à suivre : rien si Spotify répète le titre en cours");
+            }
+            {
+                Check(PendingLikes.Refused(400) && PendingLikes.Refused(403) && !PendingLikes.Refused(401) && !PendingLikes.Refused(429) && !PendingLikes.Refused(503),
+                    "J'aime en attente : abandonné seulement sur un refus définitif");
+                var pending = new Dictionary<string, bool> { ["a"] = true, ["b"] = false };
+                Check(PendingLikes.Done(pending, "a", true) && !PendingLikes.Done(pending, "b", true) && !PendingLikes.Done(pending, "c", true)
+                      && pending.Count == 1, "J'aime en attente : gardé si on a changé d'avis pendant l'envoi");
+            }
+            {
+                var second = new System.Drawing.Rectangle(1920, 100, 1000, 800);
+                Check(ScreenPlace.Bottom(second, 350, 500, 12, false) == (2558, 388), "mini-lecteur : en bas à droite du deuxième écran");
+                Check(ScreenPlace.Bottom(second, 200, 40, 40, true) == (2320, 820), "message : en bas au milieu");
+                Check(ScreenPlace.Bottom(second, 350, 900, 12, false).Y == 100, "fenêtre trop haute : le haut reste visible");
+            }
+            {
+                var np = new object[] { new object(), new object() };
+                var player = new NowPlaying();
+                var red = new[] { System.Windows.Media.Colors.Red };
+                player.ShareClipColors(np[0], red);
+                player.ShareClipColors(np[1], null);
+                Check(player.SceneColors == red, "couleurs du clip : une autre scène sans clip ne les efface pas");
+                player.ShareClipColors(np[0], null);
+                Check(player.SceneColors == null, "clip parti : retour aux couleurs de la pochette");
             }
             Check(LikedSongs.PageUrl("youtubemusic") != null && LikedSongs.PageUrl("applemusic") == null, "page des likes selon le service");
             Check(RateLimit.Seconds("0") == 1 && RateLimit.Seconds("999999") == 86400, "limite Spotify : attente bornée");

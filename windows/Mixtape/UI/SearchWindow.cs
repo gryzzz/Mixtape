@@ -26,6 +26,18 @@ namespace Mixtape.UI
         private List<SPlaylist> _playlists;
         private int _searchId;
 
+        /// <summary>Page « Titres likés » : la suite se charge quand on arrive en bas de la liste.</summary>
+        private sealed class LikedList
+        {
+            public List<STrack> Tracks;      // null : première page pas encore reçue
+            public int Offset;
+            public bool More = true, Loading;
+            public string Error;
+            public Func<UIElement> Page;
+            public StackPanel Rows, Foot;
+        }
+        private LikedList _liked;
+
         public SearchWindow(AppHost host)
         {
             _host = host;
@@ -118,6 +130,12 @@ namespace Mixtape.UI
                 Child = grid,
             };
 
+            _scroll.ScrollChanged += (s, e) =>
+            {
+                var list = _liked;
+                if (list?.Tracks == null || list.Error != null || !Shown(list) || _scroll.ViewportHeight <= 0) return;
+                if (_scroll.VerticalOffset + _scroll.ViewportHeight > _scroll.ExtentHeight - 500) LoadLiked(list);
+            };
             _debounce.Tick += (s, e) => { _debounce.Stop(); RunSearch(remember: false); };
             Deactivated += (s, e) => Hide();
             PreviewKeyDown += (s, e) =>
@@ -175,7 +193,7 @@ namespace Mixtape.UI
             ShowPage(BuildHome, reset: true);
             if (_api.IsConnected && _playlists == null)
             {
-                try { _playlists = await _api.MyPlaylists(); } catch { _playlists = new List<SPlaylist>(); }
+                try { _playlists = await _api.MyPlaylists(); } catch { }   // réseau coupé : on réessaiera à la prochaine ouverture
                 if (_pages.Count == 1 && _box.Text.Length == 0) _scroll.Content = BuildHome();
             }
         }
@@ -235,7 +253,8 @@ namespace Mixtape.UI
         private async void RunSearch(bool remember)
         {
             var text = _box.Text.Trim();
-            if (text.Length == 0) { ShowHome(); return; }
+            // champ vidé : la réponse encore en route ne doit pas remplacer l'accueil
+            if (text.Length == 0) { _searchId++; ShowHome(); return; }
             if (!_api.IsConnected) { ShowHome(); return; }
             int id = ++_searchId;
             try
@@ -359,28 +378,77 @@ namespace Mixtape.UI
             return row;
         }
 
-        private async void OpenLiked()
+        private void OpenLiked()
         {
             if (!_api.IsConnected)
             {
                 var url = LikedSongs.PageUrl(SourceKey);
                 if (url != null) { Hide(); SpotifyApi.OpenUrl(url); }
                 else if (SourceKey == "applemusic" || SourceKey == "itunes" || SourceKey == "deezer")
-                    Toast(L.T("Sur Windows, seul Spotify permet de lancer tes titres likés d'ici."));
-                else Toast(L.T("Spotify n'est pas connecté."));
+                    Toast(L.T("Sur Windows, seul Spotify permet de lancer tes titres likés d'ici."), warning: true);
+                else Toast(L.T("Spotify n'est pas connecté."), warning: true);
                 return;
             }
-            List<STrack> tracks = null;
-            string error = null;
-            Func<UIElement> page = () => BuildLiked(tracks, error);
-            ShowPage(page, reset: false);
-            try { tracks = await _api.LikedTracks(); }
-            catch (Exception e) { error = e.Message; }
-            if (_pages.Count > 0 && _pages.Peek() == page) _scroll.Content = page();
+            var list = new LikedList();
+            list.Page = () => BuildLiked(list);
+            ShowPage(list.Page, reset: false);
+            LoadLiked(list);
         }
 
-        private UIElement BuildLiked(List<STrack> tracks, string error)
+        /// <summary>Cette liste est-elle la page à l'écran ?</summary>
+        private bool Shown(LikedList list) => _pages.Count > 0 && _pages.Peek() == list.Page;
+
+        /// <summary>Charge les 50 titres suivants. Une erreur garde ceux déjà affichés.</summary>
+        private async void LoadLiked(LikedList list)
         {
+            if (list.Loading || !list.More) return;
+            list.Loading = true;
+            list.Error = null;
+            FillFoot(list);
+            var added = new List<STrack>();
+            try
+            {
+                var (tracks, more) = await _api.LikedPage(list.Offset);
+                list.Offset += SpotifyApi.LikedPageSize;
+                list.More = more;
+                list.Tracks ??= new List<STrack>();
+                // un titre liké entre deux pages décale la liste : pas de doublon
+                var known = new HashSet<string>(list.Tracks.Select(t => t.Uri));
+                added = tracks.Where(t => known.Add(t.Uri)).ToList();
+            }
+            catch (Exception e) { list.Error = e.Message; }
+            list.Loading = false;
+            // les lignes s'ajoutent en bas : la position dans la liste ne bouge pas
+            foreach (var t in added) AddLiked(list, t);
+            FillFoot(list);
+        }
+
+        private void AddLiked(LikedList list, STrack t)
+        {
+            list.Tracks.Add(t);
+            list.Rows.Children.Add(TrackRow(t, list.Tracks.Count, null, play: () => PlayLiked(t.Uri)));
+        }
+
+        /// <summary>Bas de la liste : chargement, erreur (avec « Réessayer ») ou liste vide.</summary>
+        private void FillFoot(LikedList list)
+        {
+            list.Foot.Children.Clear();
+            var note = list.Error ?? (list.Loading ? L.T("Chargement…")
+                : list.Tracks != null && list.Tracks.Count == 0 && !list.More ? L.T("Tu n'as pas encore de titres likés.") : null);
+            if (note == null) return;
+            var text = Ui.Text(note, 12, FontWeights.Normal, Ui.White(0.6));
+            text.TextWrapping = TextWrapping.Wrap;
+            list.Foot.Children.Add(text);
+            if (list.Error == null) return;
+            var retry = Ui.Pill(L.T("Réessayer"), () => LoadLiked(list), false, "\uE72C");
+            retry.HorizontalAlignment = HorizontalAlignment.Left;
+            retry.Margin = new Thickness(0, 8, 0, 0);
+            list.Foot.Children.Add(retry);
+        }
+
+        private UIElement BuildLiked(LikedList list)
+        {
+            _liked = list;
             var root = new StackPanel();
             root.Children.Add(BackButton());
             var head = new Grid();
@@ -397,14 +465,14 @@ namespace Mixtape.UI
                 Background = LikedBrush(), CornerRadius = new CornerRadius(18), Padding = new Thickness(18),
                 Child = head, Margin = new Thickness(0, 0, 0, 10),
             });
-            var note = error ?? (tracks == null ? L.T("Chargement…") : tracks.Count == 0 ? L.T("Tu n'as pas encore de titres likés.") : null);
-            if (note != null)
-            {
-                root.Children.Add(Ui.Text(note, 12, FontWeights.Normal, Ui.White(0.6)));
-                return root;
-            }
+            list.Rows = new StackPanel();
+            list.Foot = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
             int i = 1;
-            foreach (var t in tracks) root.Children.Add(TrackRow(t, i++, null, play: () => PlayLiked(t.Uri)));
+            if (list.Tracks != null)
+                foreach (var t in list.Tracks) list.Rows.Children.Add(TrackRow(t, i++, null, play: () => PlayLiked(t.Uri)));
+            root.Children.Add(list.Rows);
+            root.Children.Add(list.Foot);
+            FillFoot(list);
             return root;
         }
 
@@ -413,7 +481,7 @@ namespace Mixtape.UI
             try { await _api.PlayLiked(from, shuffle); }
             catch (Exception e)
             {
-                Toast(e.Message);
+                Toast(e.Message, warning: true);
                 // aucun appareil prêt : on ouvre les titres likés dans l'app Spotify
                 if (e is SpotifyException s && s.Status == 404) SpotifyApi.OpenUrl("spotify:collection:tracks");
             }
@@ -615,7 +683,7 @@ namespace Mixtape.UI
             }
             catch (Exception e)
             {
-                Toast(e.Message);
+                Toast(e.Message, warning: true);
                 // Plan B : on ouvre le lien dans l'app Spotify
                 SpotifyApi.OpenUrl(uri);
             }
@@ -630,17 +698,17 @@ namespace Mixtape.UI
             }
             catch (SpotifyException e) when (e.Status == 401 || e.Status == 403)
             {
-                Toast(L.T("Reconnecte Spotify pour ajouter à la file"));
+                Toast(L.T("Reconnecte Spotify pour ajouter à la file"), warning: true);
             }
             catch (Exception e)
             {
-                Toast(e.Message);
+                Toast(e.Message, warning: true);
             }
         }
 
-        private void Toast(string text)
+        private void Toast(string text, bool warning = false)
         {
-            _toastText.Text = "✓  " + text;
+            _toastText.Text = (warning ? "⚠  " : "✓  ") + text;
             _toast.Visibility = Visibility.Visible;
             _toastTimer.Stop();
             _toastTimer.Start();

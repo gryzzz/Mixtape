@@ -3,8 +3,8 @@ Liste des mots qui font jaillir un emoji avec les paroles (FR / EN / NL).
 Génère mac/Sources/Shared/EmojiWords.swift et windows/Mixtape/Core/EmojiWords.cs.
 Les mots sont écrits en minuscules et sans accents.
 Lancer :  python3 tools/emojis.py            (régénère les listes)
-          python3 tools/emojis.py --images   (refait toutes les images Twemoji pour Windows, en 160 px)
-Images : Twemoji (https://github.com/jdecked/twemoji), licence CC-BY 4.0.
+          python3 tools/emojis.py --images   (refait toutes les images pour Windows, en 160 px)
+Images : Fluent Emoji 3D de Microsoft (MIT) et, pour les drapeaux, Twemoji (CC-BY 4.0).
 """
 import os
 import sys
@@ -595,26 +595,41 @@ def all_emojis():
 
 
 def download_images(only_missing=False):
-    """Images Twemoji nettes : dessin vectoriel (paquet npm @twemoji/svg) rendu en 160 px, palette réduite."""
+    """Images pour Windows, en 160 px :
+    - Fluent Emoji 3D de Microsoft (licence MIT, paquet npm @lobehub/fluent-emoji-3d) ;
+    - Twemoji (CC-BY 4.0, paquet npm @twemoji/svg) pour les drapeaux, absents de Fluent.
+    Les emojis d'Apple ne sont pas libres : jamais dans l'app Windows."""
     import io, subprocess, tarfile, tempfile
     out = os.path.join(ROOT, "windows/Mixtape/Emoji")
     os.makedirs(out, exist_ok=True)
     todo = [e for e in all_emojis() if not only_missing or not os.path.exists(os.path.join(out, twemoji_name(e) + ".png"))]
     if not todo:
         return
-    import cairosvg
     from PIL import Image
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["npm", "pack", "@twemoji/svg", "--silent"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+
+    def package(name, tmp):
+        subprocess.run(["npm", "pack", name, "--silent"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
         tar = tarfile.open(os.path.join(tmp, next(f for f in os.listdir(tmp) if f.endswith(".tgz"))))
-        files = {os.path.basename(n): n for n in tar.getnames() if n.endswith(".svg")}
+        return tar, {plain(os.path.splitext(os.path.basename(n))[0]): n for n in tar.getnames() if n.endswith((".svg", ".webp"))}
+
+    def plain(name):
+        return "-".join(c for c in name.lower().split("-") if c != "fe0f")
+
+    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+        fluent, fluent_files = package("@lobehub/fluent-emoji-3d", a)
+        twemoji, twemoji_files = package("@twemoji/svg", b)
         for e in todo:
-            name = twemoji_name(e)
-            if name + ".svg" not in files:
+            name = plain(twemoji_name(e))
+            flag = 0x1F1E6 <= ord(e[0]) <= 0x1F1FF or e[0] == "🏴"
+            if name in fluent_files and not flag:
+                img = Image.open(io.BytesIO(fluent.extractfile(fluent_files[name]).read())).convert("RGBA").resize((160, 160), Image.LANCZOS)
+            elif name in twemoji_files:
+                import cairosvg
+                img = Image.open(io.BytesIO(cairosvg.svg2png(twemoji.extractfile(twemoji_files[name]).read(), output_width=160, output_height=160))).convert("RGBA")
+            else:
                 print("  ⚠️ image introuvable :", e, name)
                 continue
-            png = cairosvg.svg2png(tar.extractfile(files[name + ".svg"]).read(), output_width=160, output_height=160)
-            Image.open(io.BytesIO(png)).convert("RGBA").quantize(128, method=2).save(os.path.join(out, name + ".png"))
+            img.quantize(256, method=2).save(os.path.join(out, twemoji_name(e) + ".png"))
     print(f"✓ {len(todo)} images")
 
 

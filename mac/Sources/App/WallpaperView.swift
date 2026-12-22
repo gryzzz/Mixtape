@@ -232,7 +232,7 @@ struct DesktopMenu: View {
 
         Divider()
 
-        if model.player.isSpotify {
+        if !model.player.demo {
             Button(T("Rechercher…")) { model.actions.openSearch() }
         }
         Button(model.fullScreen ? T("Quitter le plein écran") : T("Plein écran")) { model.actions.toggleFullScreen() }

@@ -224,7 +224,12 @@ final class SaverModel {
         guard let urlString, urlString != artworkKey, let url = URL(string: urlString) else { return }
         artworkKey = urlString
         Task {
-            guard let data = await Self.download(url) else { return }
+            guard let data = await Self.download(url) else {
+                // réseau coupé un instant : sans nouvel essai, la pochette du titre précédent resterait
+                try? await Task.sleep(for: .seconds(5))
+                if self.artworkKey == urlString { self.artworkKey = "retry" }
+                return
+            }
             let processed = await Task.detached(priority: .utility) {
                 ArtworkProcessing.process(data)
             }.value

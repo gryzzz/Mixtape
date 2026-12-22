@@ -484,6 +484,8 @@ namespace Mixtape.UI
                 check.HorizontalAlignment = HorizontalAlignment.Left;
                 updateStack.Children.Add(check);
             }
+            updateStack.Children.Add(new Border { Height = 10 });
+            updateStack.Children.Add(Ui.Switch(L.T("Notification à chaque nouvelle version"), () => s.UpdateNotifications, _host.SetUpdateNotifications));
             root.Children.Add(Card(updateStack));
 
             // Un souci ? Ticket GitHub pré-rempli, relu dans le navigateur avant envoi

@@ -81,6 +81,10 @@ namespace Mixtape.UI
         private readonly TextBlock _title, _artist, _subtitle;
 
         private readonly StackPanel _karaoke = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        /// <summary>Mouvements lents du fond flou, et s'ils tournent en ce moment.</summary>
+        private readonly List<(Animatable Target, DependencyProperty Prop, double From, double To, double Seconds)> _bgMotion
+            = new List<(Animatable, DependencyProperty, double, double, double)>();
+        private bool _bgMoving;
         private readonly TranslateTransform _karaokeShift = new TranslateTransform();
         private readonly Border _minimal;
         private readonly TextBlock _minimalText;
@@ -96,7 +100,7 @@ namespace Mixtape.UI
         private readonly System.Windows.Documents.Run _typedDone = new System.Windows.Documents.Run(),
             _typedNow = new System.Windows.Documents.Run(), _typedCursor = new System.Windows.Documents.Run("▏"),
             _typedRest = new System.Windows.Documents.Run { Foreground = Brushes.Transparent };
-        private readonly Canvas _typerEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        private readonly Grid _typerEmojis = new Grid { IsHitTestVisible = false };
         private int _typed = -1;
         private bool _cursorOn;
         // Style « Clip de rap » : 3 mots au plus, en capitales, inclinés
@@ -134,7 +138,7 @@ namespace Mixtape.UI
         private sealed class EmojiSlot { public EmojiBurst El; public int Index; public bool Fired; }
         private readonly List<EmojiSlot> _emojis = new List<EmojiSlot>();
         private TextBlock _karaokeCurrent;
-        private readonly Canvas _minimalEmojiHost = new Canvas { Width = 0, Height = 0, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        private readonly Grid _minimalEmojis = new Grid { IsHitTestVisible = false };
         private List<TextBlock> _words = new List<TextBlock>();
         /// <summary>Boîte de chaque mot dans sa rangée (le mot, ou le mot + son emoji) : cachée tant qu'il n'est pas chanté.</summary>
         private List<FrameworkElement> _wordBoxes = new List<FrameworkElement>();
@@ -159,10 +163,11 @@ namespace Mixtape.UI
             _bgHost.RenderTransformOrigin = new Point(0.5, 0.5);
             _bgHost.RenderTransform = new TransformGroup { Children = { scale, move } };
             Children.Add(_bgHost);
-            Ambient(scale, ScaleTransform.ScaleXProperty, 1.0, 1.1, 17, true, true);
-            Ambient(scale, ScaleTransform.ScaleYProperty, 1.0, 1.1, 17, true, true);
-            Ambient(move, TranslateTransform.XProperty, -35, 35, 31, true, true);
-            Ambient(move, TranslateTransform.YProperty, 25, -25, 23, true, true);
+            // à part des autres : figé aussi quand un clip le recouvre (voir UpdateBackdrop)
+            _bgMotion.Add((scale, ScaleTransform.ScaleXProperty, 1.0, 1.1, 17));
+            _bgMotion.Add((scale, ScaleTransform.ScaleYProperty, 1.0, 1.1, 17));
+            _bgMotion.Add((move, TranslateTransform.XProperty, -35, 35, 31));
+            _bgMotion.Add((move, TranslateTransform.YProperty, 25, -25, 23));
 
             foreach (var (blob, x, y, dur) in new[] { (_blobA, -350.0, -150.0, 23.0), (_blobB, 380.0, 200.0, 29.0) })
             {
@@ -262,7 +267,7 @@ namespace Mixtape.UI
             _typerText.Inlines.Add(_typedRest);
             var typerGrid = new Grid();
             typerGrid.Children.Add(_typerText);
-            typerGrid.Children.Add(_typerEmojiHost);
+            typerGrid.Children.Add(_typerEmojis);
             _typer = new Border
             {
                 Child = typerGrid,
@@ -288,7 +293,7 @@ namespace Mixtape.UI
             _minimalText.TextTrimming = TextTrimming.CharacterEllipsis;
             var minimalGrid = new Grid();
             minimalGrid.Children.Add(_minimalText);
-            minimalGrid.Children.Add(_minimalEmojiHost);
+            minimalGrid.Children.Add(_minimalEmojis);
             _minimal = new Border
             {
                 Child = minimalGrid,
@@ -374,6 +379,7 @@ namespace Mixtape.UI
             SetColors(Themes.Current(null));
             ApplyLayout();
             UpdateAurora();
+            UpdateBackdrop();
 
             _np.TrackChanged += OnTrack;
             _np.ArtworkChanged += OnArtwork;
@@ -381,11 +387,12 @@ namespace Mixtape.UI
             _clip.ActiveChanged += UpdateDepth;
             _clip.ActiveChanged += UpdateColors;
             _clip.ActiveChanged += UpdateAurora;
+            _clip.ActiveChanged += UpdateBackdrop;
             _clip.ColorsChanged += UpdateColors;
             _np.LyricsChanged += OnLyrics;
             SizeChanged += (s, e) => { LayoutDepth(); ApplyLayout(); };
             _lyricsTimer.Tick += (s, e) => UpdateLyrics();
-            _clockTimer.Tick += (s, e) => { UpdateClock(); UpdateAurora(); };   // la batterie a pu être branchée ou débranchée
+            _clockTimer.Tick += (s, e) => { UpdateClock(); UpdateAurora(); };   // la batterie a pu baisser, être branchée ou débranchée
             UpdateClock();
             OnTrack();
             OnArtwork();
@@ -444,6 +451,7 @@ namespace Mixtape.UI
             _frozen = frozen;
             _clip.SetFrozen(frozen);
             UpdateAurora();
+            UpdateBackdrop();
             if (frozen)
             {
                 _lyricsTimer.Stop();
@@ -486,6 +494,7 @@ namespace Mixtape.UI
             _clip.ActiveChanged -= UpdateDepth;
             _clip.ActiveChanged -= UpdateColors;
             _clip.ActiveChanged -= UpdateAurora;
+            _clip.ActiveChanged -= UpdateBackdrop;
             _clip.ColorsChanged -= UpdateColors;
             _np.LyricsChanged -= OnLyrics;
             _clip.Detach();
@@ -494,6 +503,7 @@ namespace Mixtape.UI
             _beatTimer.Stop();
             _introTimer.Stop();
             MoveAurora(false);
+            Move(_bgMotion, false);
         }
 
         // La pochette 3D laisse la place au clip et à la scène « horloge derrière l'artiste »
@@ -626,7 +636,10 @@ namespace Mixtape.UI
             {
                 _depthOn = on;
                 if (on) _depth.Visibility = Visibility.Visible;
-                Ui.FadeTo(_depth, on ? 1 : 0, 0.6);
+                var fade = new DoubleAnimation(on ? 1 : 0, TimeSpan.FromSeconds(0.6)) { EasingFunction = new QuadraticEase() };
+                // cachée pour de bon : ses grandes images en cache ne sont plus dessinées sous un clip
+                fade.Completed += (s, e) => { if (!_depthOn) _depth.Visibility = Visibility.Collapsed; };
+                _depth.BeginAnimation(OpacityProperty, fade);
                 Ui.FadeTo(_clock, on ? 0 : 1, 0.6);
             }
             Ui.FadeTo(_cover, CoverVisible ? 1 : 0, 0.6);
@@ -857,10 +870,17 @@ namespace Mixtape.UI
             SetColors(Themes.Current(clip ?? _np.Art?.Colors));
         }
 
+        private (Color, Color)? _colors;
+        /// <summary>Ligne redessinée pour une nouvelle couleur : ses emojis déjà sortis ne doivent pas rejaillir.</summary>
+        private int _redrawnLine = -1;
+
         private void SetColors(Color[] colors)
         {
             var a = colors[0];
             var b = colors.Length > 1 ? colors[1] : colors[0];
+            if (_colors == (a, b)) return;   // rien à refaire : la ligne chantée ne clignote pas
+            _colors = (a, b);
+            if (_frame.Index >= 0) _redrawnLine = _frame.Index;
             _accent = Ui.Solid(a);
             if (_intro.Children.Count > 0 && _intro.Children[0] is TextBlock lbl) lbl.Foreground = _accent;
             if (_minimal != null) _minimal.BorderBrush = Ui.Solid(a, 0.5);
@@ -883,7 +903,7 @@ namespace Mixtape.UI
             if (Perf.Light) return;
             // léger voile : les couleurs ressortent et les paroles restent lisibles
             _aurora.Children.Add(new Rectangle { Fill = Ui.Black(0.2) });
-            void Move(Animatable t, DependencyProperty p, double from, double to, double seconds) => _auroraMotion.Add((t, p, from, to, seconds));
+            void Motion(Animatable t, DependencyProperty p, double from, double to, double seconds) => _auroraMotion.Add((t, p, from, to, seconds));
             foreach (var (w, h, x, y, a0, a1, s) in new[]
             {
                 (1700.0, 900.0, -620.0, -330.0, -25.0, 35.0, 13.0),
@@ -909,11 +929,11 @@ namespace Mixtape.UI
                 };
                 _sheets.Add(sheet);
                 _aurora.Children.Add(sheet);
-                Move(move, TranslateTransform.XProperty, x, -x * 0.65, s);
-                Move(move, TranslateTransform.YProperty, y, -y * 0.8, s * 0.73);
-                Move(turn, RotateTransform.AngleProperty, a0, a1, s * 1.2);
-                Move(scale, ScaleTransform.ScaleXProperty, 0.85, 1.25, s * 0.6);
-                Move(scale, ScaleTransform.ScaleYProperty, 1.2, 0.8, s * 0.87);
+                Motion(move, TranslateTransform.XProperty, x, -x * 0.65, s);
+                Motion(move, TranslateTransform.YProperty, y, -y * 0.8, s * 0.73);
+                Motion(turn, RotateTransform.AngleProperty, a0, a1, s * 1.2);
+                Motion(scale, ScaleTransform.ScaleXProperty, 0.85, 1.25, s * 0.6);
+                Motion(scale, ScaleTransform.ScaleYProperty, 1.2, 0.8, s * 0.87);
             }
             Children.Add(_aurora);
         }
@@ -938,7 +958,7 @@ namespace Mixtape.UI
 
         /// <summary>
         /// Montre l'aurore quand aucun clip n'est à l'écran, et la fige dès que personne n'en profite :
-        /// clip, bureau caché, batterie avec le mode économie. Réglage coupé : les deux halos calmes d'avant.
+        /// clip, bureau caché, batterie basse avec le mode économie. Réglage coupé : les deux halos calmes d'avant.
         /// </summary>
         public void UpdateAurora()
         {
@@ -958,7 +978,21 @@ namespace Mixtape.UI
         {
             if (moving == _auroraMoving) return;
             _auroraMoving = moving;
-            foreach (var m in _auroraMotion)
+            Move(_auroraMotion, moving);
+        }
+
+        /// <summary>Le fond flou bouge doucement, sauf caché par un clip ou en mode économie : rien à redessiner dessous.</summary>
+        private void UpdateBackdrop()
+        {
+            bool moving = !_clip.Active && !_frozen && !Perf.Software;
+            if (moving == _bgMoving) return;
+            _bgMoving = moving;
+            Move(_bgMotion, moving);
+        }
+
+        private static void Move(List<(Animatable Target, DependencyProperty Prop, double From, double To, double Seconds)> motion, bool moving)
+        {
+            foreach (var m in motion)
             {
                 if (moving) { Ui.Animate(m.Target, m.Prop, m.From, m.To, m.Seconds, true, true); continue; }
                 // s'arrête là où elle est, sans saut
@@ -1069,37 +1103,47 @@ namespace Mixtape.UI
         /// <summary>Fait jaillir chaque emoji dont le mot vient d'être chanté.</summary>
         private void FireEmojis(int lit)
         {
+            bool redrawn = _redrawnLine >= 0 && _redrawnLine == _frame.Index;
+            _redrawnLine = -1;
             foreach (var slot in _emojis)
             {
                 if (slot.Fired || lit <= slot.Index) continue;
                 slot.Fired = true;
+                if (redrawn && lit > slot.Index + 1) continue;   // déjà sorti avant le changement de couleur
                 slot.El.Fire();
             }
         }
 
-        /// <summary>Accroche au bout d'une ligne : à droite, puis à gauche, puis plus loin à droite. Jamais sur le texte.</summary>
-        private Canvas EmojiBeside(string emoji, int index, double size, double top, int step)
+        /// <summary>
+        /// Accroche au bout d'une ligne, à mi-hauteur et jamais sur le texte. `step` vient d'EmojiSides :
+        /// pair à droite, impair à gauche, de plus en plus loin. `pad` : marge entre le texte et le bord de sa bulle.
+        /// </summary>
+        private Canvas EmojiBeside(string emoji, int index, double size, int step, double pad = 0)
         {
             bool right = step % 2 == 0;
-            double away = 14 + step / 2 * (size + 8);
-            return EmojiHost(NewEmoji(emoji, size, index, right ? 1 : -1, 0.5),
-                             right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-                             right ? away : -away - size, top);
-        }
-
-        private static Canvas EmojiHost(EmojiBurst burst, HorizontalAlignment side, double left, double top)
-        {
+            double away = 14 + pad + step / 2 * (size + 8);
+            var burst = NewEmoji(emoji, size, index, right ? 1 : -1, 0.5);
             var canvas = new Canvas
             {
                 Width = 0, Height = 0,
-                HorizontalAlignment = side,
-                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,
             };
-            Canvas.SetLeft(burst, left);
-            Canvas.SetTop(burst, top);
+            Canvas.SetLeft(burst, right ? away : -away - size);
+            Canvas.SetTop(burst, -size / 2);
             canvas.Children.Add(burst);
             return canvas;
+        }
+
+        /// <summary>Tous les emojis d'une ligne affichée d'un seul bloc, chacun du côté de son mot.</summary>
+        private void AddEmojisBeside(Grid host, string text, double size, double pad = 0)
+        {
+            var picks = EmojiWords.Picks(text);
+            int count = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+            int left = 0, right = 0;
+            foreach (var pick in picks)
+                host.Children.Add(EmojiBeside(pick.Emoji, pick.Index, size, EmojiSides.Step(pick.Index, count, ref left, ref right), pad));
         }
 
         /// <summary>Ligne en cours : mots allumés en couleur, les autres en blanc.</summary>
@@ -1136,13 +1180,11 @@ namespace Mixtape.UI
                     if (current)
                     {
                         _karaokeCurrent = tb;
-                        var picks = Settings.Current.EmojisEnabled ? EmojiWords.Picks(text) : null;
-                        if (picks != null && picks.Count > 0)
+                        if (Settings.Current.EmojisEnabled && EmojiWords.Picks(text).Count > 0)
                         {
                             var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
                             host.Children.Add(tb);
-                            for (int k = 0; k < picks.Count; k++)
-                                host.Children.Add(EmojiBeside(picks[k].Emoji, picks[k].Index, 50, 20, k));
+                            AddEmojisBeside(host, text, 50);
                             _karaoke.Children.Add(host);
                             continue;
                         }
@@ -1166,18 +1208,9 @@ namespace Mixtape.UI
             if (newLine)
             {
                 ResetEmoji();
-                _minimalEmojiHost.Children.Clear();
-                if (Settings.Current.EmojisEnabled && frame.Index >= 0)
-                {
-                    var picks = EmojiWords.Picks(frame.Current);
-                    for (int k = 0; k < picks.Count; k++)
-                    {
-                        var el = NewEmoji(picks[k].Emoji, 34, picks[k].Index);
-                        Canvas.SetLeft(el, -34 - (picks.Count - 1 - k) * 40);
-                        Canvas.SetTop(el, -56);
-                        _minimalEmojiHost.Children.Add(el);
-                    }
-                }
+                _minimalEmojis.Children.Clear();
+                // juste à côté de la bulle (26 : sa marge intérieure)
+                if (Settings.Current.EmojisEnabled && frame.Index >= 0) AddEmojisBeside(_minimalEmojis, frame.Current, 36, 26);
             }
             if (frame.Index >= 0) FireEmojis(frame.Lit);
             if (newLine && !_introVisible)
@@ -1237,17 +1270,26 @@ namespace Mixtape.UI
             var words = frame.Current.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             StackPanel row = null;
             Grid rowHost = null;
-            int length = 0, inRow = 0, beside = 0;
+            int length = 0, inRow = 0;
+            var rowPicks = new List<(int Pick, int Place)>();
+            // rangée finie : on sait combien elle a de mots, donc de quel côté va chaque emoji
+            void PlaceEmojis()
+            {
+                int left = 0, right = 0;
+                foreach (var (pick, place) in rowPicks)
+                    rowHost.Children.Add(EmojiBeside(picks[pick].Emoji, picks[pick].Index, 50, EmojiSides.Step(place, inRow, ref left, ref right)));
+                rowPicks.Clear();
+            }
             for (int i = 0; i < words.Length; i++)
             {
                 // rangées d'environ 24 lettres (5 mots au plus)
                 if (row == null || (inRow > 0 && (length + words[i].Length > 24 || inRow >= 5)))
                 {
+                    PlaceEmojis();
                     row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
                     rowHost = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
                     rowHost.Children.Add(row);
                     _wave.Children.Add(rowHost);
-                    beside = 0;
                     length = 0; inRow = 0;
                 }
                 var tb = Ui.Text(words[i], 66, FontWeights.Black, Ui.White(0.42), Ui.Condensed);
@@ -1270,11 +1312,12 @@ namespace Mixtape.UI
 
                 int pickAt = PickAt(picks, i);
                 row.Children.Add(tb);
-                if (pickAt >= 0) rowHost.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 50, 28, beside++));
+                if (pickAt >= 0) rowPicks.Add((pickAt, inRow));
                 _waveWords.Add(tb);
                 length += words[i].Length + 1;
                 inRow++;
             }
+            PlaceEmojis();
             if (!_introVisible)
             {
                 _wave.Opacity = 0;
@@ -1298,18 +1341,9 @@ namespace Mixtape.UI
             if (newLine)
             {
                 ResetEmoji();
-                _typerEmojiHost.Children.Clear();
-                if (Settings.Current.EmojisEnabled && frame.Index >= 0)
-                {
-                    var picks = EmojiWords.Picks(frame.Current);
-                    for (int k = 0; k < picks.Count; k++)
-                    {
-                        var el = NewEmoji(picks[k].Emoji, 46, picks[k].Index);
-                        Canvas.SetLeft(el, -46 - (picks.Count - 1 - k) * 54);
-                        Canvas.SetTop(el, -58);
-                        _typerEmojiHost.Children.Add(el);
-                    }
-                }
+                _typerEmojis.Children.Clear();
+                // juste à côté de la bulle (28 : sa marge intérieure)
+                if (Settings.Current.EmojisEnabled && frame.Index >= 0) AddEmojisBeside(_typerEmojis, frame.Current, 50, 28);
                 if (!_introVisible)
                 {
                     _typer.Opacity = 0;
@@ -1390,7 +1424,7 @@ namespace Mixtape.UI
             if (pickAt < 0) return tb;
             var host = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
             host.Children.Add(tb);
-            host.Children.Add(EmojiBeside(_rapPicks[pickAt].Emoji, index, 70, 38, pickAt % 2));
+            host.Children.Add(EmojiBeside(_rapPicks[pickAt].Emoji, index, 71, 0));   // seul sur sa ligne : à droite
             return host;
         }
 
@@ -1447,12 +1481,10 @@ namespace Mixtape.UI
                     tb.RenderTransform = new ScaleTransform(0.55, 0.55);
                     int pickAt = -1;
                     for (int k = 0; k < picks.Count; k++) if (picks[k].Index == _words.Count) pickAt = k;
-                    // au bout de la rangée, du côté du mot (pair : à droite, impair : à gauche)
+                    // au bout de la rangée, du côté du mot (taille : 0,7 × le texte, comme sur Mac)
                     if (pickAt >= 0)
-                    {
-                        bool left = place + 0.5 < row.Count() / 2.0;
-                        rowGrid.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 84, 26, left ? 2 * onLeft++ + 1 : 2 * onRight++));
-                    }
+                        rowGrid.Children.Add(EmojiBeside(picks[pickAt].Emoji, picks[pickAt].Index, 73,
+                                                         EmojiSides.Step(place, row.Count, ref onLeft, ref onRight)));
                     place++;
                     tb.Visibility = Visibility.Collapsed;
                     panel.Children.Add(tb);

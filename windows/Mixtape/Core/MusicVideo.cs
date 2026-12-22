@@ -248,6 +248,31 @@ namespace Mixtape.Core
 
         private static string IndexFile => Path.Combine(Folder, "index2.json");
 
+        /// <summary>Téléchargement ou copie abandonné (Mixtape fermée au milieu) : plus d'un jour, personne n'écrit dedans.</summary>
+        public static bool IsLeftover(string name, DateTime written, DateTime now)
+        {
+            var ext = Path.GetExtension(name ?? "").ToLowerInvariant();
+            return (ext == ".part" || ext == ".tmp") && now - written > TimeSpan.FromDays(1);
+        }
+
+        /// <summary>Au démarrage : supprime ces restes du dossier des clips.</summary>
+        public static void CleanLeftovers()
+        {
+            foreach (var dir in new[] { Folder, Path.Combine(Folder, "Own") })
+            {
+                try
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (var file in Directory.GetFiles(dir))
+                    {
+                        try { if (IsLeftover(file, File.GetLastWriteTimeUtc(file), DateTime.UtcNow)) File.Delete(file); }
+                        catch { }
+                    }
+                }
+                catch (Exception e) { Log.Error("nettoyage des clips", e); }
+            }
+        }
+
         public static string KeyFor(TrackInfo t) => t == null ? "" : MusicVideoMatch.CacheKey(t.PrimaryArtist, t.Title);
 
         /// <summary>Cherche le clip du morceau (une seule fois par morceau ; appelé depuis le fil de l'interface).</summary>

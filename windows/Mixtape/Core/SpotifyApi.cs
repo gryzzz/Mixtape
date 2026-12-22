@@ -140,6 +140,7 @@ namespace Mixtape.Core
             S.SpotifyClientId = clientId;
             S.Save();
 
+            _userId = null;   // c'est peut-être un autre compte
             var verifier = RandomString(64);
             var state = RandomString(16);
             string challenge;
@@ -219,6 +220,7 @@ namespace Mixtape.Core
         {
             S.SpotifyRefreshToken = "";
             S.SpotifyScopes = "";
+            S.PendingLikes?.Clear();   // jamais envoyés à un autre compte
             S.Save();
             _accessToken = null;
             _userId = null;
@@ -461,13 +463,42 @@ namespace Mixtape.Core
         }
 
         /// <summary>Les titres likés, du plus récent au plus ancien (50 par demande).</summary>
-        public async Task<List<STrack>> LikedTracks(int offset = 0)
+        public async Task<List<STrack>> LikedTracks(int offset = 0) => (await LikedPage(offset)).tracks;
+
+        public const int LikedPageSize = 50;
+
+        /// <summary>Une page de titres likés, et s'il en reste après.</summary>
+        public async Task<(List<STrack> tracks, bool more)> LikedPage(int offset)
         {
-            using var doc = await Send(HttpMethod.Get, "/me/tracks?limit=50&offset=" + offset);
-            if (doc == null) return new List<STrack>();
-            return Items(doc.RootElement)
+            using var doc = await Send(HttpMethod.Get, "/me/tracks?limit=" + LikedPageSize + "&offset=" + offset);
+            return doc == null ? (new List<STrack>(), false) : ParseLikedPage(doc.RootElement);
+        }
+
+        public static (List<STrack> tracks, bool more) ParseLikedPage(JsonElement root)
+        {
+            var tracks = Items(root)
                 .Select(e => e.TryGetProperty("track", out var t) && t.ValueKind == JsonValueKind.Object ? ParseTrack(t) : null)
                 .Where(x => x != null).ToList();
+            bool more = root.TryGetProperty("next", out var next) && next.ValueKind == JsonValueKind.String;
+            return (tracks, more);
+        }
+
+        /// <summary>Les prochains titres de la file d'attente.</summary>
+        public async Task<List<STrack>> Queue(int max)
+        {
+            using var doc = await Send(HttpMethod.Get, "/me/player/queue");
+            return doc == null ? new List<STrack>() : ParseQueue(doc.RootElement, max);
+        }
+
+        /// <summary>File vide : Spotify répète le titre en cours, on ne montre alors rien.</summary>
+        public static List<STrack> ParseQueue(JsonElement root, int max)
+        {
+            if (!root.TryGetProperty("queue", out var queue) || queue.ValueKind != JsonValueKind.Array) return new List<STrack>();
+            var tracks = queue.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object)
+                .Select(ParseTrack).Where(t => t != null).ToList();
+            var current = root.TryGetProperty("currently_playing", out var c) && c.ValueKind == JsonValueKind.Object ? ParseTrack(c)?.Uri : null;
+            if (tracks.All(t => t.Uri == current)) return new List<STrack>();
+            return tracks.Take(max).ToList();
         }
 
         private string _userId;

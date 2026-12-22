@@ -39,7 +39,7 @@ namespace Mixtape
         }
 
         // Couleur d'accent selon le thème choisi (comme le fond d'écran et le mini-lecteur)
-        public Color AccentColor => Themes.Current(Player.Art?.Colors)[0];
+        public Color AccentColor => Themes.Current(Player.SceneColors)[0];
 
         public async void Start()
         {
@@ -53,7 +53,14 @@ namespace Mixtape
             catch (Exception e) { Log.Error("fond d'écran", e); }
             // Écran branché / débranché ou résolution changée : on replace le fond d'écran
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) =>
-                Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (_wallpaper != null) ApplyWallpaper(true); }));
+                Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    // même si le fond d'écran manque : une création ratée (aucun écran un instant) se répare ici
+                    try { if (Settings.Current.WallpaperEnabled) ApplyWallpaper(true); }
+                    catch (Exception ex) { Log.Error("changement d'écran", ex); }
+                }));
+            _ = Task.Run(Native.RefreshScreensaver);
+            _ = Task.Run(MusicVideoService.CleanLeftovers);
 
             if (Environment.GetCommandLineArgs().Contains("--demo")) await Player.Media.SetDemoAsync(true);
             if (!Settings.Current.OnboardingDone) ShowOnboarding(false);
@@ -244,6 +251,7 @@ namespace Mixtape
 
             var screens = Forms.Screen.AllScreens;
             var screen = s.ScreenIndex >= 0 && s.ScreenIndex < screens.Length ? screens[s.ScreenIndex] : Forms.Screen.PrimaryScreen;
+            if (screen == null) return;   // aucun écran branché
             bool hidden = Native.DesktopHidden(screen.Bounds);
 
             _wallpaper.Scene.SetFrozen(s.EconomyEnabled && (hidden || pausedLong));
@@ -279,6 +287,7 @@ namespace Mixtape
                 if (!_wallpaper.Attached)
                 {
                     // Plan B déjà en place : le fond d'écran reste visible, posé tout au fond (icônes du bureau cachées)
+                    _balloonAction = null;   // un clic ici ne doit pas lancer l'action d'un ancien message
                     _tray.ShowBalloonTip(5000, "Mixtape",
                         L.T("Le fond d'écran n'a pas pu passer derrière les icônes : il s'affiche quand même, sous tes fenêtres."),
                         Forms.ToolTipIcon.Info);
@@ -635,11 +644,22 @@ namespace Mixtape
             }
         }
 
+        /// <summary>Réglage « Notification à chaque nouvelle version ». Activé : un exemple montre à quoi elle ressemble.</summary>
+        public void SetUpdateNotifications(bool on)
+        {
+            Settings.Current.UpdateNotifications = on;
+            Settings.Current.Save();
+            if (!on) return;
+            _balloonAction = null;
+            _tray?.ShowBalloonTip(5000, "Mixtape", L.T("Tu seras prévenu à chaque nouvelle version."), Forms.ToolTipIcon.Info);
+        }
+
         private async Task CheckUpdate()
         {
             var version = await Updater.CheckAsync();
             if (version == null || version == _availableUpdate) return;
             _availableUpdate = version;
+            if (!Settings.Current.UpdateNotifications) return;   // le mini-lecteur et les réglages la proposent quand même
             _balloonAction = () => InstallUpdate(null);
             _tray.ShowBalloonTip(8000, L.T("Nouvelle version disponible : ") + "Mixtape " + version,
                 L.T("Clique ici pour l'installer. Mixtape redémarre toute seule."),

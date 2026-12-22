@@ -141,10 +141,11 @@ enum AppleScriptRunner {
     private static let compiled = Compiled()
 
     /// Lance un script (compilé une seule fois) et attend sa réponse sans bloquer l'affichage.
-    static func run(_ source: String) async -> ScriptOutput {
+    /// `keep` : false pour un script unique (texte cherché…), sinon chaque recherche resterait en mémoire.
+    static func run(_ source: String, keep: Bool = true) async -> ScriptOutput {
         await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: autoreleasepool { execute(source) })
+                continuation.resume(returning: autoreleasepool { execute(source, keep: keep) })
             }
         }
     }
@@ -159,7 +160,8 @@ enum AppleScriptRunner {
         }
     }
 
-    private static func execute(_ source: String) -> ScriptOutput {
+    private static func execute(_ source: String, keep: Bool) -> ScriptOutput {
+        defer { if !keep { compiled.scripts[source] = nil } }
         var out = ScriptOutput()
         var err: NSDictionary?
         func failed() -> ScriptOutput {

@@ -36,7 +36,7 @@ Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API n
 ## Ce que ça fait
 
 - 🎤 **Paroles mot par mot** en 6 styles : mots géants, karaoké, discret, vague, machine à écrire, clip de rap.
-- 🔥 **Emojis qui réagissent aux mots** : 4 000 mots en français, anglais et néerlandais, argot et rap compris (*moula*, *frérot*, *tieks*…). Dis *Casablanca* ou *212* et 🇲🇦 jaillit.
+- 🔥 **Emojis qui réagissent aux mots** : des milliers de mots en français, anglais et néerlandais, argot et rap compris (*moula*, *frérot*, *tieks*…). Dis *Casablanca* ou *212* et 🇲🇦 jaillit.
 - 🕒 **Horloge derrière l'artiste**, détouré depuis la pochette.
 - 💓 **Halo et pochette 3D au rythme**, sans enregistrer ton écran ni ton son.
 - 🔎 **Recherche par-dessus tout** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt Espace</kbd> sur Windows (demande Spotify Premium).
@@ -62,7 +62,7 @@ Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API n
 |---|:-:|:-:|
 | Fond d'écran animé (pochette, halo, horloge, paroles mot par mot) | ✅ | ✅ |
 | Pochette 3D qui flotte | ✅ | ✅ |
-| Pochettes en haute définition (3000 px) | ✅ | ✅ |
+| Pochettes en haute définition | ✅ | ✅ |
 | Économiseur d'écran | ✅ | ✅ |
 | Mini-lecteur (barre des menus / près de l'horloge) | ✅ | ✅ |
 | Recherche par-dessus tout : titres, artistes, albums, playlists | ⌥ Espace | Alt + Espace |
@@ -73,7 +73,7 @@ Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API n
 | Réglages avec aperçu en direct | ✅ | ✅ |
 | Mise à jour en 1 clic | ✅ | ✅ |
 | Mode économie (pause si le bureau est caché, en plein écran ou après 5 min de pause) | ✅ | ✅ |
-| Emojis qui jaillissent avec les paroles : 4 000 mots, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays, par son nom, ses villes ou son indicatif (Maroc, Casablanca, 212 → 🇲🇦), jusqu'à deux par ligne | ✅ | ✅ |
+| Emojis qui jaillissent avec les paroles : des milliers de mots, dans la langue de la ligne, argot et rap français compris (moula, frérot, tieks, keufs…), et le drapeau de chaque pays, par son nom, ses villes ou son indicatif (Maroc, Casablanca, 212 → 🇲🇦), jusqu'à trois par ligne, chacun avec son mouvement | ✅ | ✅ |
 | Thèmes de couleur : pochette, néon, noir et blanc, ta couleur | ✅ | ✅ |
 | Bouton ❤️ pour ajouter le titre à tes Titres likés | ✅ | ✅ |
 | Horloge derrière l'artiste (détourage) | ✅ | ✅ |
@@ -136,7 +136,7 @@ winget (`winget install gryzzz.Mixtape`) arrive bientôt.
 
 **Le fond d'écran ne s'affiche pas sur Windows ?** Double-clique sur l'icône Mixtape : les réglages s'ouvrent et le fond d'écran est remis en place. Si ça ne suffit pas, ouvre un ticket avec le fichier `%APPDATA%\Mixtape\journal.txt` (il ne contient rien de personnel).
 
-**D'où viennent les clips ?** De l'[iTunes Search API](https://performance-partners.apple.com/search-api), publique et documentée par Apple : quand un titre a un clip officiel dans le catalogue Apple Music, Mixtape montre son extrait officiel de 30 s, muet et en boucle, à la place de la pochette floue (avec la mention « Extrait du clip · Apple Music », et clic droit › *Ouvrir le clip dans Apple Music*). Seulement un clip du même artiste et du même titre, jamais une version live ou une lyric video. Les Canvas de Spotify et les pochettes animées d'Apple Music ne sont pas accessibles aux autres apps : Mixtape ne les utilise pas. Les vidéos sont gardées en cache (300 Mo au plus). Pour le couper : *Clip en fond* ; il est coupé sur batterie avec le mode économie, et avec *Horloge derrière l'artiste*.
+**D'où viennent les clips ?** De l'[iTunes Search API](https://performance-partners.apple.com/search-api), publique et documentée par Apple : quand un titre a un clip officiel dans le catalogue Apple Music, Mixtape montre son extrait officiel de 30 s, muet et en boucle, à la place de la pochette floue (avec la mention « Extrait du clip · Apple Music », et clic droit › *Ouvrir le clip dans Apple Music*). Seulement un clip du même artiste et du même titre : l'officiel d'abord, une version live s'il n'y a rien d'autre, jamais une lyric video. Pas de clip ? Mets le tien dans le dossier « Mes clips » (Réglages), nommé « Artiste - Titre », ou choisis une vidéo pour ce titre. Les Canvas de Spotify et les pochettes animées d'Apple Music ne sont pas accessibles aux autres apps : Mixtape ne les utilise pas. Les vidéos sont gardées en cache (300 Mo au plus). Pour le couper : *Clip en fond* ; il est coupé sur batterie avec le mode économie, et avec *Horloge derrière l'artiste*.
 
 Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
 
@@ -168,7 +168,8 @@ docs/       aperçus, icône et site web (GitHub Pages)
 ## Merci
 
 - Paroles : [LRCLIB](https://lrclib.net) · Tempo : [Deezer](https://developers.deezer.com) · Pochettes HD : iTunes Search
-- Emojis sur Windows : [Twemoji](https://github.com/jdecked/twemoji), © Twitter et les contributeurs, licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Emojis sur Windows : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft Corporation, licence [MIT](https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE)
+- Drapeaux sur Windows : [Twemoji](https://github.com/jdecked/twemoji), © Twitter et les contributeurs, licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Mixtape n'est pas affilié à Spotify. Spotify est une marque de Spotify AB.
 
 Licence [MIT](LICENSE). Si Mixtape te plaît, laisse une ⭐ au dépôt : ça aide d'autres gens à le trouver.

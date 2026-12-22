@@ -38,7 +38,7 @@ namespace Mixtape.UI
             {
                 Title = t.Title ?? "",
                 Artist = t.Artist ?? "",
-                Accent = Themes.Current(np.Art?.Colors)[0],
+                Accent = Themes.Current(np.SceneColors)[0],
                 Sharp = np.Art?.Sharp,
                 Blurred = np.Art?.Blurred,
             };

@@ -1,10 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Mixtape.Core
 {
+    /// <summary>« J'aime » en attente d'envoi à Spotify (même règle que sur Mac).</summary>
+    public static class PendingLikes
+    {
+        /// <summary>Refus définitif : inutile de renvoyer. Limite (429), session (401) ou panne (5xx) : on réessaiera.</summary>
+        public static bool Refused(int status) => status >= 400 && status < 500 && status != 401 && status != 429;
+
+        /// <summary>Demande envoyée ou refusée : on l'oublie, sauf si l'utilisateur a changé d'avis pendant l'envoi.</summary>
+        public static bool Done(IDictionary<string, bool> pending, string uri, bool sent) =>
+            pending.TryGetValue(uri, out var wanted) && wanted == sent && pending.Remove(uri);
+    }
+
     /// <summary>
     /// Ce qui joue en ce moment : morceau, pochette (rapide puis HD), paroles.
     /// Partagé par le fond d'écran, l'économiseur et le mini-lecteur.
@@ -15,6 +28,21 @@ namespace Mixtape.Core
         public SpotifyApi Api { get; }
         public ArtworkResult Art { get; private set; }
         public LyricsResult Lyrics { get; private set; } = new LyricsResult { Kind = LyricsKind.NotFound };
+
+        // ── Couleurs du clip à l'écran ──
+        private object _clipOwner;
+        private Color[] _clipColors;
+
+        /// <summary>Couleurs de ce qu'on voit : le clip s'il est à l'écran, sinon la pochette.</summary>
+        public Color[] SceneColors => _clipColors ?? Art?.Colors;
+
+        /// <summary>Une scène annonce les couleurs de son clip (null : plus de clip). La première garde la main.</summary>
+        public void ShareClipColors(object scene, Color[] colors)
+        {
+            if (_clipOwner != null && _clipOwner != scene) return;
+            _clipOwner = colors == null ? null : scene;
+            _clipColors = colors;
+        }
 
         /// <summary>Tempo du morceau (0 = inconnu) et décalage des temps (aligné sur le début des paroles).</summary>
         public double Bpm { get; private set; }
@@ -69,6 +97,7 @@ namespace Mixtape.Core
         {
             await Media.PollAsync();
             _ticks++;
+            if (_ticks % 3 == 0) _ = SendPendingLikesAsync();
             // le titre a pu être liké depuis l'app Spotify
             // (peu de demandes : au-delà d'une limite Spotify refuse tout, même les « J'aime »)
             if (_ticks % 300 == 0) await RefreshLikedAsync();
@@ -122,6 +151,8 @@ namespace Mixtape.Core
                 }
             }
 
+            if (!demo && _currentId == track.Id) _ = LoadHdArtworkAsync(track);
+
             // 2. Paroles
             var lyrics = demo ? DemoSong.Lyrics() : await LyricsService.FetchAsync(track);
             if (_currentId == track.Id)
@@ -139,22 +170,34 @@ namespace Mixtape.Core
                 var first = lyrics?.Lines?.FirstOrDefault(l => !string.IsNullOrWhiteSpace(l.Text));
                 BeatOffset = lyrics?.Kind == LyricsKind.Synced && first != null ? first.Time : 0;
             }
+        }
 
-            // 4. Même pochette en haute définition
-            if (demo) return;
-            var hd = await ArtworkService.DownloadHdAsync(track.PrimaryArtist, track.Album, track.Title, track.Thumbnail);
-            if (_currentId != track.Id) return;   // titre déjà changé : rien à calculer
-            if (hd != null)
+        /// <summary>
+        /// Même pochette en haute définition, cherchée pendant que les paroles arrivent. Si rien n'est trouvé et que
+        /// Windows n'avait pas encore donné la pochette, on la relit ; sinon on n'affiche pas celle du titre précédent.
+        /// </summary>
+        private async Task LoadHdArtworkAsync(TrackInfo track)
+        {
+            try
             {
-                var sharp = await Task.Run(() => ArtworkService.Process(hd));
-                if (_currentId == track.Id && sharp != null)
+                var hd = await ArtworkService.DownloadHdAsync(track.PrimaryArtist, track.Album, track.Title, track.Thumbnail);
+                if (_currentId != track.Id) return;   // titre déjà changé : rien à calculer
+                var art = hd == null ? null : await Task.Run(() => ArtworkService.Process(hd));
+                if (_currentId != track.Id) return;
+                if (art == null)
                 {
-                    sharp.TrackId = track.Id;
-                    Art = sharp;
-                    ArtworkChanged?.Invoke();
-                    EnsureDepth();
+                    if (Art != null && Art.TrackId == track.Id) return;   // la pochette de Windows est déjà là
+                    var late = await Media.LateThumbnailAsync();
+                    if (_currentId != track.Id) return;
+                    art = late == null ? null : await Task.Run(() => ArtworkService.Process(late));
+                    if (_currentId != track.Id || (art == null && Art == null)) return;
                 }
+                if (art != null) art.TrackId = track.Id;
+                Art = art;
+                ArtworkChanged?.Invoke();
+                EnsureDepth();
             }
+            catch (Exception e) { Log.Error("pochette", e); }
         }
 
         /// <summary>Le réseau a flanché pendant la recherche des paroles : on réessaie un peu plus tard.</summary>
@@ -248,6 +291,27 @@ namespace Mixtape.Core
             if (_currentId == id) await RefreshLikedAsync();
         }
 
+        private static Dictionary<string, bool> Pending => Settings.Current.PendingLikes ??= new Dictionary<string, bool>();
+        private bool _sendingLikes;
+        /// <summary>Compte les clics sur le cœur : une vérification plus ancienne est ignorée</summary>
+        private int _likeEdits;
+
+        /// <summary>Envoie un « J'aime » en attente dès que Spotify l'accepte (un seul à la fois).</summary>
+        private async Task SendPendingLikesAsync()
+        {
+            if (_sendingLikes || Pending.Count == 0 || Api == null || !Api.IsConnected || !Api.HasAllPermissions || Api.WaitSeconds > 0) return;
+            _sendingLikes = true;
+            var next = Pending.First();
+            try
+            {
+                try { await Api.SetSaved(next.Key, next.Value); }
+                catch (SpotifyException e) when (PendingLikes.Refused(e.Status)) { Log.Write("J'aime refusé : " + e.Message); }
+                if (PendingLikes.Done(Pending, next.Key, next.Value)) Settings.Current.Save();
+            }
+            catch { }   // réseau coupé ou nouvelle limite : on réessaiera
+            finally { _sendingLikes = false; }
+        }
+
         public async Task RefreshLikedAsync()
         {
             if (Api == null || !Api.IsConnected || !Api.HasAllPermissions || Media.Track == null || !Media.IsSpotify) return;
@@ -256,9 +320,16 @@ namespace Mixtape.Core
             {
                 var cur = await Api.CurrentTrack();
                 if (cur == null || _currentId != id) return;
-                var saved = await Api.IsSaved(cur.Value.uri);
-                if (_currentId != id) return;
                 _likedUri = cur.Value.uri;
+                bool saved;
+                // un « J'aime » en attente d'envoi : c'est lui qui compte
+                if (!Pending.TryGetValue(_likedUri, out saved))
+                {
+                    int edit = _likeEdits;
+                    saved = await Api.IsSaved(cur.Value.uri);
+                    // un clic sur le cœur fait entre-temps a priorité
+                    if (_currentId != id || edit != _likeEdits) return;
+                }
                 if (Liked != saved) { Liked = saved; LikedChanged?.Invoke(); }
             }
             catch { }
@@ -271,27 +342,39 @@ namespace Mixtape.Core
             if (Api == null || !Api.IsConnected) return L.T("Connecte Spotify dans les réglages pour liker des titres");
             if (!Api.HasAllPermissions) return L.T("Reconnecte Spotify dans les réglages pour liker des titres");
             if (Media.Track == null) return null;
+            var id = _currentId;
             try
             {
                 if (_likedUri == null)
                 {
                     var cur = await Api.CurrentTrack();
-                    if (cur == null) return L.T("Impossible de modifier tes Titres likés");
+                    if (cur == null || _currentId != id) return L.T("Impossible de modifier tes Titres likés");
                     _likedUri = cur.Value.uri;
                 }
+                var uri = _likedUri;
                 bool newValue = !(Liked ?? false);
+                _likeEdits++;
                 Liked = newValue;
                 LikedChanged?.Invoke();
+                if (Pending.Remove(uri)) Settings.Current.Save();
                 try
                 {
-                    await Api.SetSaved(_likedUri, newValue);
+                    await Api.SetSaved(uri, newValue);
+                }
+                catch (SpotifyException e) when (e.Status == 429)
+                {
+                    // Spotify fait patienter : le cœur reste comme demandé, l'envoi se fera tout seul
+                    Pending[uri] = newValue;
+                    Settings.Current.Save();
+                    return L.T("J'aime noté, envoyé à Spotify dans ") + RateLimit.Label(Api.WaitSeconds);
                 }
                 catch
                 {
-                    Liked = !newValue;
-                    LikedChanged?.Invoke();
+                    // titre changé pendant l'envoi : le cœur affiché est celui d'un autre morceau
+                    if (_currentId == id) { Liked = !newValue; LikedChanged?.Invoke(); }
                     throw;
                 }
+                finally { _likeEdits++; }   // une vérification partie avant l'enregistrement ne compte plus
                 return newValue ? L.T("Ajouté à tes Titres likés") : L.T("Retiré de tes Titres likés");
             }
             catch (Exception e)

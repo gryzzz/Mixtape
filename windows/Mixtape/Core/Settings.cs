@@ -41,7 +41,7 @@ namespace Mixtape.Core
         public bool EmojisEnabled { get; set; } = true;
         /// <summary>Halo coloré sur les bords de l'écran (coupé par défaut : l'image va jusqu'aux bords)</summary>
         public bool EdgeGlow { get; set; } = false;
-        /// <summary>Extrait du clip en fond à la place de la pochette floue (coupé sur batterie et en Perf.Light)</summary>
+        /// <summary>Extrait du clip en fond à la place de la pochette floue (coupé sous 30 % de batterie et en Perf.Light)</summary>
         public bool ClipEnabled { get; set; } = true;
         /// <summary>Sans clip, de grandes nappes de couleur bougent sur la pochette floue (jamais en Perf.Light)</summary>
         public bool AnimatedBackground { get; set; } = true;
@@ -56,6 +56,10 @@ namespace Mixtape.Core
         public string SpotifyScopes { get; set; } = "";
         public List<string> RecentSearches { get; set; } = new List<string>();
         public string SkippedUpdate { get; set; } = "";
+        /// <summary>Prévenir avec une notification à chaque nouvelle version</summary>
+        public bool UpdateNotifications { get; set; } = true;
+        /// <summary>« J'aime » refusés par la limite de Spotify, à renvoyer (lien du titre → liké ou non)</summary>
+        public Dictionary<string, bool> PendingLikes { get; set; } = new Dictionary<string, bool>();
         /// <summary>Décalage général des paroles en secondes (positif = plus tôt)</summary>
         public double LyricsOffset { get; set; }
         /// <summary>Compenser le retard de la sortie audio (casque Bluetooth…)</summary>
@@ -89,7 +93,10 @@ namespace Mixtape.Core
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                // fichier provisoire puis remplacement : une coupure pendant l'écriture ne perd pas les réglages
+                var temp = FilePath + ".tmp";
+                File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(temp, FilePath, true);
             }
             catch { }
         }

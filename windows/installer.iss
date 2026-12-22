@@ -1,6 +1,6 @@
 ; Installateur Windows de Mixtape (Inno Setup) — fabriqué par GitHub Actions
 #ifndef MyAppVersion
-  #define MyAppVersion "3.2.0"
+  #define MyAppVersion "0.0.0"
 #endif
 
 [Setup]

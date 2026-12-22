@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${MIXTAPE_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)}"
+VERSION="${MIXTAPE_VERSION:-$(cat ../VERSION)}"
 APP="Mixtape Mac.app"
 SAVER="Mixtape.saver"
 OUT="dist"

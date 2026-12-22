@@ -326,11 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSearch() {
         popover?.performClose(nil)
-        // La recherche passe par l'API Spotify
-        guard model.player.isSpotify else {
-            model.showToast(T("La recherche marche quand la source est Spotify"))
-            return
-        }
+        // toutes les sources : la fenêtre cherche dans Spotify ou dans Apple Music, et lance les titres likés
         let window = searchWindow ?? makeSearchWindow()
         searchWindow = window
         if let screen = NSScreen.main ?? targetScreen {
@@ -423,9 +419,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.setContentSize(host.fittingSize)
             window.center()
             settingsWindow = window
+            releaseOnClose(window)
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Une fenêtre fermée garderait son contenu en vie : l'aperçu des réglages (paroles, fond animé)
+    /// continuerait à tourner sans être vu.
+    private func releaseOnClose(_ window: NSWindow) {
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsClosed(_:)),
+                                               name: NSWindow.willCloseNotification, object: window)
+    }
+
+    @objc private func settingsClosed(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: window)
+        if preferencesWindow === window { preferencesWindow = nil }
+        if settingsWindow === window { settingsWindow = nil }
+        // après la fermeture : le bouton « Fermer » est peut-être encore en train de répondre
+        DispatchQueue.main.async { window.contentView = nil }
     }
 
     // MARK: Réglages (onglets + aperçu)
@@ -442,6 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: PreferencesView(tab: tab).environment(model))
         window.center()
         preferencesWindow = window
+        releaseOnClose(window)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
@@ -456,8 +470,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done
         MNT="$(mktemp -d)"
         hdiutil attach "$DMG" -nobrowse -quiet -mountpoint "$MNT" || { open "$APP"; exit 1; }
+        # copie complète d'abord : disque plein ou dossier protégé, l'ancienne version reste en place
+        rm -rf "$APP.new"
+        if ! cp -R "$MNT/Mixtape Mac.app" "$APP.new"; then
+          rm -rf "$APP.new"; hdiutil detach "$MNT" -quiet; open "$APP"; exit 1
+        fi
         rm -rf "$APP"
-        cp -R "$MNT/Mixtape Mac.app" "$APP"
+        mv "$APP.new" "$APP"
         mkdir -p "$HOME/Library/Screen Savers"
         rm -rf "$HOME/Library/Screen Savers/Mixtape.saver"
         cp -R "$MNT/Économiseur Mixtape.saver" "$HOME/Library/Screen Savers/Mixtape.saver"

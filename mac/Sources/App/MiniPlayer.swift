@@ -71,7 +71,7 @@ struct MiniPlayerView: View {
             }
             }
 
-            if player.isSpotify {
+            if !player.demo {
             Button { model.actions.openSearch() } label: {
                 HStack {
                     Image(systemName: "magnifyingglass")

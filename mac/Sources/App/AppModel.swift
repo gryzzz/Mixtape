@@ -212,6 +212,7 @@ final class AppModel {
         ticks += 1
         // peu de demandes à Spotify : au-delà d'une limite il refuse tout, même les « J'aime »
         if ticks % 60 == 0, showQueue, controlsVisible { refreshQueue() }
+        if player.track == nil, !artworkKey.isEmpty { clearScene() }
         // Spotify donne parfois l'adresse de la pochette après le changement de titre
         if let track = player.track, (track.artworkURL?.absoluteString ?? "track:" + track.id) != artworkKey { loadArtwork(track) }
         // le titre a pu être liké depuis l'app Spotify
@@ -291,16 +292,21 @@ final class AppModel {
             return
         }
         player.stopDemo()
-        if player.track == nil {
-            lyrics.clear()
-            clips.clear()
-            artworkKey = ""
-            thumbnail = nil
-            withAnimation(.easeInOut(duration: 0.8)) { art = .empty }
-            artColors = Palette.defaultColors
-            bpm = 0
-            beatOffset = 0
-        }
+        if player.track == nil { clearScene() }
+    }
+
+    /// Plus aucun titre (démo quittée, passage à un service qui ne joue rien) : rien de l'ancien ne reste à l'écran.
+    private func clearScene() {
+        lyrics.clear()
+        clips.clear()
+        artworkKey = ""
+        hiResURL = nil
+        thumbnail = nil
+        withAnimation(.easeInOut(duration: 0.8)) { art = .empty }
+        artColors = Palette.defaultColors
+        bpm = 0
+        beatOffset = 0
+        liked = nil
     }
 
     func setAnimatedBackground(_ on: Bool) {
@@ -669,7 +675,16 @@ final class AppModel {
                 let art = ArtworkProcessing.process(hiData)
                 return (art, art.sharp.map { ArtworkProcessing.thumbnail($0) })
             }.value
-            guard self.artworkKey == key, let big = sharp.sharp, big.width >= quickSide else { return }
+            guard self.artworkKey == key else { return }
+            guard let big = sharp.sharp, big.width >= quickSide else {
+                // image illisible : on n'affiche pas celle du titre précédent
+                if !shown {
+                    self.thumbnail = nil
+                    withAnimation(.easeInOut(duration: 0.8)) { self.art = .empty }
+                    self.artColors = Palette.silver
+                }
+                return
+            }
             self.hiResURL = hiURL
             if let small { self.thumbnail = NSImage(cgImage: small, size: NSSize(width: small.width, height: small.height)) }
             if !sharp.colors.isEmpty { self.artColors = sharp.colors }

@@ -8,7 +8,7 @@ chaque nouvelle version tout seul, mais **la soumission à Microsoft se fait à 
 
 ```powershell
 winget install Microsoft.WingetCreate
-wingetcreate submit --token <ton_token_GitHub> winget\manifests\g\gryzzz\Mixtape\3.12.1
+wingetcreate submit --token <ton_token_GitHub> winget\manifests\g\gryzzz\Mixtape\<version>
 ```
 
 (Le token GitHub a besoin du droit `public_repo`.) Pour les versions suivantes, une fois le
