@@ -13,7 +13,7 @@ permissions:
 jobs:
   mac:
     name: Mac (.dmg)
-    runs-on: macos-15
+    runs-on: macos-15-intel   # app compilée pour Intel et Apple Silicon ; la file des Mac Apple Silicon est souvent saturée
     steps:
       - uses: actions/checkout@v4
       - name: Version
