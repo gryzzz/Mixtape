@@ -187,9 +187,14 @@ namespace Mixtape.Core
                 if (art == null)
                 {
                     if (Art != null && Art.TrackId == track.Id) return;   // la pochette de Windows est déjà là
-                    var late = await Media.LateThumbnailAsync();
-                    if (_currentId != track.Id) return;
-                    art = late == null ? null : await Task.Run(() => ArtworkService.Process(late));
+                    // elle arrive parfois quelques secondes après le titre (avant : rien, ou le logo de l'app)
+                    for (int attempt = 0; art == null && attempt < 4; attempt++)
+                    {
+                        if (attempt > 0) await Task.Delay(1500);
+                        if (_currentId != track.Id) return;
+                        var late = await Media.LateThumbnailAsync();
+                        art = late == null ? null : await Task.Run(() => ArtworkService.Process(late));
+                    }
                     if (_currentId != track.Id || (art == null && Art == null)) return;
                 }
                 if (art != null) art.TrackId = track.Id;

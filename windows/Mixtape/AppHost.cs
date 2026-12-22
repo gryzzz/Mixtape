@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,6 +33,7 @@ namespace Mixtape
         private string _availableUpdate;
         private readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
         private Action _balloonAction;
+        private TrayMenu _menu;
 
         public AppHost()
         {
@@ -44,6 +46,7 @@ namespace Mixtape
         public async void Start()
         {
             EmojiWords.SetBlocked(Settings.Current.EmojiBlocked);
+            Uninstaller.Quit = Quit;   // mise à jour ou désinstallation : l'icône près de l'horloge part aussi
             SetupTray();
             SetupHotKey();
             ListenForSecondLaunch();
@@ -63,7 +66,12 @@ namespace Mixtape
             _ = Task.Run(MusicVideoService.CleanLeftovers);
 
             if (Environment.GetCommandLineArgs().Contains("--demo")) await Player.Media.SetDemoAsync(true);
-            if (!Settings.Current.OnboardingDone) ShowOnboarding(false);
+            if (!Settings.Current.OnboardingDone)
+            {
+                ShowOnboarding(false);
+                // une fois l'accueil fermé : montrer où retrouver Mixtape (Windows cache les nouvelles icônes)
+                _onboarding.Closed += (s, e) => ShowTrayHint();
+            }
 
             _economyTimer.Tick += (s, e) => CheckEconomy();
             _economyTimer.Start();
@@ -73,12 +81,12 @@ namespace Mixtape
             await CheckUpdate();
         }
 
-        /// <summary>Un double-clic sur l'icône Mixtape alors qu'elle tourne déjà ouvre les réglages.</summary>
+        /// <summary>Mixtape relancée (Bureau, menu Démarrer) alors qu'elle tourne déjà : le mini-lecteur s'ouvre.</summary>
         private void ListenForSecondLaunch()
         {
             try
             {
-                var signal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "Mixtape.ShowSettings");
+                var signal = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, Program.SecondLaunchSignal);
                 var thread = new System.Threading.Thread(() =>
                 {
                     while (true)
@@ -87,7 +95,9 @@ namespace Mixtape
                         Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
                         {
                             if (_wallpaper == null || !_wallpaper.Attached) ApplyWallpaper(true);
-                            ShowSettings();
+                            // premier lancement pas fini : c'est cette fenêtre-là qu'on cherche
+                            if (_onboarding != null && _onboarding.IsVisible) _onboarding.Activate();
+                            else ShowMini();
                         }));
                     }
                 }) { IsBackground = true, Name = "Mixtape second launch" };
@@ -122,24 +132,43 @@ namespace Mixtape
             _tray.MouseClick += (s, e) =>
             {
                 if (e.Button == Forms.MouseButtons.Left) ToggleMini();
+                else if (e.Button == Forms.MouseButtons.Right) OpenMenu();
             };
+        }
 
-            var menu = new Forms.ContextMenuStrip();
-            _tray.ContextMenuStrip = menu;
-            // Le menu est refait à chaque ouverture : les coches suivent les réglages
-            menu.Opening += (s, e) => { e.Cancel = false; BuildTrayMenu(menu); };
-            BuildTrayMenu(menu);
+        /// <summary>Premier lancement : où se trouve l'icône.</summary>
+        private void ShowTrayHint()
+        {
+            if (_tray == null || !_tray.Visible) return;   // Mixtape est en train de se fermer
+            _balloonAction = ShowMini;
+            _tray.ShowBalloonTip(10000, L.T("Mixtape est près de l'horloge"),
+                L.T("Clique sur la flèche ^ près de l'horloge, puis sur l'icône Mixtape. Glisse-la sur la barre pour la garder visible."),
+                Forms.ToolTipIcon.Info);
+        }
+
+        /// <summary>Le menu Mixtape, au même endroit que la souris (ou près d'un bouton : `anchor`, en pixels).</summary>
+        public void OpenMenu(System.Drawing.Rectangle? anchor = null, Action<bool> closed = null)
+        {
+            _menu?.Dismiss();
+            var menu = new TrayMenu(BuildMenu, anchor ?? new System.Drawing.Rectangle(Forms.Cursor.Position, System.Drawing.Size.Empty), closed);
+            _menu = menu;
+            // fermé, il ne reste rien en mémoire
+            menu.Closed += (s, e) => { if (_menu == menu) _menu = null; };
+            menu.Open();
         }
 
         private void ToggleMini()
         {
+            if (_mini != null && _mini.IsVisible) _mini.Hide();
+            // ce même clic sur l'icône vient de le fermer (il a perdu le premier plan) : ne pas le rouvrir
+            else if (_mini == null || !_mini.JustHidden) ShowMini();
+        }
+
+        public void ShowMini()
+        {
             _mini ??= new MiniPlayer(this);
-            if (_mini.IsVisible) _mini.Hide();
-            else
-            {
-                _mini.ShowUpdate(_availableUpdate);
-                _mini.ShowNear();
-            }
+            _mini.ShowUpdate(_availableUpdate);
+            _mini.ShowNear();
         }
 
         // ── Raccourci clavier global ───────────────────────────────
@@ -320,133 +349,175 @@ namespace Mixtape
             _restore.Start();
         }
 
-        /// <summary>Clic droit sur l'icône : tout ce qu'on change souvent, en un clic.</summary>
-        private void BuildTrayMenu(Forms.ContextMenuStrip menu)
+        /// <summary>Le menu : ce qu'on change souvent en haut, le reste dans « Plus ». Refait après chaque réglage.</summary>
+        private List<MenuEntry> BuildMenu()
         {
             var st = Settings.Current;
-            menu.Items.Clear();
             var m = Player.Media;
-            menu.Items.Add(m.IsPlaying ? L.T("Pause") : L.T("Lecture"), null, (s, e) => m.PlayPause());
-            menu.Items.Add(L.T("Titre suivant"), null, (s, e) => m.Next());
-            menu.Items.Add(L.T("Titre précédent"), null, (s, e) => m.Previous());
-            if (m.Track != null && m.IsSpotify)
-                menu.Items.Add(Player.Liked == true ? L.T("Retirer de tes Titres likés") : L.T("Ajouter à tes Titres likés"),
-                    null, async (s, e) => await Player.ToggleLikeAsync());
-            menu.Items.Add(_full != null ? L.T("Quitter le plein écran") : L.T("Plein écran") + "   (Ctrl+Alt+Maj+F)",
-                null, (s, e) => ToggleFullScreen());
-            menu.Items.Add(new Forms.ToolStripSeparator());
+            var menu = new List<MenuEntry>();
 
-            // Source de la musique : automatique, ou un des services ouverts
-            var sources = new Forms.ToolStripMenuItem(L.T("Source de la musique"));
-            var keys = new System.Collections.Generic.List<string> { "auto" };
+            if (_availableUpdate != null)
+            {
+                menu.Add(MenuEntry.Do("\uE896", L.T("Nouvelle version disponible : ") + _availableUpdate, () => InstallUpdate(null)));
+                menu.Add(MenuEntry.Line());
+            }
+
+            // Lecture
+            menu.Add(MenuEntry.Title(m.Track != null ? m.Track.Title + "  ·  " + m.Track.Artist : L.T("Rien en lecture")));
+            var play = MenuEntry.Row(
+                Button("\uE892", L.T("Titre précédent"), m.Previous),
+                Button(m.IsPlaying ? "\uE769" : "\uE768", m.IsPlaying ? L.T("Pause") : L.T("Lecture"), m.PlayPause),
+                Button("\uE893", L.T("Titre suivant"), m.Next));
+            if (m.Track != null && m.IsSpotify)
+                play.Children.Add(new MenuEntry
+                {
+                    Glyph = Player.Liked == true ? "\uEB52" : "\uEB51",
+                    Text = Player.Liked == true ? L.T("Retirer de tes Titres likés") : L.T("Ajouter à tes Titres likés"),
+                    KeepOpen = true,
+                    Run = async () =>
+                    {
+                        var message = await Player.ToggleLikeAsync();   // « Connecte Spotify d'abord »…
+                        if (!string.IsNullOrEmpty(message)) SyncToast.Flash(message);
+                    },
+                });
+            menu.Add(play);
+            menu.Add(MenuEntry.Line());
+
+            menu.Add(MenuEntry.Do("\uE8D6", L.T("Mini-lecteur"), ShowMini));
+            if (m.IsSpotify) menu.Add(MenuEntry.Do("\uE721", L.T("Rechercher un son"), ShowSearch, HotKeyLabel));
+            menu.Add(MenuEntry.Do(_full != null ? "\uE73F" : "\uE740", _full != null ? L.T("Quitter le plein écran") : L.T("Plein écran"),
+                ToggleFullScreen, "Ctrl+Alt+Maj+F"));
+            menu.Add(MenuEntry.Do("\uE72D", L.T("Partager ce moment"), ShareMomentNow, enabled: m.Track != null));
+            menu.Add(MenuEntry.Line());
+
+            menu.Add(MenuEntry.Title(L.T("Apparence")));
+            menu.Add(MenuEntry.Sub("\uE8D2", L.T("Style des paroles"), Settings.LyricsStyleName(st.LyricsStyle),
+                Settings.LyricsStyles.Select(k => MenuEntry.Toggle(null, Settings.LyricsStyleName(k), st.LyricsStyle == k,
+                    () => { st.LyricsStyle = k; st.Save(); ApplyLyricsStyle(); })).ToList()));
+            menu.Add(MenuEntry.Sub("\uE790", L.T("Thème de couleur"), Themes.Title(st.ColorTheme),
+                Themes.All.Select(k => MenuEntry.Toggle(null, Themes.Title(k), st.ColorTheme == k,
+                    () => { st.ColorTheme = k; st.Save(); ApplyTheme(); })).ToList()));
+            menu.Add(MenuEntry.Toggle("\uE76E", L.T("Emojis avec les paroles"), st.EmojisEnabled,
+                () => { st.EmojisEnabled = !st.EmojisEnabled; st.Save(); ApplyLyricsStyle(); }));
+            menu.Add(MenuEntry.Toggle("\uE714", L.T("Clip en fond"), st.ClipEnabled,
+                () => { st.ClipEnabled = !st.ClipEnabled; st.Save(); ApplyClip(); }, enabled: !UI.Perf.Light));
+            menu.Add(SourceMenu());
+            var screens = Forms.Screen.AllScreens;
+            if (screens.Length > 1)
+            {
+                int current = Math.Min(st.ScreenIndex, screens.Length - 1);
+                menu.Add(MenuEntry.Sub("\uE7F4", L.T("Écran"), (current + 1).ToString(),
+                    screens.Select((_, i) => MenuEntry.Toggle(null, L.T("Écran") + " " + (i + 1), current == i,
+                        () => { st.ScreenIndex = i; st.Save(); ApplyWallpaper(true); })).ToList()));
+            }
+            menu.Add(MenuEntry.Line());
+
+            menu.Add(MenuEntry.Do("\uE713", L.T("Réglages"), () => ShowSettings()));
+            menu.Add(MenuEntry.Sub("\uE712", L.T("Plus"), null, MoreMenu()));
+            menu.Add(MenuEntry.Do("\uE7E8", L.T("Quitter Mixtape"), Quit));
+            return menu;
+        }
+
+        /// <summary>Un bouton de lecture : le menu reste ouvert.</summary>
+        private static MenuEntry Button(string glyph, string text, Action run) =>
+            new MenuEntry { Glyph = glyph, Text = text, KeepOpen = true, Run = () => { run(); return Task.CompletedTask; } };
+
+        /// <summary>Source de la musique : automatique, ou un des services ouverts.</summary>
+        private MenuEntry SourceMenu()
+        {
+            var st = Settings.Current;
+            var m = Player.Media;
+            var keys = new List<string> { "auto" };
             foreach (var k in m.AvailableSources()) if (!keys.Contains(k)) keys.Add(k);
             if (!keys.Contains("spotify")) keys.Insert(1, "spotify");
             var chosen = string.IsNullOrEmpty(st.Source) ? "auto" : st.Source;
             if (!keys.Contains(chosen)) keys.Add(chosen);
-            foreach (var key in keys)
+            return MenuEntry.Sub("\uEC4F", L.T("Source de la musique"), MediaSources.Name(chosen), keys.Select(k => new MenuEntry
             {
-                var k = key;
-                sources.DropDownItems.Add(new Forms.ToolStripMenuItem(MediaSources.Name(k), null, async (s, e) =>
-                {
-                    st.Source = k; st.Save();
-                    await m.ReselectAsync();
-                }) { Checked = chosen == k });
-            }
-            menu.Items.Add(sources);
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Mode démo"), null, async (s, e) => await m.SetDemoAsync(!m.Demo)) { Checked = m.Demo });
+                Text = MediaSources.Name(k),
+                Checked = chosen == k,
+                KeepOpen = true,
+                Run = async () => { st.Source = k; st.Save(); await m.ReselectAsync(); },
+            }).ToList());
+        }
 
-            var styles = new Forms.ToolStripMenuItem(L.T("Style des paroles"));
-            foreach (var key in Settings.LyricsStyles)
+        /// <summary>Sous-menu « Plus » : les réglages et outils moins courants.</summary>
+        private List<MenuEntry> MoreMenu()
+        {
+            var st = Settings.Current;
+            var m = Player.Media;
+            var more = new List<MenuEntry>
             {
-                var k = key;
-                styles.DropDownItems.Add(new Forms.ToolStripMenuItem(Settings.LyricsStyleName(key), null, (s, e) =>
-                {
-                    st.LyricsStyle = k; st.Save(); ApplyLyricsStyle();
-                }) { Checked = st.LyricsStyle == k });
-            }
-            menu.Items.Add(styles);
+                MenuEntry.Toggle("\uE771", L.T("Fond d'écran Mixtape"), st.WallpaperEnabled,
+                    () => { st.WallpaperEnabled = !st.WallpaperEnabled; st.Save(); ApplyWallpaper(); }),
+                MenuEntry.Toggle("\uE81E", L.T("Fond animé"), st.AnimatedBackground,
+                    () => { st.AnimatedBackground = !st.AnimatedBackground; st.Save(); ApplyAurora(); }, enabled: !UI.Perf.Light),
+                MenuEntry.Toggle("\uE706", L.T("Halo sur les bords"), st.EdgeGlow, () => { st.EdgeGlow = !st.EdgeGlow; st.Save(); }),
+                MenuEntry.Toggle("\uE823", L.T("Horloge derrière l'artiste"), st.DepthEnabled,
+                    () => { st.DepthEnabled = !st.DepthEnabled; st.Save(); ApplyDepth(); }, enabled: !UI.Perf.Light),
+                MenuEntry.Toggle("\uE8B9", L.T("Pochette 3D"), st.CoverEnabled,
+                    () => { st.CoverEnabled = !st.CoverEnabled; st.Save(); ApplyCover(); }),
+                new MenuEntry { Glyph = "\uE8B2", Text = L.T("Mode démo"), Checked = m.Demo, KeepOpen = true, Run = () => m.SetDemoAsync(!m.Demo) },
+            };
 
-            var themes = new Forms.ToolStripMenuItem(L.T("Thème de couleur"));
-            foreach (var key in Themes.All)
-            {
-                var k = key;
-                themes.DropDownItems.Add(new Forms.ToolStripMenuItem(Themes.Title(k), null, (s, e) =>
-                {
-                    st.ColorTheme = k; st.Save(); ApplyTheme();
-                }) { Checked = st.ColorTheme == k });
-            }
-            menu.Items.Add(themes);
-
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Emojis avec les paroles"), null, (s, e) =>
-            {
-                st.EmojisEnabled = !st.EmojisEnabled; st.Save(); ApplyLyricsStyle();
-            }) { Checked = st.EmojisEnabled });
-            // Un emoji qui n'a rien à voir avec le mot ? On le retire pour toujours
-            if (st.EmojisEnabled && Player.Lyrics?.Kind == LyricsKind.Synced && Player.Lyrics.Lines?.Count > 0)
-            {
-                var lines = Player.Lyrics.Lines;
-                double pos = Player.LyricsPosition;
-                int idx = lines.FindLastIndex(l => l.Time <= pos);
-                var remove = new Forms.ToolStripMenuItem(L.T("Retirer un emoji"));
-                var seen = new System.Collections.Generic.HashSet<string>();
-                foreach (var li in new[] { idx - 1, idx })
-                {
-                    if (li < 0 || li >= lines.Count) continue;
-                    var text = lines[li].Text;
-                    foreach (var pick in EmojiWords.Picks(text))
-                    {
-                        var word = EmojiWords.WordAt(pick.Index, text);
-                        if (string.IsNullOrEmpty(word) || !seen.Add(word.ToLowerInvariant())) continue;
-                        var w = word;
-                        remove.DropDownItems.Add(pick.Emoji + "  « " + w + " »", null, (s, e) =>
-                        {
-                            var key = EmojiWords.Block(w);
-                            if (key.Length > 0 && !st.EmojiBlocked.Contains(key)) { st.EmojiBlocked.Add(key); st.Save(); }
-                            ApplyLyricsStyle();
-                        });
-                    }
-                }
-                if (remove.DropDownItems.Count > 0) menu.Items.Add(remove);
-            }
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Halo sur les bords"), null, (s, e) =>
-            {
-                st.EdgeGlow = !st.EdgeGlow; st.Save();
-            }) { Checked = st.EdgeGlow });
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Horloge derrière l'artiste"), null, (s, e) =>
-            {
-                st.DepthEnabled = !st.DepthEnabled; st.Save(); ApplyDepth();
-            }) { Checked = st.DepthEnabled && !UI.Perf.Light, Enabled = !UI.Perf.Light });
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Pochette 3D"), null, (s, e) =>
-            {
-                st.CoverEnabled = !st.CoverEnabled; st.Save(); ApplyCover();
-            }) { Checked = st.CoverEnabled });
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Clip en fond"), null, (s, e) =>
-            {
-                st.ClipEnabled = !st.ClipEnabled; st.Save(); ApplyClip();
-            }) { Checked = st.ClipEnabled && !UI.Perf.Light, Enabled = !UI.Perf.Light });
-            if (st.ClipEnabled && MusicVideoService.PageFor(m.Track) != null)
-                menu.Items.Add(L.T("Ouvrir le clip dans Apple Music"), null, (s, e) => MusicVideoService.OpenPage(m.Track));
+            // Ce titre : son clip, ses emojis
+            var song = new List<MenuEntry>();
             if (m.Track != null && !m.Demo && !UI.Perf.Light)
             {
                 var track = m.Track;
-                menu.Items.Add(L.T("Choisir une vidéo pour ce titre…"), null, (s, e) => ChooseOwnClip(track));
+                song.Add(MenuEntry.Do("\uE8E5", L.T("Choisir une vidéo pour ce titre…"), () => ChooseOwnClip(track)));
                 if (OwnClips.Find(MusicVideoService.KeyFor(track)) != null)
-                    menu.Items.Add(L.T("Retirer ma vidéo"), null, (s, e) => RemoveOwnClip(track));
+                    song.Add(MenuEntry.Do("\uE711", L.T("Retirer ma vidéo"), () => RemoveOwnClip(track)));
             }
-            menu.Items.Add(new Forms.ToolStripSeparator());
+            if (st.ClipEnabled && MusicVideoService.PageFor(m.Track) != null)
+                song.Add(MenuEntry.Do("\uE8A7", L.T("Ouvrir le clip dans Apple Music"), () => MusicVideoService.OpenPage(m.Track)));
+            var emojis = EmojisToRemove();
+            if (emojis.Count > 0) song.Add(MenuEntry.Sub("\uE76E", L.T("Retirer un emoji"), null, emojis));
+            if (song.Count > 0)
+            {
+                more.Add(MenuEntry.Line());
+                more.AddRange(song);
+            }
 
-            menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
-            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Partager ce moment"), null, (s, e) => ShareMomentNow()) { Enabled = m.Track != null });
-            var report = new Forms.ToolStripMenuItem(L.T("Signaler un bug"));
-            report.DropDownItems.Add(L.T("Signaler un bug…"), null, (s, e) => ReportBug(BugReport.Kinds.Bug));
+            more.Add(MenuEntry.Line());
+            more.Add(MenuEntry.Do("\uEBE8", L.T("Signaler un bug…"), () => ReportBug(BugReport.Kinds.Bug)));
             if (m.Track != null && Player.Lyrics?.Kind == LyricsKind.Synced)
-                report.DropDownItems.Add(L.T("Paroles décalées sur ce titre…"), null, (s, e) => ReportBug(BugReport.Kinds.LyricsOffset));
-            report.DropDownItems.Add(L.T("Ouvrir le dossier du journal"), null, (s, e) => OpenLogFolder());
-            menu.Items.Add(report);
-            if (m.IsSpotify) menu.Items.Add(L.T("Rechercher un son"), null, (s, e) => ShowSearch());
-            menu.Items.Add(L.T("Réglages"), null, (s, e) => ShowSettings());
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add(L.T("Quitter Mixtape"), null, (s, e) => Quit());
+                more.Add(MenuEntry.Do("\uE916", L.T("Paroles décalées sur ce titre…"), () => ReportBug(BugReport.Kinds.LyricsOffset)));
+            more.Add(MenuEntry.Do("\uE8B7", L.T("Ouvrir le dossier du journal"), OpenLogFolder));
+            more.Add(MenuEntry.Line());
+            more.Add(MenuEntry.Do("\uE74D", L.T("Désinstaller Mixtape"), () => Uninstaller.ConfirmAndRun()));
+            return more;
+        }
+
+        /// <summary>Un emoji qui n'a rien à voir avec le mot ? Ceux des deux dernières lignes, à retirer pour toujours.</summary>
+        private List<MenuEntry> EmojisToRemove()
+        {
+            var list = new List<MenuEntry>();
+            var st = Settings.Current;
+            var lines = Player.Lyrics?.Lines;
+            if (!st.EmojisEnabled || Player.Lyrics?.Kind != LyricsKind.Synced || lines == null || lines.Count == 0) return list;
+            double pos = Player.LyricsPosition;
+            int idx = lines.FindLastIndex(l => l.Time <= pos);
+            var seen = new HashSet<string>();
+            foreach (var li in new[] { idx - 1, idx })
+            {
+                if (li < 0 || li >= lines.Count) continue;
+                var text = lines[li].Text;
+                foreach (var pick in EmojiWords.Picks(text))
+                {
+                    var word = EmojiWords.WordAt(pick.Index, text);
+                    if (string.IsNullOrEmpty(word) || !seen.Add(word.ToLowerInvariant())) continue;
+                    var remove = MenuEntry.Do(null, "« " + word + " »", () =>
+                    {
+                        var key = EmojiWords.Block(word);
+                        if (key.Length > 0 && !st.EmojiBlocked.Contains(key)) { st.EmojiBlocked.Add(key); st.Save(); }
+                        ApplyLyricsStyle();
+                    });
+                    remove.Emoji = pick.Emoji;
+                    list.Add(remove);
+                }
+            }
+            return list;
         }
 
         public void ApplyLyricsStyle()
@@ -666,7 +737,7 @@ namespace Mixtape
                 Forms.ToolTipIcon.Info);
         }
 
-        // ── Quitter, redémarrer, désinstaller ──────────────────────
+        // ── Quitter, redémarrer ──────────────────────
 
         public void Quit()
         {
@@ -686,16 +757,6 @@ namespace Mixtape
         public void Restart()
         {
             try { Process.Start(new ProcessStartInfo(Environment.ProcessPath, "--restart") { UseShellExecute = true }); } catch { }
-            Quit();
-        }
-
-        public void AskUninstall()
-        {
-            var r = MessageBox.Show(
-                L.T("Désinstaller Mixtape ? L'app, l'économiseur d'écran et tes réglages seront supprimés."),
-                "Mixtape", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (r != MessageBoxResult.Yes) return;
-            Native.Uninstall();
             Quit();
         }
     }

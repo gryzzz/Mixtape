@@ -254,6 +254,8 @@ namespace Mixtape.Tests
             Check(!EmojiWords.Picks("elle pleure car il est parti").Any(p => p.Emoji == "🚗"), "« car » en français : pas de voiture");
             Check(EmojiWords.Picks("monkey").Count == 0 && EmojiWords.Picks("the black one").Count == 0, "mots qui peuvent viser une personne : aucun emoji");
             Check(EmojiWords.Motion("❤️") == EmojiMotion.Beat && EmojiWords.Motion("🚗") == EmojiMotion.Drive && EmojiWords.Motion("🥖") == EmojiMotion.Pop, "mouvement selon l'emoji");
+            foreach (var line in new[] { "vous êtes comme ça", "never mind what they told you", "the way that you are", "het is echt niet zo", "bouffon" })
+                Check(EmojiWords.Picks(line).All(p => p.Emoji == "♾️"), "« " + line + " » : pas de faux emoji");
             Check(EmojiWords.Picks("rebeu").Count == 0 && EmojiWords.Picks("les rebeus").Count == 0, "mot ethnique : aucun emoji");
             Check(First("no cap") == "🧢", "cap → 🧢");
             Check(First("ik moet gaan") == null, "néerlandais « moet » : pas de champagne");
@@ -621,6 +623,24 @@ namespace Mixtape.Tests
                 Check(ScreenPlace.Bottom(second, 350, 900, 12, false).Y == 100, "fenêtre trop haute : le haut reste visible");
             }
             {
+                System.Drawing.Rectangle At(int px, int py) => new System.Drawing.Rectangle(px, py, 0, 0);
+                var area = new System.Drawing.Rectangle(0, 0, 1920, 1040);
+                Check(MenuPlace.Corner(area, At(1700, 1060), 300, 500, 8) == (1550, 532), "menu : au-dessus de l'icône, jamais sur la barre des tâches");
+                Check(MenuPlace.Corner(area, At(1910, 1060), 300, 500, 8).X == 1612, "menu : ne dépasse pas à droite");
+                Check(MenuPlace.Corner(new System.Drawing.Rectangle(0, 40, 1920, 1040), At(1700, 20), 300, 500, 8) == (1550, 48), "menu : barre des tâches en haut, il s'ouvre dessous");
+                Check(MenuPlace.Corner(new System.Drawing.Rectangle(-1280, 0, 1280, 984), At(-5, 1000), 450, 700, 12) == (-462, 272), "menu : écran de gauche agrandi");
+                Check(MenuPlace.Corner(area, At(1700, 1060), 300, 1200, 8).Y == 8, "menu trop grand : le haut reste visible");
+            }
+            {
+                // un titre de page, trois boutons côte à côte, puis deux lignes
+                var lines = new[] { 0, 1, 1, 1, 2, 3 };
+                Check(MenuNav.Vertical(lines, -1, 1) == 0 && MenuNav.Vertical(lines, -1, -1) == 5, "menu : première flèche");
+                Check(MenuNav.Vertical(lines, 2, 1) == 4 && MenuNav.Vertical(lines, 4, -1) == 1, "menu : haut et bas sautent toute la rangée de boutons");
+                Check(MenuNav.Vertical(lines, 5, 1) == 0 && MenuNav.Vertical(lines, 0, -1) == 5, "menu : la sélection fait le tour");
+                Check(MenuNav.Beside(lines, 1, 1) == 2 && MenuNav.Beside(lines, 3, 1) == 3 && MenuNav.Beside(lines, 4, -1) == 4, "menu : gauche et droite restent sur la rangée");
+                Check(MenuNav.Vertical(new int[0], -1, 1) == -1 && MenuNav.Vertical(new[] { 7 }, 0, 1) == 0, "menu : vide ou une seule ligne");
+            }
+            {
                 var np = new object[] { new object(), new object() };
                 var player = new NowPlaying();
                 var red = new[] { System.Windows.Media.Colors.Red };
@@ -630,6 +650,10 @@ namespace Mixtape.Tests
                 player.ShareClipColors(np[0], null);
                 Check(player.SceneColors == null, "clip parti : retour aux couleurs de la pochette");
             }
+            Check(Uninstaller.PathOf("\"C:\\Users\\a b\\Desktop\\Mixtape\\unins000.exe\" /x") == "C:\\Users\\a b\\Desktop\\Mixtape\\unins000.exe", "désinstalleur : chemin entre guillemets");
+            Check(Uninstaller.PathOf("C:\\Mixtape\\unins001.exe") == "C:\\Mixtape\\unins001.exe", "désinstalleur : chemin sans guillemets");
+            Check(Uninstaller.PathOf("C:\\Windows\\cmd.exe") == null && Uninstaller.PathOf("unins000.exe") == null && Uninstaller.PathOf(null) == null, "désinstalleur : rien d'autre n'est lancé");
+            Check(Uninstaller.IsScoop(@"C:\Users\a\scoop\apps\mixtape\current\Mixtape.exe") && !Uninstaller.IsScoop(@"C:\Users\a\AppData\Local\Programs\Mixtape\Mixtape.exe"), "version Scoop reconnue");
             Check(LikedSongs.PageUrl("youtubemusic") != null && LikedSongs.PageUrl("applemusic") == null, "page des likes selon le service");
             Check(RateLimit.Seconds("0") == 1 && RateLimit.Seconds("999999") == 86400, "limite Spotify : attente bornée");
             Check(RateLimit.Label(42) == "42 s" && RateLimit.Label(61) == "2 min" && RateLimit.Label(7000) == "2 h", "limite Spotify : durée lisible");

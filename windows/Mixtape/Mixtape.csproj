@@ -14,9 +14,14 @@
     <StartupObject>Mixtape.Program</StartupObject>
     <ApplicationIcon>mixtape.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>4.1.0</Version>
+    <Version>4.2.0</Version>
     <Product>Mixtape</Product>
-    <Company>Mixtape</Company>
+    <Company>Mixtape (gryzzz)</Company>
+    <!-- « Description du fichier » dans Windows (Propriétés, Gestionnaire des tâches) -->
+    <AssemblyTitle>Mixtape</AssemblyTitle>
+    <Description>Fond d'écran et paroles animés pour ta musique</Description>
+    <Copyright>© 2026 gryzzz et contributeurs, licence MIT</Copyright>
+    <PackageProjectUrl>https://github.com/gryzzz/mixtape</PackageProjectUrl>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <NoWarn>CA1416;CS4014</NoWarn>
   </PropertyGroup>

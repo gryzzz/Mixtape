@@ -50,7 +50,7 @@ jobs:
           --self-contained true
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
+          -p:EnableCompressionInSingleFile=false
           -p:Version=${{ env.MIXTAPE_VERSION }}
           -o windows/publish
       - name: Fabriquer l'installateur
@@ -88,6 +88,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Empreintes SHA-256 (pour vérifier un téléchargement)
+        id: sha
+        if: steps.v.outputs.publish == 'true'
+        run: |
+          echo "mac=$(sha256sum dist/Mixtape-Mac.dmg | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "win=$(sha256sum dist/Mixtape-Windows-Setup.exe | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         if: steps.v.outputs.publish == 'true'
         with:
@@ -104,6 +110,12 @@ jobs:
             - **Windows** (10 ou 11) : `Mixtape-Windows-Setup.exe`
 
             Marche avec Spotify, Apple Music et les lecteurs web (YouTube Music, Deezer…) ; sur Windows, avec presque toutes les apps de musique. Le guide d'installation est dans le [README](https://github.com/gryzzz/mixtape#install).
+
+            ## SHA-256
+            ```
+            ${{ steps.sha.outputs.mac }}  Mixtape-Mac.dmg
+            ${{ steps.sha.outputs.win }}  Mixtape-Windows-Setup.exe
+            ```
       - name: Mettre à jour Homebrew, Scoop et winget
         # Le commit ne touche pas VERSION (donc pas de nouvelle version) et un push fait
         # avec GITHUB_TOKEN ne relance pas de workflow : pas de boucle.

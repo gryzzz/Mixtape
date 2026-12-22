@@ -130,15 +130,18 @@ winget (`winget install gryzzz.Mixtape`) arrive bientôt.
 
 **Ou à la main :**
 1. Télécharge **`Mixtape-Windows-Setup.exe`** depuis la [dernière version](https://github.com/gryzzz/mixtape/releases/latest).
-2. Si Edge dit que le fichier « n'est pas fréquemment téléchargé », clique sur **…** puis **Conserver**.
-3. Lance-le. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis sur **Exécuter quand même**. L'app n'est pas signée.
-4. Les écrans d'accueil te guident pour le reste.
+2. Ouvre-le : l'installation se fait toute seule, sans rien choisir. Mixtape s'ouvre à la fin.
+3. Mets de la musique : ton fond d'écran la suit. L'icône Mixtape est près de l'horloge (clique sur **^** si elle est cachée).
+
+**Pourquoi Windows affiche un avertissement ?** Mixtape est jeune et n'a pas encore de signature numérique : Windows ne connaît pas son éditeur et le dit. Le code est public et chaque version est fabriquée par GitHub à partir de ce code. Ne continue que si le fichier vient bien de la page de ce projet : dans Edge, **…** › **Conserver** ; puis **Informations complémentaires** › **Exécuter quand même**.
+
+**Désinstaller** : clic droit sur l'icône Mixtape › **Plus** › **Désinstaller Mixtape**, ou Paramètres Windows › Applications.
 
 **Le fond d'écran ne s'affiche pas sur Windows ?** Double-clique sur l'icône Mixtape : les réglages s'ouvrent et le fond d'écran est remis en place. Si ça ne suffit pas, ouvre un ticket avec le fichier `%APPDATA%\Mixtape\journal.txt` (il ne contient rien de personnel).
 
 **D'où viennent les clips ?** De l'[iTunes Search API](https://performance-partners.apple.com/search-api), publique et documentée par Apple : quand un titre a un clip officiel dans le catalogue Apple Music, Mixtape montre son extrait officiel de 30 s, muet et en boucle, à la place de la pochette floue (avec la mention « Extrait du clip · Apple Music », et clic droit › *Ouvrir le clip dans Apple Music*). Seulement un clip du même artiste et du même titre : l'officiel d'abord, une version live s'il n'y a rien d'autre, jamais une lyric video. Pas de clip ? Mets le tien dans le dossier « Mes clips » (Réglages), nommé « Artiste - Titre », ou choisis une vidéo pour ce titre. Les Canvas de Spotify et les pochettes animées d'Apple Music ne sont pas accessibles aux autres apps : Mixtape ne les utilise pas. Les vidéos sont gardées en cache (300 Mo au plus). Pour le couper : *Clip en fond* ; il est coupé sur batterie avec le mode économie, et avec *Horloge derrière l'artiste*.
 
-Pour désinstaller : bouton **Désinstaller** dans le mini-lecteur, ou par la liste des applications du système.
+Pour désinstaller sur Mac : bouton **Désinstaller** dans le mini-lecteur.
 
 ## La recherche (facultatif)
 

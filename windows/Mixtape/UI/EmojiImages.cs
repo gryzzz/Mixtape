@@ -103,7 +103,8 @@ namespace Mixtape.UI
 
         /// <summary>Emojis dessinés tournés vers la gauche : retournés quand ils roulent vers la droite.</summary>
         private static readonly HashSet<string> FacingLeft = new HashSet<string>
-            { "🚗", "🏎", "🚙", "🚕", "🚓", "🚑", "🚒", "🚌", "🚚", "🚛", "🚜", "🛻", "🚲", "🛵", "🏍", "🛴", "🐎", "🏇" };
+            { "🚗", "🏎", "🚙", "🚕", "🚓", "🚑", "🚒", "🚌", "🚚", "🚛", "🚜", "🛻", "🚲", "🛵", "🏍", "🛴", "🐎", "🏇",
+              "🏃", "🚶", "🚴", "🚢", "🚤", "🛥", "⛵", "🚁" };
 
         public EmojiBurst(string emoji, double size, int side, double rise)
         {

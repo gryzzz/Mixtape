@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using Mixtape.Core;
@@ -10,6 +11,12 @@ namespace Mixtape
 {
     public static class Program
     {
+        // Nom gardé des anciennes versions : relancer pendant une mise à jour marche encore
+        public const string SecondLaunchSignal = "Mixtape.ShowSettings";
+
+        [DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int processId);
+
         [STAThread]
         public static int Main(string[] args)
         {
@@ -58,10 +65,11 @@ namespace Mixtape
             }
             if (!created)
             {
-                // Mixtape tourne déjà : on lui demande d'ouvrir ses réglages au lieu de ne rien faire
+                // Mixtape tourne déjà : on lui demande d'ouvrir son mini-lecteur au lieu de ne rien faire
                 try
                 {
-                    using var show = EventWaitHandle.OpenExisting("Mixtape.ShowSettings");
+                    AllowSetForegroundWindow(-1);   // -1 : l'autre Mixtape a le droit de passer devant
+                    using var show = EventWaitHandle.OpenExisting(SecondLaunchSignal);
                     show.Set();
                 }
                 catch { }

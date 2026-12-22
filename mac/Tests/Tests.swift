@@ -248,6 +248,9 @@ enum MixtapeTests {
         check(EmojiWords.picks("monkey").isEmpty && EmojiWords.picks("the black one").isEmpty, "mots qui peuvent viser une personne : aucun emoji")
         check(EmojiWords.byLanguage.values.allSatisfy { $0.count > 800 }, "listes par langue bien lues", "\(EmojiWords.byLanguage.mapValues(\.count))")
         check(EmojiWords.motion("❤️") == .beat && EmojiWords.motion("🚗") == .drive && EmojiWords.motion("🥖") == .pop, "mouvement selon l'emoji")
+        for line in ["vous êtes comme ça", "never mind what they told you", "the way that you are", "het is echt niet zo", "bouffon"] {
+            check(EmojiWords.picks(line).allSatisfy { $0.emoji == "♾️" }, "« \(line) » : pas de faux emoji", "\(EmojiWords.picks(line))")
+        }
         check(EmojiWords.picks("rebeu").isEmpty && EmojiWords.picks("les rebeus").isEmpty, "mot ethnique : aucun emoji")
         check(first("no cap") == "🧢", "cap → 🧢", first("no cap") ?? "nil")
         check(first("ik moet gaan") == nil, "néerlandais « moet » : pas de champagne", first("ik moet gaan") ?? "nil")

@@ -3,15 +3,15 @@
 🥰	lieveling lievelingetje schattig schattige schatteboutje knuffelig dierbaar dierbare
 💕	samen tweetjes koppel koppeltje stelletje relatie romantiek romantisch romantische
 😍	mooi mooie mooier mooist mooiste prachtig prachtige beeldschoon beeldschone knap knappe schoonheid verlangen verlangens verlang verlangt bewonder bewondert verleiden verleidt verleid verleiding verleidelijk
-😘	kus kusje kusjes zoen zoentje zoentjes zoenen zoent gezoend gekust
-💋	lippen lippenstift
+😘	kus kusje kusjes zoen zoentje zoentjes zoenen zoent gezoend
+💋	lippen lippenstift kuste gekust
 🤗	knuffel knuffels knuffelen knuffelt omhels omhelst omhelzing armen omarm omarmt omarmen
-💍	trouw trouwen trouwt getrouwd trouwring ring ringen verloofd verloving bruiloft huwelijk
+💍	trouw trouwt getrouwd trouwring ring ringen verloofd verloving bruiloft huwelijk
 👰	bruid bruidje bruidsjurk
 🤵	bruidegom smoking
-😭	huilen huil huilt huilde huilden gehuild huilbui traan tranen traantje traantjes jank janken jankt gejankt snik snikken snikt snikte
+😭	huilen huil huilt huilde huilden gehuild huilbui traan tranen traantje traantjes jank janken jankt gejankt snik snikken snikt snikte huilend
 😢	verdriet verdrietig verdrietige bedroefd triest treurig treuren treurt droevig droevige heimwee
-🥀	eenzaam eenzame eenzaamheid alleen verwelkt verwelkte verlaten
+🥀	eenzaam eenzame eenzaamheid verwelkt verwelkte verlaten
 🩹	pijn pijnen pijntje litteken littekens wond wonden gewond pleister pleisters genezen geneest genees
 🤒	ziek zieke zieken ziekte ziektes koorts koortsig griep verkouden
 🤕	hoofdpijn kater
@@ -69,7 +69,7 @@
 🌪️	storm stormen stormt stormde stormachtig wervelwind orkaan tornado chaos wervelstorm
 💨	wind winden windje waai waait waaien waaide briesje bries rook roken rookt rookte gerookt rookwolk
 ☁️	wolk wolken wolkje wolkjes hemel hemels hemelse lucht luchten bewolkt
-🌫️	mist mistig mistige nevel
+🌫️	mistig mistige nevel
 ❄️	sneeuw sneeuwt sneeuwen sneeuwde sneeuwvlok sneeuwvlokken winter winters kou koud koude kouder
 🥶	bevroren bevries bevriest bevriezen ijskoud ijskoude vries vriest vriezen kippenvel rillen ril rilt rillingen
 ⛄	sneeuwman sneeuwpop
@@ -89,7 +89,7 @@
 🌌	sterrenstelsel melkweg kosmos
 🌍	wereld werelden wereldje wereldwijd aarde wereldbol wereldreis
 🌊	zee zeeen golf golven golfje oceaan oceanen zeewater zeelucht branding eb vloed
-🏖️	strand stranden strandje zandstrand vakantie vakanties zonvakantie
+🏖️	strand stranden strandje zandstrand vakantie vakanties zonvakantie kust
 🏝️	eiland eilanden eilandje
 🐚	schelp schelpen schelpje schelpjes
 🏊	zwem zwemmen zwemt zwom gezwommen zwembad zwembaden zwembadje
@@ -135,9 +135,8 @@
 🐀	rat ratten verklikker verlinkt verlink verlinken verlinker
 🐭	muis muizen muisje
 🐰	konijn konijnen konijntje konijntjes hazen
-🐷	varken varkens varkentje
-🐮	koe koeien koetje
-🐑	schaap schapen schaapje schaapjes lam lammetje
+🐮	koetje
+🐑	schaap schapen schaapje schaapjes lammetje
 🐐	geit geiten goat
 🐔	kippetje kippetjes
 🐓	haan hanen
@@ -193,7 +192,7 @@
 💃	danseres danseressen salsa heupen
 🪩	disco discobal club clubs discotheek
 🎉	feest feesten feestje feestjes feestbeest feestdag vieren viert gevierd hoera fissa fissas carnaval knalfeest
-🎂	verjaardag verjaardagen jarig jarige taart taarten taartje
+🎂	verjaardag verjaardagen jarig taart taarten taartje
 🎈	ballon ballonnen ballonnetje
 🎁	cadeau cadeaus cadeautje cadeautjes verrassing verrassingen verras verrast verrassen
 🎄	kerst kerstmis kerstboom kerstfeest kerstavond kerstdag
@@ -201,16 +200,16 @@
 🎃	halloween pompoen
 🥂	proost proosten toost toosten toast glas glazen glaasje
 🍾	champagne fles flessen flesje flesjes kurk kurken
-🍺	bier biertje biertjes bieren pils pilsje pilsjes pint pintje pintjes
+🍺	bier biertje biertjes bieren pils pilsje pilsjes pint pintje pintjes kroeg
 🍷	wijn wijntje wijntjes wijnen
 🍹	cocktail cocktails mojito rietje
-🥃	whisky whiskey wodka vodka rum jenever borrel borrels borrelen shotje shotjes alcohol
-🥴	dronken zatte bezopen aangeschoten teut wazig duizelig tipsy
-🥤	drink drinken drinkt dronk gedronken drankje drankjes drank cola limonade dorst dorstig
+🥃	whisky whiskey wodka vodka rum jenever borrel borrels borrelen shotje shotjes alcohol dronk dronken gedronken
+🥴	zatte bezopen aangeschoten teut wazig duizelig tipsy
+🥤	drink drinken drinkt drankje drankjes drank cola limonade dorst dorstig
 ☕	koffie bakkie espresso cappuccino cafe
 🍵	thee theetje
 🥛	melk
-🍔	eten eet honger hongerig burger burgers hamburger hamburgers restaurant smullen
+🍔	eten eet honger hongerig burger burgers hamburger hamburgers restaurant smullen gegeten
 🍽️	diner dineren ontbijt ontbijtje borden lunch lunchen tafel
 🍕	pizza pizzas
 🍟	friet frieten frietjes patat patatje frituur
@@ -235,7 +234,6 @@
 🍓	aardbei aardbeien
 🍒	kers kersen
 🍎	appel appels
-🍌	banaan bananen
 🍋	citroen citroenen zuur zure
 🍊	sinaasappel sinaasappels mandarijn
 🍉	watermeloen meloen
@@ -271,7 +269,7 @@
 ⚔️	oorlog oorlogen strijd strijden strijdt strijder strijders gestreden zwaard zwaarden ridder ridders
 🛡️	bescherm beschermen beschermt beschermd beschermer schild
 🎯	doel doelen doelwit mikken
-🎮	spel spelen speel speelt speelde speelden gespeeld spelletje spelletjes playstation gamen gamer
+🎮	spel speelde speelden spelletje spelletjes playstation gamen gamer
 🎲	dobbelen dobbelsteen dobbelstenen gokje
 🎰	gok gokken gokt gegokt gokker casino jackpot loterij
 🃏	joker kaarten kaartspel pokeren poker
@@ -297,7 +295,7 @@
 💼	werk werken werkt werkte gewerkt werkdag baan baas bazen kantoor zaken
 ⛏️	hosselen hossel hosselt gehosseld ploeteren zwoegen
 💡	lamp lampen lampje lampjes lichtjes idee ideeen lantaarn lantaarns neonlicht
-🔦	zaklamp donker donkere donkerte duister duisternis duistere
+🔦	zaklamp donkerte duister duisternis duistere
 👀	ogen oog oogje oogjes kijkt keken gekeken blikken blikte staar staren staarde
 👂	oor oren hoor horen hoort hoorde hoorden gehoord
 👃	neus parfum geur geuren ruik ruiken ruikt
@@ -307,7 +305,7 @@
 💇	kapper kapsel krullen vlechten
 💅	nagels nagellak
 💄	mascara opgemaakt
-🧔	baard snor
+🧔	baard
 ✋	hand handen handje handjes stop stoppen stopt stopte gestopt
 👆	vinger vingers vingertje
 👏	applaus klapte applaudisseren
@@ -320,7 +318,7 @@
 👵	oma omas grootmoeder
 👴	opa opas grootvader bejaard
 👶	baby babys kind kinderen kindje kindjes kleintje kleintjes dochter dochters zoon zonen zoontje dochtertje
-👧	meisje meisjes meiden meid meisie chick chicks chickie chickies
+👧	meisje meisjes meiden meid meisie
 👦	jongen jongens jongetje boy boys
 🧸	knuffelbeer teddy speelgoed poppetje
 🏠	osso ossos huis huizen huisje huisjes thuis woning dak daken thuiskomen woonkamer
@@ -331,12 +329,12 @@
 ⛓️	gevangenis bajes cel cellen tralies handboei handboeien ketting kettingen kettinkje
 🏚️	trappenhuis portiek ruine
 🪑	stoel stoelen kruk
-🛋️	sofa zetel
+🛋️	sofa zetel bank
 🚿	douche douchen doucht
-🛁	badkuip
+🛁	badkuip bad
 🧼	zeep wassen
 🪞	spiegel spiegels spiegelbeeld spiegeltje
-🪜	ladder ladders
+🪜	ladder ladders trap trappen
 🧱	muur muren baksteen
 🏙️	stad steden stadje straat straten straatje buurt buurten buurtje wijk wijken flats skyline wolkenkrabber stoep stoeprand
 🏘️	dorp dorpen dorpje
@@ -348,7 +346,7 @@
 🎢	achtbaan
 🎪	circus
 🤡	clown clowns grappenmaker
-🚗	auto autos autootje rijd rijden rijdt reed gereden wagen wagens bijrijder snelweg waggie waggies bolide
+🚗	auto autos autootje rijd rijden rijdt gereden wagen wagens bijrijder snelweg waggie waggies bolide
 🏎️	snel snelle sneller snelheid gasgeven race racen racet racewagen
 🏍️	motor motoren scooter scooters brommer brommers
 🚲	fiets fietsen fietst fietste gefietst fietsje fietspad
@@ -365,7 +363,7 @@
 ✈️	reis reizen reist reisde gereisd reisje reiziger vliegtuig vliegtuigen vliegveld luchthaven piloot landing paspoort
 🧳	koffer koffers bagage rugzak
 🚁	helikopter
-🚨	politie wout wouten popo juten agent agenten sirene sirenes zwaailicht scotoe scotoes alarm flikken
+🚨	politie wout wouten popo agent agenten sirene sirenes zwaailicht scotoe scotoes alarm flikken
 🚒	brandweer
 🚑	ambulance ziekenhuis ziekenwagen
 👨‍⚕️	dokter dokters arts
@@ -390,13 +388,13 @@
 ⌚	horloge horloges rolex pols
 ⏰	klok klokje wekker wekkers tikt tikken tiktok uurtje uurtjes
 ⏳	tijden wachtte gewacht seconden minuut minuten minuutje moment momenten momentje
-📅	dagje weken maand maanden jaar jaren kalender maandag dinsdag woensdag donderdag vrijdag zaterdag zondag
+📅	dagje kalender maandag dinsdag woensdag donderdag vrijdag zaterdag zondag
 ♾️	eeuwig eeuwige eeuwigheid oneindig oneindige onsterfelijk voorgoed eindeloos eindeloze
-🔙	terug verleden herinner herinneren herinnert herinnering herinneringen
+🔙	herinnert
 🔝	toppers topper
 📈	stijg stijgen stijgt succes succesvol omhoog
 📉	daal dalen daalt
-💯	echt echte waarheid wollah wallah ewa
+💯	waarheid
 🧿	jaloers jaloezie jaloerse afgunst
 💩	poep drol
 🚬	sigaret sigaretten peuk peuken peukje peukjes shaggie
@@ -414,7 +412,6 @@
 🗑️	vuilnis vuilnisbak prullenbak
 🏳️	opgeven overgeven overgave opgegeven
 🚩	vlag vlaggen
-🤷	misschien
 💫	duizel duizelt draai draaien draait draaide
 🌀	spiraal draaikolk
 🤸	spring springen springt sprong sprongen gesprongen
@@ -425,3 +422,6 @@
 👨‍🍳	kok
 🧘	rustig rustige rust kalm kalmte adem ademen ademt ademhaling
 🫀	hartslag polsslag bonst bonzen bonkt
+💭	herinner herinnering herinneringen nostalgie
+🇬🇧	engels
+😋	lekker lekkere

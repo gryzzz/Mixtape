@@ -3,16 +3,16 @@
 💔	rupture brisé brisée brisés brisées briser
 💘	cupidon séduire séduit séduite séduis
 ❤️‍🔥	passion désir désirs passionné passionnée
-😭	pleurer pleure pleures pleurent pleurais pleurait pleurez pleurerai pleurera pleurs larme larmes sanglot sanglots chialer chiale chiales chialait
+😭	pleurer pleure pleures pleurent pleurais pleurait pleurez pleurerai pleurera pleurs larme larmes sanglot sanglots chialer chiale chiales chialait pleurons pleuraient sanglote
 😢	triste tristes tristesse chagrin chagrins mélancolie mélancolique malheureux malheureuse malheur malheurs
 😊	sourire sourires sourit sourient souriais souriait sourira souriant souriante joie joies heureux heureuse heureuses bonheur content contente contents joyeux joyeuse
-😂	rire rires rit rient riait riais rigoler rigole rigoles rigolait marrant mdr lol ptdr drôle blague blagues
+😂	rire rires rit rient riait riais rigoler rigole rigoles rigolait marrant mdr lol ptdr drôle blague blagues rions
 😍	belle belles beauté beautés jolie jolies joli magnifique magnifiques sublime mignonne mignon ravissante
-😘	embrasser embrasse embrasses embrassait embrassée bise bises
-💋	baiser baisers bisou bisous lèvres lèvre bouche bouches
+😘	embrasser embrasses bise bises
+💋	baisers bisou bisous lèvres lèvre bouche bouches embrassait embrassais embrassent embrassé embrassée
 🤗	câlin câlins
 🫂	étreinte enlacer enlace enlacés enlacée
-😴	dormir dors dort dorment dormais dormait dormi dormira sommeil endormi endormie endormir sieste dodo insomnie insomnies
+😴	dormir dors dort dorment dormais dormait dormi dormira sommeil endormi endormie endormir sieste dodo insomnie insomnies dormirai
 💤	rêve rêves rêver rêvent rêvais rêvait rêveur rêveuse rêvons rêverai ronfle ronfler
 😡	colère colères énervé énervée énerver énerves fâché fâchée fâcher furieux furieuse fureur
 😤	rage rages haine haines seum
@@ -24,12 +24,12 @@
 😎	tranquille style stylée stylés
 😇	ange anges angélique auréole paradis
 😈	diable diables démon démons enfer satan diabolique
-🤥	mentir mens ment mentent mentait menti menteur menteuse menteurs mensonge mensonges mytho
-🤫	secret secrets silence silences silencieux chut discret discrète
-🤔	réfléchir réfléchis réfléchit penser penses pensais pensait pensée pensées
+🤥	mentir mens ment mentent mentait menti menteur menteuse menteurs mensonge mensonges mytho mentais
+🤫	secret secrets silence silences silencieux chut discret discrète murmure murmurer murmures chuchote
+🤔	réfléchir réfléchis réfléchit penser pensais pensait pensée
 🤯	folie folies fou folle fous folles dingue
 🤪	délire délires délirer délirait
-🤡	clown clowns bouffon
+🤡	clown clowns
 🤒	malade malades fièvre maladie maladies
 🤕	blessure blessures blessé blessée blessés blesser blessent
 🩹	cicatrice cicatrices cicatriser pansement pansements
@@ -38,7 +38,6 @@
 🥵	chaleur chaleurs transpirer transpire sueur sueurs
 🥶	glacé glacée glacial frigorifié gelé gelée geler
 🥱	ennui ennuie ennuyer fatigue fatiguée fatigués
-🤑	cupide radin
 🥳	anniversaire anniversaires youpi hourra
 🤠	cowboy cowboys western
 👻	fantôme fantômes hanter hante hantée
@@ -50,13 +49,13 @@
 🤖	robot robots
 🧛	vampire vampires
 🧟	zombie zombies
-🧜	sirènes
+🧜	sirènes sirène
 🧚	fée fées
 🧞	génie
 🧙	sorcier sorciers sorcière sorcières sortilège
 🦸	héros héroïne superhéros
 🦹	vilain méchant méchants méchante
-🔥	feu feux flamme flammes brûler brûle brûles brûlent brûlait brûlée brûlera incendie incendies enflammer enflamme braise braises chaud chaude chauds
+🔥	feu feux flamme flammes brûler brûle brûles brûlent brûlait brûlée brûlera incendie incendies enflammer enflamme braise braises chaud chaude chauds brûlerai brûlais
 💥	explosion explosions exploser explose explosent boum
 💣	bombe bombes dynamite grenade grenades
 💡	lampe lampes ampoule idée idées
@@ -73,16 +72,16 @@
 🌧️	pluie pluies pleut pleuvait pleuvoir pleuvra averse averses
 ⛈️	orage orages tempête tempêtes tonnerre
 ⚡	éclair éclairs foudre électrique électricité
-🌪️	tornade tornades ouragan ouragans tourbillon cyclone chaos bordel
+🌪️	tornade tornades ouragan ouragans tourbillon cyclone chaos
 🌫️	brouillard brume brumes
 💨	vent vents souffle souffler fumée fumées vapeur
 ❄️	neige neiges neiger flocon flocons froid froide froids hiver hivers
 🧊	glaçon glaçons iceberg banquise
 ☂️	parapluie parapluies
 🌊	mer mers océan océans vague vagues marée marées
-💧	goutte gouttes eau eaux
+💧	goutte gouttes eau eaux noie noies noyer noyé noyée
 💦	éclabousser éclabousse mouillé mouillée trempé trempée
-🏊	nager nage nages nageait noyer noie noies noyé noyée piscine piscines plonger plonge
+🏊	nager nage nages nageait piscine piscines plonger plonge nageais nagent nageons
 🏄	surfer surf surfeur
 🏖️	plage plages sable vacances
 🏝️	île îles
@@ -91,7 +90,7 @@
 🌋	volcan volcans lave
 🌲	sapin sapins
 🌳	arbre arbres forêt forêts
-🌴	palmier palmiers cocotier cocotiers tropiques
+🌴	palmier palmiers cocotier cocotiers tropiques bled
 🌵	cactus
 🍂	automne feuilles
 🌸	fleur fleurs printemps cerisier parfum parfums
@@ -104,17 +103,17 @@
 🪻	lavande lilas
 🍄	champignon champignons
 🍀	chance chances trèfle chanceux chanceuse
-🌱	grandir grandi grandis pousser graine graines naissance naître
+🌱	grandir grandi grandis graine graines naissance naître
 🌍	monde mondes terre planète planètes
 🚀	fusée fusées décoller décolle décollage
 👩‍🚀	astronaute cosmonaute
 🪐	saturne orbite
-👀	regarder regarde regardes regardent regardais regardait regard regards yeux œil oeil
+👀	regarder regarde regardes regardent regardais regardait regard regards yeux œil oeil voyais voyait
 👂	oreille oreilles écouter écoute écoutes écoutent écoutais écoutait entendre entends entend
 👃	nez narines
 👅	langue langues
 🦷	dent dents
-🧠	cerveau cerveaux mémoire mémoires
+🧠	cerveau cerveaux mémoire mémoires pense penses pensées
 👣	traces
 🦶	pied pieds
 🦵	jambe jambes genou genoux
@@ -130,13 +129,13 @@
 👨	homme hommes père papa pères daron
 👩‍👦	mère maman mères daronne mamans
 👪	famille familles parents
-👵	mamie mémé
-👴	papi papy pépé vieillard vieillir vieillis
+👵	mamie
+👴	papi papy pépé vieillir vieillis
 👸	princesse princesses
 🤴	prince princes
 👑	roi rois reine reines couronne couronnes trône trônes royaume royal royale
-💃	danser danse danses dansent dansais dansait dansons danseuse danseuses dansez dansera danserai salsa tango
-🕺	danseur danseurs zouk
+💃	danser danse danses dansent dansait danseuse danseuses salsa tango
+🕺	danseur danseurs zouk dansais dansiez dansions dansaient dansera danserai dansez dansons danseront
 🩰	ballerine ballerines ballet
 🎉	fête fêtes fêter soirée soirées teuf ambiance
 🎊	confettis
@@ -149,7 +148,7 @@
 🪩	disco discothèque
 🎵	musique musiques mélodie mélodies chanson chansons
 🎶	rythme rythmes refrain refrains
-🎤	chanter chante chantes chantent chantais chantait chantons chanteur chanteuse micro micros rappeur rappeuse rapper karaoké
+🎤	chanter chante chantes chantent chantais chantait chantons chanteur chanteuse micro micros rappeur rappeuse rapper karaoké chantaient chantera
 🎧	casque écouteurs playlist
 🎸	guitare guitares
 🎹	piano pianos pianiste
@@ -161,22 +160,21 @@
 📻	radio radios
 🔊	enceintes basses
 🍾	champagne bouteille bouteilles
-🥂	trinquer trinque trinquons santé
+🥂	trinquer trinque trinquons santé trinquait
 🍷	vin vins vignoble
 🍺	bière bières
-🥃	whisky rhum alcool alcools verre verres
+🥃	whisky rhum alcool alcools verre verres buvait buvais buvons boivent buvez
 🍸	cocktail cocktails martini
 🍹	mojito mojitos
-🥤	boire boit buvait buvons buvez bu soif boisson
+🥤	boire boit bu soif boisson
 ☕	café cafés
-🍵	thé
 🥛	lait
 🍼	biberon
 🍞	pain pains
 🥐	croissant croissants
-🥖	baguette
+🥖	baguette boulanger boulangerie
 🧀	fromage
-🍔	burger burgers manger mange manges mangent mangeait faim
+🍔	burger burgers manger mange manges mangent mangeait faim mangeais
 🍟	frites
 🍕	pizza pizzas
 🥙	kebab
@@ -193,7 +191,6 @@
 🍰	dessert desserts pâtisserie
 🍪	biscuit biscuits
 🍎	pomme pommes
-🍌	banane bananes
 🍓	fraise fraises
 🍒	cerise cerises
 🍑	abricot
@@ -205,8 +202,8 @@
 🍇	raisin raisins
 🌶️	piment piments épicé
 🧂	sel
-🍽️	dîner restaurant restaurants resto assiette
-🍳	cuisiner
+🍽️	dîner restaurant restaurants resto assiette dalle couscous
+🍳	cuisiner cuisine
 💸	argent billet billets thune thunes oseille fric euros dollars payer paye paie dépenser dépense
 💰	riche riches richesse fortune trésor trésors million millions milliardaire millionnaire butin
 💳	crédit
@@ -216,9 +213,8 @@
 💍	bague bagues mariage mariages épouser épouse marier alliance
 👰	mariée
 📿	chapelet
-⌚	montre montres
 👗	robe robes
-👖	jean jeans pantalon
+👖	jeans pantalon
 👕	maillot maillots
 👔	cravate
 🧥	manteau manteaux veste vestes blouson
@@ -235,7 +231,7 @@
 🪞	miroir miroirs reflet reflets
 🎭	masque masques théâtre
 🥷	cagoule cagoules
-🚗	voiture voitures bagnole bagnoles conduire conduis conduit conduisais rouler roule roules roulent roulait
+🚗	voiture voitures bagnole bagnoles conduire conduis conduit conduisais rouler roule roules roulent roulait roulais roulons roulez
 🏎️	bolide bolides accélérer accélère vitesse
 🏍️	moto motos bécane
 🚲	vélo vélos bicyclette
@@ -244,24 +240,24 @@
 🚌	bus
 🚇	métro métros
 🚆	train trains gare gares wagon wagons
-🛣️	route routes autoroute autoroutes
+🛣️	route routes autoroute autoroutes chemin chemins
 ⛽	essence
 ✈️	avion avions voyage voyages voyager voyageur voyageuse aéroport
 🧳	valise valises bagage bagages
-⛵	bateau bateaux voilier voiles
+⛵	bateau bateaux voilier
 🚢	navire navires titanic
 ⚓	ancre
 🚁	hélico hélicoptère
 🛟	naufrage noyade
 🧭	boussole
-🏠	maison maisons appartement
+🏠	maison maisons appartement toit toits
 🛋️	canapé
-🛏️	lits oreiller oreillers draps
+🛏️	oreiller oreillers draps
 🚿	douche
 🪟	fenêtre fenêtres vitre vitres
 🚪	placard serrures
 🔑	clé clés clef clefs serrure
-🔒	cadenas prison prisons prisonnier prisonnière menottes cellule taulard
+🔒	cadenas prison prisons prisonnier prisonnière menottes cellule
 ⛓️	chaîne chaînes enchaîné enchaînée
 🏙️	ville villes quartier quartiers rue rues ruelle trottoir trottoirs béton
 🏢	immeuble immeubles bâtiment
@@ -277,9 +273,9 @@
 ⏳	attendre attends attend attendais attendait attendrai attendu patience sablier
 🔔	cloche cloches
 📞	appeler appelle appelles appelais appelé appel appels
-📱	téléphone téléphones portable textos texto sms
+📱	téléphone téléphones portable textos texto sms snap
 ✉️	lettre lettres courrier message messages
-✍️	écrire écris écrit écrivais écrivait écrivent
+✍️	écrire écris écrit écrivais écrivait écrivent écrivons
 🖊️	stylo stylos
 ✏️	crayon
 📖	livre livres roman page pages
@@ -289,14 +285,13 @@
 📺	télé télévision écran écrans
 💻	ordinateur ordi
 🎮	manette
-🎲	dés
 🃏	joker jokers
 🎰	casino casinos jackpot parier
 🧩	puzzle
 🎨	peindre peinture peintre dessin dessiner dessine
 🔮	destin avenir voyante futur
 🪄	magie magique magicien
-🔫	arme armes flingue flingues pistolet pistolets
+🔫	arme armes flingue flingues pistolet pistolets arme
 🔪	couteau couteaux lame lames poignard
 ⚔️	épée épées guerre guerres bataille batailles combat combats combattre
 🛡️	bouclier armure
@@ -304,19 +299,19 @@
 🪖	soldat soldats armée
 🎯	cible cibles viser objectif objectifs
 👊	bagarre bagarres bagarrer poing poings
-🥊	boxe boxeur
+🥊	boxe boxeur battent battaient
 🏆	victoire victoires gagner gagne gagnes gagnent gagnait gagnant gagnants champion champions championne trophée trophées
 🥇	médaille médailles
 ⚽	football foot dribbler
 🏀	basket panier
-🏃	courir courent courait courais couru courrai fuir fuis fuit fuyait fugue
+🏃	courir courent courait courais couru courrai fuir fuis fuit fuyait fugue courons courez
 🚔	policier policiers
-🚨	police flics flic gyrophare gyrophares sirène alarme alerte
+🚨	police flics flic gyrophare gyrophares alarme alerte
 ⚖️	justice juge juges tribunal procès avocats
 🩸	sang saigner saigne saignes saignait
 💊	pilule pilules médicament médicaments remède
 🩺	docteur médecin médecins
-💉	vaccin seringue piqûre
+💉	vaccin piqûre
 🚬	cigarette cigarettes clope clopes fumer fume fumes fument fumait fumeur
 🐺	loup loups louve meute
 🦁	lion lions lionne
@@ -338,7 +333,7 @@
 🐚	coquillage coquillages
 🦅	aigle aigles rapace
 🐦	oiseau oiseaux hirondelle hirondelles
-🕊️	colombe colombes voler vole voles volent volait paix liberté libre libres envoler envole envolée
+🕊️	colombe colombes voler vole voles volent volait paix liberté libre libres envoler envole envolée envolent
 🪽	aile ailes
 🪶	plume plumes
 🦉	hibou chouette
@@ -359,8 +354,8 @@
 🦖	dinosaure dinosaures
 🌿	herbe herbes beuh
 🧱	mur murs brique briques
-🪨	pierre pierres rocher rochers caillou cailloux
-🪜	échelle ascension grimper grimpe
+🪨	pierres rocher rochers caillou cailloux
+🪜	échelle ascension grimper grimpe escalier escaliers
 🛗	ascenseur ascenseurs
 🌉	pont ponts
 🎡	manège manèges
@@ -396,3 +391,8 @@
 🧘	calme zen apaisé sérénité
 🎐	carillon
 🏟️	stade stades
+💭	souvenir souvenirs nostalgie
+🚶	marchions marchais marchait marchent marchons marchera
+🔧	garage réparer répare
+📮	facteur
+🏚️	hall halls

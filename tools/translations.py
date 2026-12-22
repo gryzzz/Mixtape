@@ -1,6 +1,13 @@
 # Traductions communes Mac + Windows : français → (anglais, néerlandais)
 # Lancer :  python3 tools/translations.py   (régénère les fichiers Strings des deux apps)
 T = {
+"Plus": ("More", "Meer"),
+"Menu": ("Menu", "Menu"),
+"Désinstaller Mixtape": ("Uninstall Mixtape", "Mixtape verwijderen"),
+"Mixtape est près de l'horloge": ("Mixtape is next to the clock", "Mixtape staat naast de klok"),
+"Clique sur la flèche ^ près de l'horloge, puis sur l'icône Mixtape. Glisse-la sur la barre pour la garder visible.": ("Click the ^ arrow next to the clock, then the Mixtape icon. Drag it onto the taskbar to keep it visible.", "Klik op het pijltje ^ naast de klok en dan op het Mixtape-icoon. Sleep het naar de taakbalk om het zichtbaar te houden."),
+"Mixtape a été installée avec Scoop. Pour la désinstaller, ouvre PowerShell et tape :": ("Mixtape was installed with Scoop. To uninstall it, open PowerShell and type:", "Mixtape is geïnstalleerd met Scoop. Open PowerShell en typ het volgende om het te verwijderen:"),
+"Le désinstalleur est introuvable. Les paramètres de Windows vont s'ouvrir : cherche Mixtape dans la liste.": ("The uninstaller can't be found. Windows Settings will open: look for Mixtape in the list.", "Het verwijderprogramma is niet gevonden. De Windows-instellingen worden geopend: zoek Mixtape in de lijst."),
 "Fond animé": ("Animated background", "Bewegende achtergrond"),
 "Le fond bouge doucement aux couleurs de la pochette quand il n'y a pas de clip.": ("The background gently moves in the cover's colors when there's no video.", "De achtergrond beweegt zacht in de kleuren van de hoes als er geen clip is."),
 "Ouvrir mon dossier de clips": ("Open my clips folder", "Mijn clipsmap openen"),

@@ -501,7 +501,7 @@ namespace Mixtape.UI
             var actions = new WrapPanel();
             actions.Children.Add(Choice(L.T("Revoir l'accueil"), false, () => _host.ShowOnboarding(false)));
             actions.Children.Add(Choice("GitHub", false, () => SpotifyApi.OpenUrl("https://github.com/" + Updater.Repo)));
-            actions.Children.Add(Choice(L.T("Désinstaller"), false, () => { Close(); _host.AskUninstall(); }));
+            actions.Children.Add(Choice(L.T("Désinstaller"), false, () => { Uninstaller.Quit = _host.Quit; if (Uninstaller.ConfirmAndRun()) Close(); }));
             root.Children.Add(Card(actions));
             return root;
         }

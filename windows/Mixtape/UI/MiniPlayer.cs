@@ -33,6 +33,9 @@ namespace Mixtape.UI
         private Border _heartButton;
         private Border _searchButton;
         private Border _shareLink;
+        private Border _menuButton;
+        private bool _menuOpen;
+        private DateTime _hiddenAt, _menuClosedAt;
         private string _controlsKey = "";
         // Écran où le mini-lecteur est ouvert (celui de la souris)
         private System.Windows.Forms.Screen _screen;
@@ -92,6 +95,15 @@ namespace Mixtape.UI
             heartButton.ToolTip = L.T("Ajouter à tes Titres likés");
             Grid.SetColumn(heartButton, 2);
             head.Children.Add(heartButton);
+
+            // « … » : le même menu que le clic droit sur l'icône
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _menuButton = Ui.Clickable(Ui.Icon("\uE712", 16), OpenMenu, 16, Ui.White(0.1), Ui.White(0.2), new Thickness(8));
+            _menuButton.VerticalAlignment = VerticalAlignment.Center;
+            _menuButton.Margin = new Thickness(6, 0, 0, 0);
+            _menuButton.ToolTip = L.T("Menu");
+            Grid.SetColumn(_menuButton, 3);
+            head.Children.Add(_menuButton);
             root.Children.Add(head);
 
             _likeMessage.Margin = new Thickness(2, 8, 0, 0);
@@ -209,14 +221,35 @@ namespace Mixtape.UI
                 Child = root,
             };
 
-            Deactivated += (s2, e) => Hide();
+            AltTab.Hide(this);
+            Deactivated += (s2, e) => { if (!_menuOpen) Hide(); };   // le menu ouvert par « … » passe devant sans le fermer
             KeyDown += (s2, e) => { if (e.Key == Key.Escape) Hide(); };
             _timer.Tick += (s2, e) => Refresh();
-            IsVisibleChanged += (s2, e) => { if (IsVisible) { Refresh(); _timer.Start(); } else _timer.Stop(); };
+            IsVisibleChanged += (s2, e) => { if (IsVisible) { Refresh(); _timer.Start(); } else { _timer.Stop(); _hiddenAt = DateTime.UtcNow; } };
             _np.ArtworkChanged += () => { if (IsVisible) Refresh(); };
             _np.TrackChanged += () => { if (IsVisible) _ = LoadQueueAsync(1500); };   // Spotify met un instant à changer de titre
             // un message ou « À suivre » agrandit la fenêtre : elle reste collée en bas
             SizeChanged += (s2, e) => Place();
+        }
+
+        /// <summary>Fermé il y a un instant : le clic en cours en est sans doute la cause.</summary>
+        public bool JustHidden => (DateTime.UtcNow - _hiddenAt).TotalMilliseconds < 400;
+
+        private void OpenMenu()
+        {
+            // ce même clic sur « … » vient de fermer le menu : ne pas le rouvrir
+            if ((DateTime.UtcNow - _menuClosedAt).TotalMilliseconds < 400) return;
+            var corner = _menuButton.PointToScreen(new Point(0, 0));   // en pixels
+            var end = _menuButton.PointToScreen(new Point(_menuButton.ActualWidth, _menuButton.ActualHeight));
+            _menuOpen = true;
+            _host.OpenMenu(System.Drawing.Rectangle.FromLTRB((int)corner.X, (int)corner.Y, (int)end.X, (int)end.Y), escaped =>
+            {
+                _menuOpen = false;
+                _menuClosedAt = DateTime.UtcNow;
+                if (escaped) { Activate(); return; }
+                // clic ailleurs : on se ferme aussi, sauf si ce clic était sur nous
+                Dispatcher.BeginInvoke(new Action(() => { if (!IsActive && !_menuOpen) Hide(); }), DispatcherPriority.Background);
+            });
         }
 
         private void ShowMessage(string text)

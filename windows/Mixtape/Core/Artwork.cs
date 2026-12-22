@@ -283,6 +283,7 @@ namespace Mixtape.Core
                 var sharp = Enhance(Square(Decode(data, (int)Math.Round(keep * (double)width / side))));
                 var blurred = Blur(Square(Decode(data, crop == null ? BlurSize : (int)Math.Round(BlurSize * (double)width / side))));
                 var tiny = Square(Decode(data, crop == null ? 32 : 32 * width / side));
+                if (IsLogo(Pixels(tiny))) return null;   // logo de l'app de musique envoyé à la place de la pochette
                 BitmapSource maskInput = null;
                 try
                 {
@@ -299,6 +300,25 @@ namespace Mixtape.Core
                 };
             }
             catch { return null; }
+        }
+
+        /// <summary>
+        /// Spotify envoie parfois son logo, sur fond transparent, avant la vraie image (ou pendant une pub).
+        /// Une pochette d'album n'est jamais transparente : au-delà de 5 % de pixels vides, ce n'en est pas une.
+        /// </summary>
+        public static bool IsLogo(byte[] bgra)
+        {
+            int empty = 0;
+            for (int i = 3; i < bgra.Length; i += 4) if (bgra[i] < 128) empty++;
+            return empty * 20 > bgra.Length / 4;
+        }
+
+        private static byte[] Pixels(BitmapSource src)
+        {
+            var bgra = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+            var px = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+            bgra.CopyPixels(px, bgra.PixelWidth * 4, 0);
+            return px;
         }
 
         private static (int width, int height) Size(byte[] data)

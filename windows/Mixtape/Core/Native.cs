@@ -352,30 +352,5 @@ namespace Mixtape.Core
             }
             catch { }
         }
-
-        /// <summary>Désinstalle : réglages, démarrage, économiseur, puis l'app elle-même.</summary>
-        public static void Uninstall()
-        {
-            LaunchAtLogin = false;
-            RemoveScreensaver();
-            try { if (Directory.Exists(Settings.Folder)) Directory.Delete(Settings.Folder, true); } catch { }
-            RefreshWallpaper();
-
-            var exe = Environment.ProcessPath;
-            var dir = Path.GetDirectoryName(exe);
-            var uninstaller = Path.Combine(dir, "unins000.exe");
-            if (File.Exists(uninstaller))
-            {
-                // Installé avec l'installateur : on lance son désinstalleur
-                Process.Start(new ProcessStartInfo(uninstaller, "/SILENT") { UseShellExecute = true });
-            }
-            else
-            {
-                // Version portable : on supprime l'exe après la fermeture
-                Process.Start(new ProcessStartInfo("cmd.exe",
-                    $"/c timeout /t 2 /nobreak >nul & del /f /q \"{exe}\"")
-                { CreateNoWindow = true, UseShellExecute = false });
-            }
-        }
     }
 }

@@ -33,9 +33,9 @@ enum EmojiWords {
             ⏳ hourglass patience time wait waited waitin waiting
             ☀️ summertime sunrays
             ☁️ cloud clouds cloudy
+            ☂️ umbrella umbrellas
             ☃️ snowman
             ☄️ comet meteor
-            ☔ umbrella umbrellas
             ☕ espresso latte
             ☠️ poison poisonous toxic venomous
             ♟️ checkmate chess
@@ -95,7 +95,6 @@ enum EmojiWords {
             🌼 daisies daisy
             🌿 ganja stoned weeds
             🍀 clover luckiest
-            🍂 falling
             🍃 leaf
             🍄 mushroom mushrooms shrooms
             🍇 grape grapes
@@ -103,7 +102,7 @@ enum EmojiWords {
             🍋 lemon lemonade lemons lime limes
             🍍 pineapple
             🍎 apple apples
-            🍑 peaches peachy
+            🍑 peaches
             🍓 strawberries strawberry
             🍔 cheeseburger eatin hamburger hunger hungry
             🍜 noodles ramen soup
@@ -165,16 +164,16 @@ enum EmojiWords {
             🏄 surfer
             🏆 champ triumph trophies victory winnin
             🏈 quarterback touchdown
-            🏊 swam swim swimmin swimming
+            🏊 swam swim swimmin swimming swims
             🏍️ motorbike motorcycle motorcycles
             🏎️ faster fastest race racer speeding
-            🏖️ seaside vacation
+            🏖️ sand sandy seaside vacation
             🏙️ downtown town
-            🏚️ abandoned
+            🏚️ abandoned trap
             🏜️ desert deserts
             🏞️ canyon lake river rivers valley waterfall waterfalls
             🏠 homes
-            🏢 building buildings skyscraper skyscrapers
+            🏢 building buildings hall skyscraper skyscrapers
             🏥 hospital
             🏦 bank banks
             🏨 motel
@@ -186,7 +185,7 @@ enum EmojiWords {
             🏹 archer
             🐁 mice mouse
             🐂 bull bulls
-            🐄 cattle cow cows
+            🐄 cattle
             🐆 cheetah leopard panther
             🐊 alligator gator
             🐋 whale whales
@@ -212,7 +211,6 @@ enum EmojiWords {
             🐶 dawg dawgs puppies puppy
             🐸 frog frogs
             🐺 howl howling
-            🐻 bear bears
             🐼 panda
             🐾 paw paws
             👀 stare stares starin staring watchin watching
@@ -249,22 +247,21 @@ enum EmojiWords {
             👯 twin twinnem twins
             👰 bride
             👴 grandfather grandpa
-            👵 grandma grandmother granny nana
-            👶 baby infant newborn
+            👵 grandma grandmother granny
+            👶 infant newborn
             👸 princess princesses
             👹 beast beasts monster monsters
             👺 goblin
             👻 ghostin ghosts haunt haunted haunting haunts spooky
             👽 alien aliens extraterrestrial martian
             👾 arcade
-            👿 hell
             💀 skeleton skeletons skulls
-            💃 dance danced dancefloor dancer dancers dances dancin dancing twirl
+            💃 dance dancefloor dancer dancers dancin dancing twirl
             💄 makeup mascara
             💅 manicure nails
             💇 hair hairstyle
             💈 barber haircut
-            💉 inject needle needles
+            💉 needles
             💊 codeine drug drugs medicine meds
             💋 lipstick
             💌 valentine valentines
@@ -285,7 +282,7 @@ enum EmojiWords {
             💨 blowing breeze smokey smokin wind winds windy
             💪 flex flexin flexing powerful tough
             💬 dm dms message messages text texted textin texting texts
-            💭 imagination imagine memories memory
+            💭 imagination imagine remember remembering
             💯 hunnid perfect perfection
             💰 billionaire money paid wealth
             💵 hundreds
@@ -295,6 +292,7 @@ enum EmojiWords {
             💿 cd
             📅 calendar
             📈 grind grindin grinding hustle hustler hustlin hustling
+            📓 notebook
             📖 book books chapter novel stories story
             📚 library
             📝 diary poem poems poetry
@@ -311,16 +309,16 @@ enum EmojiWords {
             🔑 keys unlock unlocked
             🔒 lock locked padlock prisoner
             🔔 bell bells
-            🔥 burnin ignite ignited inferno lit
+            🔥 bonfire burnin campfire ignite ignited inferno lit
             🔦 flashlight
-            🔧 wrench
+            🔧 garage wrench
             🔨 hammer hammers
             🔪 blades stab stabbed
             🔫 pistol revolver strapped trigger
             🔮 fortune prophecy psychic
             🕊️ dove doves flew flies flown flyin freedom
             🕯️ candle candlelight
-            🕳️ abyss hole
+            🕳️ abyss
             🕵️ detective spies spy
             🕷️ spider spiders
             🕸️ cobweb web webs
@@ -342,13 +340,13 @@ enum EmojiWords {
             😊 cheerful happier happily joyful smiled smiles smilin
             😋 delicious tasty yummy
             😌 calm peaceful relief relieved serene
-            😍 beauty cutie handsome lovely prettiest sexy stunning
+            😍 beauty cutie handsome lovely prettiest stunning
             😎 cooler coolest drip drippin dripping swagger
             😏 flirting flirty seduce smirk smirking tease teasing
             😒 bored boring
             😔 disappointed loneliness lonely lonesome regret regrets regretting
             😕 confused confusing confusion
-            😘 kiss kissed kisses kissin kissing smooch
+            😘 kiss kissin kissing smooch
             😜 goofy silly wacky
             😟 worried worries worry worryin worrying
             😡 anger angry furious fury mad madder rage raging
@@ -374,7 +372,7 @@ enum EmojiWords {
             🚇 subway
             🚕 cab
             🚗 car cars drive driver drives drivin driving drove freeway highway road roads
-            🚘 coupe maybach whip
+            🚘 coupe maybach
             🚙 jeep
             🚚 truck trucks
             🚢 cruise ship ships
@@ -391,7 +389,7 @@ enum EmojiWords {
             🛁 bath bathtub
             🛋️ couch sofa
             🛍️ mall shopping
-            🛏️ bedroom blanket pillow pillows
+            🛏️ bedroom blanket mattress pillow pillows
             🛡️ armor armour protect protected shield
             🛣️ highways
             🛸 ufo
@@ -450,7 +448,6 @@ enum EmojiWords {
             🦂 scorpion
             🦄 unicorn unicorns
             🦅 eagles falcon hawk
-            🦇 bat bats
             🦉 owl owls
             🦊 fox foxes foxy
             🦌 deer
@@ -460,7 +457,7 @@ enum EmojiWords {
             🦢 swan swans
             🦩 flamingo
             🦵 knee knees legs
-            🦶 barefoot toes
+            🦶 toes
             🦷 teeth tooth
             🦸 batman hero heroes superhero superheroes superman superwoman
             🦹 supervillain villain villains
@@ -478,9 +475,10 @@ enum EmojiWords {
             🧜‍♀️ mermaid mermaids siren sirens
             🧞 genie
             🧟 zombie zombies
-            🧠 brains minds
+            🧠 brains
             🧢 hat hats
             🧥 coats hoodie jackets leather
+            🧦 barefoot socks
             🧨 firecracker
             🧩 puzzle puzzles
             🧪 chemical chemicals chemistry potion
@@ -495,12 +493,13 @@ enum EmojiWords {
             🧹 broom
             🧼 soap
             🧿 karma
+            🩰 ballet
             🩸 bled bleedin
             🩹 bandage heal healed healin healing scar scars
             🩺 doctor doctors
             🪁 kite kites
             🪂 parachute
-            🪄 abracadabra spell spells
+            🪄 abracadabra spells
             🪐 jupiter planet planets saturn
             🪑 chair chairs
             🪖 army troops
@@ -509,7 +508,7 @@ enum EmojiWords {
             🪜 ladder ladders
             🪞 mirrors
             🪟 window windows
-            🪢 knot rope
+            🪢 knot
             🪦 buried cemetery grave graves graveyard tomb tombstone
             🪨 boulder stone stones
             🪩 ballroom clubbing discoball
@@ -534,17 +533,18 @@ enum EmojiWords {
             ♾️ infini infinie
             ⚓ ancre
             ⚔️ combattre epee epees
+            ⚖️ proces
             ⚡ eclairs electricite foudre
             ⚰️ cercueils funerailles
             ⚽ dribbler
             ⛈️ orage orages tempetes
             ⛓️ enchaine enchainee
             ⛪ eglises
-            ⛵ bateau bateaux voiles voilier
+            ⛵ bateau bateaux voilier
             ⛽ essence
             ✈️ aeroport voyages voyageur voyageuse
             ✉️ courrier lettre lettres message messages
-            ✍️ ecrire ecris ecrit ecrivais ecrivait ecrivent
+            ✍️ ecrire ecris ecrit ecrivais ecrivait ecrivent ecrivons
             ✏️ crayon
             ✨ brillait brille brillent briller brillera brilles etincelle etincelles paillettes scintille scintillent scintiller
             ❄️ flocon flocons hivers neiger
@@ -565,10 +565,10 @@ enum EmojiWords {
             🌪️ chaos cyclone ouragan ouragans tornade tornades tourbillon
             🌫️ brume brumes
             🌬️ respirait respire respirer respires
-            🌱 graine graines grandi grandir grandis naissance naitre pousser
+            🌱 graine graines grandi grandir grandis naissance naitre
             🌲 sapin sapins
             🌳 forets
-            🌴 cocotier cocotiers tropiques
+            🌴 bled cocotier cocotiers tropiques
             🌵 cactus
             🌶️ epice piment piments
             🌷 jardin jardins tulipe tulipes
@@ -582,13 +582,12 @@ enum EmojiWords {
             🍉 pasteque
             🍊 mandarine oranges
             🍋 citron citrons
-            🍌 banane bananes
             🍍 ananas
             🍎 pomme pommes
             🍑 abricot
             🍒 cerises
             🍓 fraise fraises
-            🍔 faim mangeait mangent manges
+            🍔 faim mangeais mangeait mangent manges
             🍚 riz
             🍝 pates spaghetti
             🍞 pain pains
@@ -597,13 +596,12 @@ enum EmojiWords {
             🍬 sucre sucree
             🍭 sucette sucettes
             🍰 dessert desserts patisserie
-            🍳 cuisiner
-            🍵 the
+            🍳 cuisine cuisiner
             🍷 vignoble
             🍸 cocktail cocktails martini
             🍹 mojito mojitos
             🍼 biberon
-            🍽️ assiette diner restaurant restaurants resto
+            🍽️ assiette couscous dalle diner restaurant restaurants resto
             🎀 ruban rubans
             🎁 surprise surprises
             🎂 gateaux
@@ -618,14 +616,13 @@ enum EmojiWords {
             🎙️ couplets
             🎡 manege maneges
             🎣 hamecon pecher pecheur
-            🎤 chantais chantait chantent chantons karaoke rappeuse
+            🎤 chantaient chantais chantait chantent chantera chantons karaoke rappeuse
             🎨 dessin dessine dessiner peindre peintre peinture
             🎩 chapeau chapeaux
             🎪 cirque
             🎬 cinema film films tournage
             🎭 masque masques theatre
             🎰 casinos parier
-            🎲 des
             🎶 refrain rythme rythmes
             🎷 saxo saxophone
             🎸 guitares
@@ -633,10 +630,10 @@ enum EmojiWords {
             🎺 trompette trompettes
             🎻 violon violons
             🏀 panier
-            🏃 courais courait courrai couru fugue fuit fuyait
+            🏃 courais courait courez courons courrai couru fugue fuit fuyait
             🏄 surf surfer surfeur
             🏆 championne gagnait gagnants gagne gagnent gagnes trophees
-            🏊 nage nageait nager nages noie noies noye noyee noyer piscine piscines plonge plonger
+            🏊 nage nageais nageait nagent nageons nager nages piscine piscines plonge plonger
             🏎️ accelere accelerer bolide
             🏔️ sommet sommets
             🏕️ camping tente
@@ -644,6 +641,7 @@ enum EmojiWords {
             🏙️ beton ruelle trottoir trottoirs
             🏜️ desert deserts dune dunes oasis
             🏟️ stade stades
+            🏠 toit toits
             🏢 batiment immeuble immeubles
             🏥 hopital
             🏦 banque banques braquage braquer
@@ -672,7 +670,7 @@ enum EmojiWords {
             🐸 grenouille
             🐺 louve
             🐻 ours ourson
-            👀 regard regardais regardait regarde regardent regarder regardes regards œil
+            👀 regard regardais regardait regarde regardent regarder regardes regards voyais voyait œil
             👁️ pupilles
             👂 ecoutais ecoutait ecoutent entend oreille oreilles
             👃 narines nez
@@ -683,7 +681,7 @@ enum EmojiWords {
             👑 royal royale royaume trones
             👔 cravate
             👕 maillot maillots
-            👖 jean jeans pantalon
+            👖 jeans pantalon
             👗 robe robes
             👜 sac sacs
             👟 chaussure chaussures
@@ -700,21 +698,21 @@ enum EmojiWords {
             👪 familles parents
             👭 copines frangine frangines soeur soeurs sœur sœurs
             👰 mariee
-            👴 papi papy pepe vieillard vieillir vieillis
-            👵 mamie meme
+            👴 papi papy pepe vieillir vieillis
+            👵 mamie
             👶 bebe nourrisson
             👸 princesse princesses
             👹 monstre monstres
             👻 fantomes hante hantee hanter
             👽 alien aliens extraterrestre extraterrestres
-            💀 crane cranes meurent squelette
-            💃 dansais dansait danse dansent danser dansera danserai danses danseuses dansez dansons tango
+            💀 crane cranes meurent meurs meurt mourir squelette
+            💃 dansait danse dansent danser danses danseuses tango
             💄 maquillage maquille maquillee maquiller
             💅 ongle ongles
             💇 cheveux coiffeur coiffure
-            💉 piqure seringue vaccin
+            💉 piqure vaccin
             💊 medicament medicaments pilule pilules remede
-            💋 baiser baisers bouches levre
+            💋 baisers bouches embrassais embrassait embrassee embrassent levre
             💍 alliance epouse epouser mariages
             💎 bijou joyau joyaux
             💐 bouquet bouquets
@@ -726,7 +724,7 @@ enum EmojiWords {
             💤 revais revait revent rever reverai reveur reveuse revons ronfle ronfler
             💥 explose explosent exploser explosion explosions
             💦 eclabousse eclabousser mouille mouillee trempe trempee
-            💧 eaux gouttes
+            💧 eaux gouttes noie noies noye noyee noyer
             💨 fumees souffle souffler vapeur vent vents
             💪 costaud courage courageux forces guerrier guerriere guerriers
             💫 etourdi vertige vertiges
@@ -740,46 +738,48 @@ enum EmojiWords {
             📉 chutes
             📖 livre livres page pages roman
             📞 appel appelais appele appeler appelle appelles appels
+            📮 facteur
             📰 journaux
-            📱 sms texto textos
+            📱 sms snap texto textos
             📸 cliche cliches
             📺 ecran ecrans
             📻 radio radios
             📿 chapelet
             🔊 basses enceintes
             🔑 clef clefs cles serrure
-            🔒 cadenas cellule prison prisonnier prisonniere prisons taulard
+            🔒 cadenas cellule prison prisonnier prisonniere prisons
             🔔 cloche cloches
-            🔥 braise braises brulait brulee brulent brulera brules incendies
-            🔪 lame poignard
-            🔫 pistolets
+            🔥 braise braises brulais brulait brulee brulent brulera brulerai brules incendies
+            🔧 garage repare reparer
+            🔪 lame lames poignard
+            🔫 arme pistolets
             🔮 avenir destin futur voyante
-            🕊️ colombe colombes envole envolee envoler liberte libres volait vole volent voler voles
+            🕊️ colombe colombes envole envolee envolent envoler liberte libres volait vole volent voler voles
             🕌 mosquees
             🕯️ bougie bougies chandelle
             🕳️ abime gouffre neant trou
             🕷️ araignee araignees
             🕸️ toile toiles
-            🕺 danseur danseurs zouk
+            🕺 dansaient dansais dansera danserai danseront danseur danseurs dansiez dansions zouk
             🖊️ stylo stylos
             🗑️ poubelle poubelles
             🗣️ parlais parlait parle parlent parler parles rumeur rumeurs
-            😂 blague blagues marrant riais riait rient rigolait rigoles rit
+            😂 blague blagues marrant riais riait rient rigolait rigoles rions rit
             😇 angelique aureole
             😈 diabolique
             😊 content contents heureuses joies joyeuse joyeux souriais souriait souriant souriante sourient sourira sourires sourit
             😍 beautes joli jolies magnifiques mignon ravissante
             😎 stylee styles tranquille
             😏 charmeur drague draguer dragueur dragueuse seducteur
-            😘 bise bises embrassait embrasse embrassee embrasser embrasses
+            😘 bise bises embrasser embrasses
             😡 colere coleres enerve enervee enerver enerves fache fachee facher fureur furieuse furieux
             😢 chagrin chagrins malheur malheureuse malheureux malheurs melancolie melancolique triste tristes tristesse
             😤 haines rages
-            😭 chialait chiale chialer chiales pleurera pleurerai pleurez sanglot
+            😭 chialait chiale chialer chiales pleuraient pleurera pleurerai pleurez pleurons sanglot sanglote
             😰 angoisse angoisses stressee
             😱 cauchemars cri criais criait crie crient crier cries cris effrayee frissons hurlait hurle hurlent hurler hurles panique terreur
             😳 gene genee rougir rougis rougit timides
-            😴 dormait dorment dormi dormir dormira endormi endormie endormir insomnie insomnies sieste sommeil
+            😴 dormait dorment dormi dormir dormira dormirai endormi endormie endormir insomnie insomnies sieste sommeil
             🙏 merci pardon pardonne pardonner priait prient pries seigneur
             🚀 decollage decolle decoller fusees
             🚁 helico helicoptere
@@ -787,48 +787,49 @@ enum EmojiWords {
             🚇 metros
             🚔 policier policiers
             🚕 taxis
-            🚗 bagnole bagnoles conduire conduis conduisais conduit roulait roule roulent rouler roules voitures
+            🚗 bagnole bagnoles conduire conduis conduisais conduit roulais roulait roule roulent rouler roules roulez roulons voitures
             🚢 navire navires titanic
             🚨 alarme alerte gyrophares
             🚩 drapeau drapeaux
             🚪 placard serrures
             🚬 fumait fume fument fumer fumes fumeur
             🚲 bicyclette
+            🚶 marchais marchait marchent marchera marchions marchons
             🚿 douche
             🛋️ canape
             🛏️ oreiller oreillers
             🛗 ascenseur ascenseurs
             🛟 naufrage noyade
             🛡️ armure bouclier
-            🛣️ autoroute autoroutes route routes
+            🛣️ autoroute autoroutes chemin chemins route routes
             🛴 trottinette trottinettes
             🛸 ovni ovnis soucoupe
-            🤑 cupide radin
             🤒 fievre maladie maladies
-            🤔 pensais pensait pensee pensees penser penses reflechir reflechit
+            🤔 pensais pensait pensee penser reflechir reflechit
             🤕 blesse blessee blessent blesser blesses blessure blessures
             🤖 robot robots
             🤝 amies amitie frerots
             🤞 promets promettre promis
             🤠 cowboy cowboys western
-            🤥 mens ment mentait mentent menteurs menti mentir
+            🤥 mens ment mentais mentait mentent menteurs menti mentir
             🤪 delirait delire delirer delires
-            🤫 discret discrete silences silencieux
+            🤫 chuchote discret discrete murmure murmurer murmures silences silencieux
             🤮 vomi vomir vomis
             🤯 folie folies folles
             🤲 mains
             🤴 prince princes
             🥀 epine epines fane fanee fanees faner seule seules seuls solitaire solitude
             🥁 batteur percussions tambour tambours
-            🥂 trinque trinquer trinquons
-            🥃 alcools verre verres
+            🥂 trinquait trinque trinquer trinquons
+            🥃 alcools boivent buvais buvait buvez buvons verre verres
             🥇 medaille medailles
+            🥊 battaient battent
             🥐 croissant croissants
-            🥖 baguette
+            🥖 baguette boulanger boulangerie
             🥚 œuf œufs
             🥛 lait
             🥞 crepe crepes
-            🥤 boire boisson boit bu buvait buvez buvons soif
+            🥤 boire boisson boit bu soif
             🥩 steak viande
             🥭 mangue mangues
             🥰 caline caresse caresser caresses douceur douceurs tendre tendres
@@ -857,7 +858,7 @@ enum EmojiWords {
             🧙 sorcier sorciere sorcieres sorciers sortilege
             🧚 fee fees
             🧛 vampire vampires
-            🧜 sirenes
+            🧜 sirene sirenes
             🧞 genie
             🧟 zombie zombies
             🧠 cerveaux memoire memoires
@@ -880,11 +881,11 @@ enum EmojiWords {
             🪐 orbite saturne
             🪖 armee soldat soldats
             🪙 monnaie
-            🪜 ascension echelle grimpe grimper
+            🪜 ascension echelle escalier escaliers grimpe grimper
             🪞 miroirs reflets
             🪟 fenetre fenetres vitre vitres
             🪤 piege piegee pieger pieges
-            🪨 caillou cailloux pierre pierres rocher rochers
+            🪨 caillou cailloux pierres rocher rochers
             🪶 plume plumes
             🪷 lotus
             🪻 lavande lilas
@@ -925,6 +926,7 @@ enum EmojiWords {
             ❤️ bemin bemind beminnen geliefd geliefde geliefden harten hartje hartjes houvan houwvan lief liefdes liefjes liefst liefste lieve liever lieverds minnaar minnares schatjes schattebout valentijn verliefde verliefdheid
             ⭐ sterrenhemel sterrenlicht sterrenregen sterretjes
             🃏 joker kaarten kaartspel poker pokeren
+            🇬🇧 engels
             🌀 draaikolk spiraal
             🌅 dageraad ochtenden ochtendlicht ochtendzon zonsopgang zonsopkomst
             🌇 avondrood avondzon schemer schemering
@@ -960,13 +962,12 @@ enum EmojiWords {
             🍉 meloen watermeloen
             🍊 mandarijn sinaasappel sinaasappels
             🍋 citroen citroenen zure zuur
-            🍌 banaan bananen
             🍍 ananas
             🍎 appel appels
             🍑 perzik perziken
             🍒 kersen
             🍓 aardbei aardbeien
-            🍔 eet hamburger hamburgers honger hongerig restaurant smullen
+            🍔 eet gegeten hamburger hamburgers honger hongerig restaurant smullen
             🍗 kip kippen
             🍝 pasta spaghetti
             🍞 boterham boterhammen brood broodje broodjes
@@ -982,12 +983,12 @@ enum EmojiWords {
             🍵 thee theetje
             🍷 wijnen wijntje wijntjes
             🍹 cocktail cocktails mojito rietje
-            🍺 bieren biertje biertjes pils pilsje pilsjes pint pintje pintjes
+            🍺 bieren biertje biertjes kroeg pils pilsje pilsjes pint pintje pintjes
             🍽️ borden diner dineren lunch lunchen ontbijt ontbijtje tafel
             🍾 flesje flesjes kurk kurken
             🍿 popcorn
             🎁 cadeaus cadeautjes verras verrassen verrassing verrassingen verrast
-            🎂 jarig jarige taarten taartje verjaardagen
+            🎂 jarig taarten taartje verjaardagen
             🎃 halloween pompoen
             🎄 kerstavond kerstboom kerstdag kerstfeest
             🎅 kerstman sinterklaas
@@ -1008,7 +1009,7 @@ enum EmojiWords {
             🎪 circus
             🎬 acteur actrice bioscoop film filmpje filmpjes films hollywood scene scenes
             🎭 masker maskers theater toneel
-            🎮 gamen gamer gespeeld speel speelde speelden speelt spelen spelletje spelletjes
+            🎮 gamen gamer speelde speelden spelletje spelletjes
             🎯 doelwit mikken
             🎰 gegokt gok gokker gokt loterij
             🎲 dobbelen dobbelsteen dobbelstenen gokje
@@ -1030,7 +1031,7 @@ enum EmojiWords {
             🏎️ gasgeven race racen racet racewagen snelheid snelle sneller
             🏔️ bergtop bergtoppen
             🏕️ camping kamp kamperen kampvuur tent tenten
-            🏖️ stranden strandje vakantie vakanties zandstrand zonvakantie
+            🏖️ kust stranden strandje vakantie vakanties zandstrand zonvakantie
             🏘️ dorp dorpen dorpje
             🏙️ buurten buurtje flats skyline stadje stoep stoeprand straatje wijken wolkenkrabber
             🏚️ portiek ruine trappenhuis
@@ -1053,7 +1054,7 @@ enum EmojiWords {
             🐍 gif giftig giftige slang verraad verraadt verraden verrader verraders
             🐎 galop paardje paardjes
             🐐 geiten
-            🐑 lam lammetje schaap schaapje schaapjes schapen
+            🐑 lammetje schaap schaapje schaapjes schapen
             🐓 haan hanen
             🐔 kippetje kippetjes
             🐘 olifant olifanten
@@ -1069,13 +1070,12 @@ enum EmojiWords {
             🐧 pinguin pinguins
             🐬 dolfijn dolfijnen
             🐭 muis muisje muizen
-            🐮 koe koeien koetje
+            🐮 koetje
             🐰 hazen konijn konijnen konijntje konijntjes
             🐱 kat katje katjes katten kittens miauw poesje
             🐳 walvis walvissen
             🐴 pony ponys veulen
             🐶 blaf blaffen blaft hondje hondjes puppy puppys
-            🐷 varken varkens varkentje
             🐸 kikker kikkers
             🐺 roedel
             🐻 beer beertje beren teddybeer
@@ -1097,7 +1097,7 @@ enum EmojiWords {
             👠 hakje hakken pumps
             👣 sporen voetafdruk voetspoor voetstappen
             👦 boy boys jongen jongens jongetje
-            👧 chick chickie chickies chicks meid meiden meisie meisje meisjes
+            👧 meid meiden meisie meisje meisjes
             👨‍⚕️ arts dokter dokters
             👨‍🍳 kok
             👨‍👦 papa paps vader vaders vake
@@ -1107,7 +1107,7 @@ enum EmojiWords {
             👭 zus zusje zusjes zussen
             👰 bruid bruidje bruidsjurk
             👴 bejaard grootvader opas
-            👵 grootmoeder oma omas
+            👵 grootmoeder omas
             👶 baby babys dochter dochters dochtertje kind kindjes kleintje kleintjes zonen zoon zoontje
             👸 prinses prinsesje prinsessen
             👹 monster monsters
@@ -1120,7 +1120,7 @@ enum EmojiWords {
             💅 nagellak nagels
             💇 kapper kapsel krullen vlechten
             💊 drugs medicijn medicijnen pil pillen pilletje xtc
-            💋 lippenstift
+            💋 gekust kuste lippenstift
             💍 getrouwd huwelijk ringen trouw trouwring trouwt verloofd verloving
             💎 diamanten edelsteen juweel juwelen parel parels
             💐 boeket boeketje
@@ -1136,14 +1136,14 @@ enum EmojiWords {
             💪 macht machtig spierballen spieren sterke sterkste sterkte trots trotse volhouden
             💫 draai draaide draaien draait duizel duizelt
             💬 bericht berichten berichtje berichtjes gepraat gesprek gesprekken klets kletsen praatte
-            💯 echte ewa
+            💭 herinner
             💰 buit fortuin miljardair miljoenen miljonairs rijkdom rijke stacks winst
             💳 pinnen
             💸 betaal betaald betaalt betalen biljet biljetten briefgeld cent centen doezoes dure flappen snelgeld uitgeven
             💻 computer computers laptop laptops
             💼 baan baas bazen gewerkt kantoor werkdag werkte
             💿 cd platen
-            📅 dagje dinsdag donderdag jaar jaren kalender maand maandag maanden vrijdag weken woensdag zondag
+            📅 dagje dinsdag donderdag kalender maandag vrijdag woensdag zondag
             📈 stijg stijgen stijgt succesvol
             📉 daal daalt dalen
             📖 bladzijde bladzijden bladzijdes boek boeken boekje dagboek gedicht gedichten gelezen hoofdstuk hoofdstukken lees leest lezen verhaal verhaaltje verhalen
@@ -1159,10 +1159,10 @@ enum EmojiWords {
             🔑 sleutels sleuteltje
             🔒 gevangen opgesloten sloten
             🔔 belletje kerkklok klokken
-            🔙 herinner herinneren herinnert terug verleden
+            🔙 herinnert
             🔝 topper toppers
             🔥 brand brandde brandend fik fikkie gebrand hete opgebrand verbrand verbranden verbrandt vlam vlammend vlammetje vuren vuurtje
-            🔦 donker donkere donkerte duister duistere duisternis zaklamp
+            🔦 donkerte duister duistere duisternis zaklamp
             🔨 hamer
             🔪 mes mesje steek steken
             🔫 geschoten geweer pistolen pistool schiet schot
@@ -1183,11 +1183,11 @@ enum EmojiWords {
             😍 beeldschone beeldschoon bewonder bewondert mooier mooist mooiste prachtig prachtige schoonheid verlang verlangen verlangens verlangt verleid verleidelijk verleiden verleiding verleidt
             😎 chill chille chillen chillt gechilld relaxed stijl stijlvol stoer stoerder stoere vette
             😏 flirten flirtte geflirt player versier versierd versieren versiert
-            😘 gekust gezoend kus kusje kusjes zoen zoenen zoent zoentje zoentjes
+            😘 gezoend kus kusje kusjes zoen zoenen zoent zoentje zoentjes
             😡 boos boze bozer kwaad razend woede woedend
             😢 bedroefd droevig droevige heimwee treuren treurig treurt triest verdriet verdrietig verdrietige
             😤 agressief frustratie gefrustreerd gehaat haten hater haters opgefokt pissig ruzie ruzien ruzies
-            😭 gehuild gejankt huilbui huilden jank janken jankt snik snikken snikt snikte traantje traantjes
+            😭 gehuild gejankt huilbui huilden huilend jank janken jankt snik snikken snikt snikte traantje traantjes
             😰 gestresst gestrest onzeker pieker piekeren piekert stressen zenuwachtig zenuwen
             😱 angsten angstig bang bange gegil geschreeuw geschrokken gil gilde gillen gillend gilt nachtmerrie nachtmerries paniek schreeuw schreeuwde schreeuwen schreeuwend schreeuwt schrik schrikken schrok
             😳 beschaamd betrapt schaam schaamt schamen
@@ -1202,18 +1202,18 @@ enum EmojiWords {
             🚑 ambulance ziekenhuis ziekenwagen
             🚒 brandweer
             🚕 taxis
-            🚗 autootje autos bijrijder gereden reed rijd rijden rijdt snelweg wagen wagens waggie waggies
+            🚗 autootje autos bijrijder gereden rijd rijden rijdt snelweg wagen wagens waggie waggies
             🚦 stoplicht stoplichten verkeerslicht
             🚧 obstakel obstakels
-            🚨 alarm flikken juten scotoes zwaailicht
+            🚨 alarm flikken scotoes zwaailicht
             🚩 vlag vlaggen
             🚪 achterdeur drempel voordeur
             🚬 peuk peuken peukje peukjes shaggie
             🚲 fietsen fietsje fietspad fietst fietste gefietst
             🚶 gelopen liep liepen loop loopt stap stappen wandel wandelen wandeling wandelt
             🚿 douche douchen doucht
-            🛁 badkuip
-            🛋️ sofa zetel
+            🛁 bad badkuip
+            🛋️ bank sofa zetel
             🛏️ bedden bedje dekbed deken dekens hoofdkussen lakens matras slaapkamer
             🛑 grens grenzen verboden
             🛒 shop shoppen winkel winkelen winkels
@@ -1235,25 +1235,24 @@ enum EmojiWords {
             🤬 gescheld gevloek schelden scheldt vloek vloeken vloekt
             🤯 krankzinnig ongelofelijk ongelooflijk verbijsterd waanzin waanzinnig waanzinnige
             🤵 bruidegom smoking
-            🤷 misschien
             🤸 gesprongen spring springen springt sprong sprongen
             🤿 duik duiken duikt
-            🥀 alleen eenzaam eenzaamheid eenzame verlaten verwelkt verwelkte
+            🥀 eenzaam eenzaamheid eenzame verlaten verwelkt verwelkte
             🥁 drummer trommelen trommels
             🥂 glaasje glas glazen proosten toost toosten
-            🥃 borrel borrelen borrels jenever shotje shotjes wodka
+            🥃 borrel borrelen borrels dronk gedronken jenever shotje shotjes wodka
             🥇 goud gouden medaille medailles
             🥊 boks bokser bokst
             🥙 doner falafel shoarma
             🥚 ei eieren eitje
             🥛 melk
             🥞 pannenkoek pannenkoeken
-            🥤 cola dorst dorstig drank drankje drankjes drink drinken drinkt dronk gedronken limonade
+            🥤 cola dorst dorstig drank drankje drankjes drink drinken drinkt limonade
             🥥 kokos kokosnoot
             🥩 biefstuk vlees
             🥭 mango mangos
             🥰 dierbaar dierbare knuffelig lieveling lievelingetje schatteboutje schattig schattige
-            🥴 aangeschoten bezopen dronken duizelig teut tipsy wazig zatte
+            🥴 aangeschoten bezopen duizelig teut tipsy wazig zatte
             🥵 bezweet bloedheet hitte hittegolf snikheet zweterig
             🥶 bevries bevriest bevriezen bevroren ijskoud ijskoude kippenvel ril rillen rillingen rilt vries vriest vriezen
             🥷 bivakmuts dief dieven gestolen inbraak overval steelt stelen
@@ -1279,7 +1278,7 @@ enum EmojiWords {
             🧂 zout zoute
             🧇 wafel wafels
             🧊 ijs ijsberg ijsblokje ijsblokjes ijsklontje ijsklontjes
-            🧔 baard snor
+            🧔 baard
             🧗 beklim beklimmen klim klimmen klimt klom
             🧘 adem ademen ademhaling ademt kalm kalmte rust rustig rustige
             🧙 getoverd heks heksen tovenaar toveren tovert
@@ -1307,7 +1306,7 @@ enum EmojiWords {
             🪄 betoverd betoverde betoverend betovering betovert magie magisch magische toverstaf wonder wonderen
             🪐 planeet planeten saturnus universum
             🪑 kruk stoel stoelen
-            🪜 ladder ladders
+            🪜 ladder ladders trap trappen
             🪞 spiegelbeeld spiegels spiegeltje
             🪟 gordijn gordijnen raam raampje ramen venster vensters
             🪨 rots rotsen steen steentje stenen
@@ -1622,7 +1621,6 @@ enum EmojiWords {
         "argentinian": "🇦🇷",
         "argentinie": "🇦🇷",
         "arlon": "🇧🇪",
-        "arme": "🔫",
         "armenia": "🇦🇲",
         "armenie": "🇦🇲",
         "armes": "🔫",
@@ -1630,8 +1628,6 @@ enum EmojiWords {
         "aruba": "🇦🇼",
         "asilah": "🇲🇦",
         "asnieres": "🇫🇷",
-        "ass": "🍑",
-        "asshole": "🤬",
         "assouan": "🇪🇬",
         "astaghfirullah": "🙏",
         "aswan": "🇪🇬",
@@ -1752,8 +1748,6 @@ enum EmojiWords {
         "bastons": "👊",
         "bataille": "⚔️",
         "batailles": "⚔️",
-        "batard": "🤬",
-        "batards": "🤬",
         "bateau": "🛥️",
         "batna": "🇩🇿",
         "batterie": "🥁",
@@ -1873,15 +1867,12 @@ enum EmojiWords {
         "bismillah": "🙏",
         "bisou": "💋",
         "bisous": "💋",
-        "bitch": "🤬",
-        "bitches": "🤬",
         "bizerte": "🇹🇳",
         "blade": "🔪",
         "blaffer": "🔫",
         "blaze": "🔥",
         "blazing": "🔥",
         "ble": "💸",
-        "bled": "🌴",
         "bleed": "🩸",
         "bleeding": "🩸",
         "blesse": "🩹",
@@ -1943,7 +1934,6 @@ enum EmojiWords {
         "boo": "❤️",
         "boom": "💥",
         "boos": "😤",
-        "booty": "🍑",
         "bordeaux": "🇫🇷",
         "bordel": "🌪️",
         "bordelais": "🇫🇷",
@@ -1965,8 +1955,6 @@ enum EmojiWords {
         "bottles": "🍾",
         "bouake": "🇨🇮",
         "bouche": "💋",
-        "bouffon": "🤡",
-        "bouffons": "🤡",
         "bouge": "🕺",
         "bouger": "🕺",
         "bougez": "🕺",
@@ -1997,7 +1985,6 @@ enum EmojiWords {
         "brazilie": "🇧🇷",
         "brazza": "🇨🇬",
         "brazzaville": "🇨🇬",
-        "bread": "💰",
         "breakup": "💔",
         "breda": "🇳🇱",
         "brein": "🧠",
@@ -2085,7 +2072,6 @@ enum EmojiWords {
         "cadiz": "🇪🇸",
         "caen": "🇫🇷",
         "cafe": "☕",
-        "cage": "🏚️",
         "caire": "🇪🇬",
         "cairo": "🇪🇬",
         "caisse": "🚘",
@@ -2314,9 +2300,6 @@ enum EmojiWords {
         "congolais": "🇨🇩",
         "congolaise": "🇨🇩",
         "congolese": "🇨🇩",
-        "connard": "🤬",
-        "connards": "🤬",
-        "connasse": "🤬",
         "constantine": "🇩🇿",
         "constantinople": "🇹🇷",
         "contente": "😊",
@@ -2360,8 +2343,8 @@ enum EmojiWords {
         "creditcard": "💳",
         "crepuscule": "🌇",
         "creteil": "🇫🇷",
-        "creve": "💀",
-        "crever": "💀",
+        "creve": "🥀",
+        "crever": "🥀",
         "crew": "🤝",
         "cried": "😭",
         "cries": "😭",
@@ -2463,8 +2446,8 @@ enum EmojiWords {
         "diamond": "💎",
         "diamonds": "💎",
         "diams": "💎",
-        "died": "💀",
-        "dies": "💀",
+        "died": "🥀",
+        "dies": "🥀",
         "dieu": "🙏",
         "dieux": "🙏",
         "dijon": "🇫🇷",
@@ -2497,7 +2480,6 @@ enum EmojiWords {
         "doelen": "🎯",
         "doezoe": "💸",
         "dog": "🐶",
-        "doggy": "🐶",
         "dogs": "🐶",
         "doha": "🇶🇦",
         "doigt": "✋",
@@ -2565,7 +2547,7 @@ enum EmojiWords {
         "dushi": "❤️",
         "dusseldorf": "🇩🇪",
         "dutch": "🇳🇱",
-        "dying": "💀",
+        "dying": "🥀",
         "dz": "🇩🇿",
         "dzair": "🇩🇿",
         "dzairi": "🇩🇿",
@@ -2580,7 +2562,6 @@ enum EmojiWords {
         "eating": "🍔",
         "eau": "💧",
         "ebolowa": "🇨🇲",
-        "echt": "💯",
         "eclair": "⚡",
         "ecole": "🏫",
         "ecoles": "🏫",
@@ -2604,7 +2585,6 @@ enum EmojiWords {
         "egyptian": "🇪🇬",
         "egyptien": "🇪🇬",
         "egyptienne": "🇪🇬",
-        "eikel": "🤬",
         "eiland": "🏝️",
         "eindhoven": "🇳🇱",
         "eldjazair": "🇩🇿",
@@ -2630,8 +2610,6 @@ enum EmojiWords {
         "enferme": "🔒",
         "enflamme": "🔥",
         "enflammer": "🔥",
-        "enfoire": "🤬",
-        "enfoires": "🤬",
         "eng": "😱",
         "engel": "😇",
         "engeland": "🇬🇧",
@@ -2656,7 +2634,6 @@ enum EmojiWords {
         "eritrea": "🇪🇷",
         "errachidia": "🇲🇦",
         "erythree": "🇪🇷",
-        "escalier": "🏚️",
         "eschsuralzette": "🇱🇺",
         "eskisehir": "🇹🇷",
         "espace": "🚀",
@@ -2671,7 +2648,6 @@ enum EmojiWords {
         "estonie": "🇪🇪",
         "eswatini": "🇸🇿",
         "etatsunis": "🇺🇸",
-        "ete": "☀️",
         "eten": "🍔",
         "eternel": "♾️",
         "eternelle": "♾️",
@@ -2724,7 +2700,6 @@ enum EmojiWords {
         "fatigue": "😴",
         "fatoe": "😂",
         "fawaka": "👋",
-        "fdp": "🤬",
         "fear": "😱",
         "fears": "😱",
         "feds": "🚨",
@@ -2977,7 +2952,7 @@ enum EmojiWords {
         "graille": "🍔",
         "grailler": "🍔",
         "grandbassam": "🇨🇮",
-        "grandmere": "👴",
+        "grandmere": "👵",
         "grandpere": "👴",
         "grappig": "😂",
         "grateful": "🫶",
@@ -3015,8 +2990,6 @@ enum EmojiWords {
         "guernesey": "🇬🇬",
         "guerre": "⚔️",
         "guerres": "⚔️",
-        "guignol": "🤡",
-        "guignols": "🤡",
         "guinea": "🇬🇳",
         "guineabissau": "🇬🇼",
         "guinean": "🇬🇳",
@@ -3112,8 +3085,8 @@ enum EmojiWords {
         "heraklion": "🇬🇷",
         "herbe": "🌿",
         "herfst": "🍂",
-        "herinnering": "🔙",
-        "herinneringen": "🔙",
+        "herinnering": "💭",
+        "herinneringen": "💭",
         "hermes": "👜",
         "herstal": "🇧🇪",
         "hess": "😩",
@@ -3123,8 +3096,6 @@ enum EmojiWords {
         "hexagone": "🇫🇷",
         "hihi": "😂",
         "hilversum": "🇳🇱",
-        "hit": "🔥",
-        "hits": "🔥",
         "hiver": "❄️",
         "hoceima": "🇲🇦",
         "holiday": "🏖️",
@@ -3352,7 +3323,6 @@ enum EmojiWords {
         "kamsar": "🇬🇳",
         "kananga": "🇨🇩",
         "kankan": "🇬🇳",
-        "kanker": "🤬",
         "kano": "🇳🇬",
         "kaolack": "🇸🇳",
         "kapot": "💔",
@@ -3435,7 +3405,6 @@ enum EmojiWords {
         "kleding": "👕",
         "kleren": "👕",
         "kleuren": "🌈",
-        "klootzak": "🤬",
         "knaken": "💸",
         "knap": "😍",
         "knappe": "😍",
@@ -3489,7 +3458,6 @@ enum EmojiWords {
         "kus": "💋",
         "kush": "🌿",
         "kussen": "💋",
-        "kut": "🤬",
         "kuwait": "🇰🇼",
         "kwaad": "😤",
         "kyiv": "🇺🇦",
@@ -3507,7 +3475,6 @@ enum EmojiWords {
         "lahore": "🇵🇰",
         "lambo": "🏎️",
         "lamborghini": "🏎️",
-        "lames": "🔪",
         "langue": "👄",
         "laos": "🇱🇦",
         "larache": "🇲🇦",
@@ -3524,7 +3491,6 @@ enum EmojiWords {
         "lawyer": "⚖️",
         "ldn": "🇬🇧",
         "leader": "👑",
-        "lean": "🥤",
         "lebanese": "🇱🇧",
         "lebanon": "🇱🇧",
         "leeds": "🇬🇧",
@@ -3533,8 +3499,8 @@ enum EmojiWords {
         "leicester": "🇬🇧",
         "leiden": "🇳🇱",
         "leipzig": "🇩🇪",
-        "lekker": "😍",
-        "lekkere": "😍",
+        "lekker": "😋",
+        "lekkere": "😋",
         "lelystad": "🇳🇱",
         "lesotho": "🇱🇸",
         "letland": "🇱🇻",
@@ -3642,7 +3608,6 @@ enum EmojiWords {
         "luik": "🇧🇪",
         "luister": "👂",
         "luisteren": "👂",
-        "lul": "🤬",
         "lumiere": "☀️",
         "lumieres": "☀️",
         "lundi": "📅",
@@ -3798,8 +3763,8 @@ enum EmojiWords {
         "melodies": "🎵",
         "melody": "🎵",
         "melun": "🇫🇷",
-        "memories": "🔙",
-        "memory": "🔙",
+        "memories": "💭",
+        "memory": "💭",
         "memphis": "🇺🇸",
         "menottes": "🔒",
         "mensonge": "🤥",
@@ -3821,8 +3786,8 @@ enum EmojiWords {
         "metz": "🇫🇷",
         "meuf": "💕",
         "meufs": "💕",
-        "meurs": "💀",
-        "meurt": "💀",
+        "meurs": "🥀",
+        "meurt": "🥀",
         "meute": "🐺",
         "mexicaan": "🇲🇽",
         "mexicain": "🇲🇽",
@@ -3856,7 +3821,6 @@ enum EmojiWords {
         "millionnaire": "💰",
         "millions": "💰",
         "milwaukee": "🇺🇸",
-        "mind": "🧠",
         "mindelo": "🇨🇻",
         "minguettes": "🇫🇷",
         "minneapolis": "🇺🇸",
@@ -3910,9 +3874,7 @@ enum EmojiWords {
         "monter": "📈",
         "monterrey": "🇲🇽",
         "montpellier": "🇫🇷",
-        "montre": "⌚",
         "montreal": "🇨🇦",
-        "montres": "⌚",
         "montreuil": "🇫🇷",
         "montserrat": "🇲🇸",
         "mooi": "😍",
@@ -3941,7 +3903,6 @@ enum EmojiWords {
         "mostar": "🇧🇦",
         "mosul": "🇮🇶",
         "mother": "👩‍👦",
-        "motherfucker": "🤬",
         "mothers": "👩‍👦",
         "moto": "🏍️",
         "motos": "🏍️",
@@ -3949,8 +3910,8 @@ enum EmojiWords {
         "moulaga": "💸",
         "mountain": "🏔️",
         "mountains": "🏔️",
-        "mourir": "💀",
-        "mourrai": "💀",
+        "mourir": "🥀",
+        "mourrai": "🥀",
         "mouscron": "🇧🇪",
         "mouth": "👄",
         "move": "🕺",
@@ -4043,9 +4004,6 @@ enum EmojiWords {
         "nijvel": "🇧🇪",
         "nike": "👟",
         "nimes": "🇫🇷",
-        "nique": "🖕",
-        "niquer": "🖕",
-        "niquez": "🖕",
         "niue": "🇳🇺",
         "nivelles": "🇧🇪",
         "nkongsamba": "🇨🇲",
@@ -4061,17 +4019,15 @@ enum EmojiWords {
         "norvegienne": "🇳🇴",
         "norway": "🇳🇴",
         "norwegian": "🇳🇴",
-        "nostalgia": "🔙",
-        "nostalgie": "🔙",
+        "nostalgia": "💭",
+        "nostalgie": "💭",
         "nottingham": "🇬🇧",
         "nouadhibou": "🇲🇷",
         "nouakchott": "🇲🇷",
         "nouvellecaledonie": "🇳🇨",
         "nouvellezelande": "🇳🇿",
-        "ntm": "🤬",
         "nuit": "🌙",
         "nuits": "🌙",
-        "numero": "🥇",
         "nummer": "🎵",
         "nummers": "🎵",
         "nuremberg": "🇩🇪",
@@ -4099,7 +4055,7 @@ enum EmojiWords {
         "okkie": "📱",
         "oklm": "😎",
         "ollo": "🎉",
-        "oma": "👴",
+        "oma": "👵",
         "oman": "🇴🇲",
         "omhoog": "📈",
         "omra": "🕋",
@@ -4144,7 +4100,6 @@ enum EmojiWords {
         "owerri": "🇳🇬",
         "paard": "🐎",
         "paarden": "🐎",
-        "pack": "🐺",
         "paix": "🕊️",
         "pakistan": "🇵🇰",
         "pakistanais": "🇵🇰",
@@ -4194,7 +4149,6 @@ enum EmojiWords {
         "paye": "💸",
         "paysbas": "🇳🇱",
         "peace": "🕊️",
-        "peach": "🍑",
         "pecho": "😘",
         "peckham": "🇬🇧",
         "pegels": "💸",
@@ -4261,7 +4215,6 @@ enum EmojiWords {
         "pittsburgh": "🇺🇸",
         "pizza": "🍕",
         "pizzas": "🍕",
-        "placard": "⛓️",
         "plage": "🏖️",
         "plages": "🏖️",
         "plait": "🥺",
@@ -4350,7 +4303,6 @@ enum EmojiWords {
         "pristina": "🇽🇰",
         "privejet": "✈️",
         "prizren": "🇽🇰",
-        "proces": "⚖️",
         "profit": "🤑",
         "profits": "🤑",
         "promesse": "🤞",
@@ -4369,7 +4321,6 @@ enum EmojiWords {
         "puntacana": "🇩🇴",
         "purmerend": "🇳🇱",
         "putain": "🤬",
-        "pute": "🤬",
         "puteaux": "🇫🇷",
         "qatar": "🇶🇦",
         "qatari": "🇶🇦",
@@ -4544,7 +4495,6 @@ enum EmojiWords {
         "salaire": "💸",
         "salary": "💸",
         "salomonseilanden": "🇸🇧",
-        "salope": "🤬",
         "salsa": "💃",
         "salty": "🧂",
         "salvador": "🇸🇻",
@@ -4712,7 +4662,6 @@ enum EmojiWords {
         "smooth": "😏",
         "snake": "🐍",
         "snakes": "🐍",
-        "snap": "📸",
         "snapchat": "📱",
         "sneakers": "👟",
         "sneeuw": "❄️",
@@ -4752,8 +4701,8 @@ enum EmojiWords {
         "sousse": "🇹🇳",
         "southafrican": "🇿🇦",
         "southampton": "🇬🇧",
-        "souvenir": "🔙",
-        "souvenirs": "🔙",
+        "souvenir": "💭",
+        "souvenirs": "💭",
         "soweto": "🇿🇦",
         "spaans": "🇪🇸",
         "space": "🚀",
@@ -4784,7 +4733,7 @@ enum EmojiWords {
         "sterker": "💪",
         "sterren": "⭐",
         "sterretje": "⭐",
-        "sterven": "💀",
+        "sterven": "🥀",
         "stil": "🤫",
         "stockholm": "🇸🇪",
         "storm": "🌧️",
@@ -4910,7 +4859,6 @@ enum EmojiWords {
         "tempete": "⛈️",
         "tenerife": "🇪🇸",
         "tequila": "🥃",
-        "tering": "🤬",
         "terre": "🌍",
         "tesla": "🚘",
         "tete": "🧠",
@@ -4957,7 +4905,6 @@ enum EmojiWords {
         "tipsy": "🥃",
         "tirana": "🇦🇱",
         "tired": "😴",
-        "tirer": "🔫",
         "tirs": "🔫",
         "tise": "🥃",
         "tiser": "🥃",
@@ -4968,8 +4915,6 @@ enum EmojiWords {
         "tn": "👟",
         "toamasina": "🇲🇬",
         "toast": "🥂",
-        "tocard": "🤡",
-        "tocards": "🤡",
         "tof": "😎",
         "together": "💕",
         "togo": "🇹🇬",
@@ -5011,7 +4956,6 @@ enum EmojiWords {
         "tranen": "😭",
         "tranquillou": "😎",
         "transpire": "🥵",
-        "trap": "🏚️",
         "traphouse": "🏚️",
         "trappes": "🇫🇷",
         "travail": "💼",
@@ -5036,7 +4980,6 @@ enum EmojiWords {
         "tropic": "🌴",
         "tropical": "🌴",
         "trouw": "🫡",
-        "trouwen": "💍",
         "truth": "💯",
         "tsjaad": "🇹🇩",
         "tsjechie": "🇨🇿",
@@ -5324,7 +5267,6 @@ enum EmojiWords {
         "zaza": "🌿",
         "zbeul": "🌪️",
         "zeb": "🌿",
-        "zebi": "🌿",
         "zee": "🌊",
         "ziek": "🤒",
         "ziguinchor": "🇸🇳",
@@ -5398,9 +5340,6 @@ enum EmojiWords {
         "heures": "⏳",
         "hey": "👋",
         "hi": "👋",
-        "high": "⬆️",
-        "higher": "⬆️",
-        "highest": "⬆️",
         "hoger": "⬆️",
         "hoi": "👋",
         "hola": "👋",
