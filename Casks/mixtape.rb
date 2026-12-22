@@ -2,8 +2,8 @@
 #            brew install --cask mixtape
 # Mis à jour automatiquement par .github/workflows/build.yml à chaque nouvelle version.
 cask "mixtape" do
-  version "3.14.0"
-  sha256 "381ff5cf559f1387fa10564e89b87bcea64c918c9d353d83721fd382a8320ae4"
+  version "3.14.1"
+  sha256 "d0f8811f106ecea9286ec75fd48eca9ec98529ef9e7572baceb0fe8721e923c6"
 
   url "https://github.com/gryzzz/mixtape/releases/download/v#{version}/Mixtape-Mac.dmg"
   name "Mixtape"
