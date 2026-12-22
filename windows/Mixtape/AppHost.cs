@@ -417,6 +417,13 @@ namespace Mixtape
             }) { Checked = st.ClipEnabled && !UI.Perf.Light, Enabled = !UI.Perf.Light });
             if (st.ClipEnabled && MusicVideoService.PageFor(m.Track) != null)
                 menu.Items.Add(L.T("Ouvrir le clip dans Apple Music"), null, (s, e) => MusicVideoService.OpenPage(m.Track));
+            if (m.Track != null && !m.Demo && !UI.Perf.Light)
+            {
+                var track = m.Track;
+                menu.Items.Add(L.T("Choisir une vidéo pour ce titre…"), null, (s, e) => ChooseOwnClip(track));
+                if (OwnClips.Find(MusicVideoService.KeyFor(track)) != null)
+                    menu.Items.Add(L.T("Retirer ma vidéo"), null, (s, e) => RemoveOwnClip(track));
+            }
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             menu.Items.Add(L.T("Mini-lecteur"), null, (s, e) => ToggleMini());
@@ -455,6 +462,44 @@ namespace Mixtape
         {
             MusicVideoService.Reset();
             if (Settings.Current.ClipEnabled) MusicVideoService.Load(Player.Media.Track, immediately: true);
+        }
+
+        /// <summary>L'utilisateur choisit la vidéo de ce titre : une copie est gardée par Mixtape.</summary>
+        private async void ChooseOwnClip(TrackInfo track)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = L.T("Choisir une vidéo pour ce titre") + " : " + track.Title,
+                    Filter = "MP4, M4V, MOV, WMV|*.mp4;*.m4v;*.mov;*.wmv",
+                    CheckFileExists = true,
+                };
+                if (dialog.ShowDialog() != true) return;
+                var key = MusicVideoService.KeyFor(track);
+                if (!await OwnClips.StoreAsync(dialog.FileName, key))
+                {
+                    _balloonAction = null;
+                    _tray?.ShowBalloonTip(4000, "Mixtape", L.T("Cette vidéo n'a pas pu être copiée."), Forms.ToolTipIcon.Warning);
+                    return;
+                }
+                if (!Settings.Current.ClipEnabled) { Settings.Current.ClipEnabled = true; Settings.Current.Save(); }
+                ApplyClip();
+                await OwnClips.RemoveAsync(key, keepNewest: true);
+            }
+            catch (Exception e) { Log.Error("choisir une vidéo", e); }
+        }
+
+        /// <summary>Oublie la vidéo de ce titre (la copie seulement) et revient au clip habituel.</summary>
+        private async void RemoveOwnClip(TrackInfo track)
+        {
+            try
+            {
+                MusicVideoService.Reset();   // le lecteur lâche le fichier
+                await OwnClips.RemoveAsync(MusicVideoService.KeyFor(track));
+                ApplyClip();
+            }
+            catch (Exception e) { Log.Error("retirer la vidéo", e); }
         }
 
         public void ApplyCover()

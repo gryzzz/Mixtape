@@ -129,6 +129,8 @@ struct PreferencesView: View {
             toggle(T("Clip en fond"), "film",
                    { model.clips.enabled }, { model.clips.setEnabled($0) })
             note(T("Extrait officiel de 30 s du clip (catalogue Apple Music), muet. Il remplace la pochette et l'artiste derrière l'horloge. Coupé sous 30 % de batterie avec le mode économie. Pas de clip ? Clic droit sur le bureau › Choisir une vidéo pour ce titre."))
+            PillButton(title: T("Ouvrir mon dossier de clips"), icon: "folder") { ClipFolder.open() }
+            note(T("Mets-y tes vidéos nommées « Artiste - Titre » (mp4, m4v ou mov) : elles passent toutes seules sur la bonne chanson."))
         }
 
         card {

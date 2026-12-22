@@ -144,6 +144,12 @@ namespace Mixtape.UI
             _video.MediaOpened += (s, e) =>
             {
                 if (_file == null) return;
+                if (!_video.HasVideo)   // vidéo personnelle sans image (son seul) : on garde la pochette
+                {
+                    _broken = _file;
+                    Hide(true);
+                    return;
+                }
                 _ready = true;
                 if (_shown) Ui.FadeTo(this, 1, 1.0);
                 StartSampling();
@@ -179,6 +185,7 @@ namespace Mixtape.UI
 
         private void OnTrack()
         {
+            _broken = null;   // un nouvel essai par morceau : le fichier a pu être remplacé
             if (Settings.Current.ClipEnabled && _np.Media.Track != null && !_np.Media.Demo) MusicVideoService.Load(_np.Media.Track);
             Refresh();
         }
@@ -219,6 +226,7 @@ namespace Mixtape.UI
         {
             if (_detached) return;
             var t = _np.Media.Track;
+            if (Allowed && Settings.Current.ClipEnabled && !_np.Media.Demo) MusicVideoService.CheckFolder(t);
             var file = MusicVideoService.ReadyFile;
             bool want = Allowed && !_np.Media.Demo && Settings.Current.ClipEnabled && !PowerSaving
                         && t != null && file != null && file != _broken && MusicVideoService.ReadyKey == MusicVideoService.KeyFor(t);
@@ -236,6 +244,7 @@ namespace Mixtape.UI
                     _file = file;
                     _ready = false;
                     ResetColors();
+                    _credit.Visibility = MusicVideoService.ReadyIsOwn ? Visibility.Collapsed : Visibility.Visible;
                     _video.Source = new Uri(file);
                     _playing = false;
                     _video.Play();          // ouvre la vidéo (fondu dans MediaOpened)

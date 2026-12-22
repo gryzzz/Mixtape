@@ -235,6 +235,13 @@ namespace Mixtape.Core
         public static string ReadyKey { get; private set; }
         public static MusicVideoClip Ready { get; private set; }
         public static string ReadyFile { get; private set; }
+        /// <summary>La vidéo prête vient de l'utilisateur (choisie, ou dossier « Mes clips »), pas d'Apple.</summary>
+        public static bool ReadyIsOwn => Ready != null && string.IsNullOrEmpty(Ready.PreviewUrl);
+
+        // Dossier « Mes clips » : dernier état vu, et vidéo du morceau encore en cours de copie
+        private static DateTime _folderChecked = DateTime.MinValue;
+        private static DateTime _folderStamp = DateTime.MinValue;
+        private static volatile bool _folderBusy, _folderRunning;
 
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mixtape", "Clips");
@@ -263,13 +270,54 @@ namespace Mixtape.Core
                 {
                     var (clip, file) = await FindAsync(key, artist, title, immediately, cts.Token);
                     if (clip == null || file == null || cts.IsCancellationRequested) return;
-                    void Apply() { if (_key == key) SetReady(key, clip, file); }
+                    void Apply() { if (_key == key && !cts.IsCancellationRequested) SetReady(key, clip, file); }
                     if (ui != null) ui.Post(_ => Apply(), null); else Apply();
                 }
                 catch (OperationCanceledException) { }
                 catch (Exception e) { Log.Error("clip", e); }
             });
         }
+
+        /// <summary>
+        /// Une vidéo vient-elle d'arriver dans « Mes clips » pour le morceau en cours ? Appelé souvent depuis le fil
+        /// de l'interface : regarde le dossier au plus toutes les 10 s, en arrière-plan.
+        /// </summary>
+        public static void CheckFolder(TrackInfo t)
+        {
+            var now = DateTime.UtcNow;
+            if (_folderRunning || t == null || (now - _folderChecked).TotalSeconds < 10) return;
+            _folderChecked = now;
+            var key = KeyFor(t);
+            if (key != _key || (ReadyKey == key && ReadyIsOwn)) return;
+            var ui = SynchronizationContext.Current;
+            string artist = t.Artist, title = t.Title;
+            _folderRunning = true;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var stamp = ClipFolder.Stamp();
+                    if (stamp == _folderStamp && !_folderBusy) return;
+                    var file = ClipFolder.Find(artist, title, out var busy);
+                    _folderStamp = stamp;
+                    _folderBusy = busy;
+                    if (file == null) return;
+                    void Apply()
+                    {
+                        if (_key != key || (ReadyKey == key && ReadyIsOwn)) return;
+                        _cts?.Cancel();
+                        SetReady(key, OwnClip(artist, title), file);
+                    }
+                    if (ui != null) ui.Post(_ => Apply(), null); else Apply();
+                }
+                catch (Exception e) { Log.Error("dossier de clips", e); }
+                finally { _folderRunning = false; }
+            });
+        }
+
+        /// <summary>Vidéo de l'utilisateur : ni extrait ni page Apple.</summary>
+        private static MusicVideoClip OwnClip(string artist, string title) =>
+            new MusicVideoClip { PreviewUrl = "", PageUrl = null, TrackName = title, ArtistName = artist };
 
         /// <summary>Page Apple Music du clip prêt pour ce morceau (null s'il n'y en a pas).</summary>
         public static string PageFor(TrackInfo t)
@@ -307,6 +355,15 @@ namespace Mixtape.Core
 
         private static async Task<(MusicVideoClip, string)> FindAsync(string key, string artist, string title, bool immediately, CancellationToken ct)
         {
+            // la vidéo choisie par l'utilisateur, puis son dossier « Mes clips », puis Apple
+            var own = OwnClips.Find(key);
+            if (own == null)
+            {
+                own = ClipFolder.Find(artist, title, out var busy);
+                _folderBusy = busy;
+            }
+            if (own != null) return (OwnClip(artist, title), own);
+
             MusicVideoClip clip;
             var index = Index();
             Entry e;

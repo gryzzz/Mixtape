@@ -386,6 +386,18 @@ namespace Mixtape.Tests
                                 ("Dua Lipa", "Levitating (Lyric Video)", v + "?lyric"),
                                 ("Dua Lipa", "Levitating (Official Music Video)", v));
             Check(MusicVideoMatch.Pick(live, "Levitating", "Dua Lipa")?.PreviewUrl == v, "version live et lyric video écartées");
+            foreach (var (name, by, song, ok) in new[]
+            {
+                ("Sade - Pearls", "Sade", "Pearls", true),
+                ("Pearls – Sade (Official Video)", "Sade", "Pearls", true),
+                ("Ninho - Paris c'est magique [Clip officiel]", "Ninho, Jul", "Paris c’est magique (feat. Jul)", true),
+                ("Queen - Bohemian Rhapsody", "Queen", "Bohemian Rhapsody - Remastered 2011", true),
+                ("Pearls", "Sade", "Pearls", false),
+                ("Sade - Pearls of Love", "Sade", "Pearls", false),
+                ("Drake - Pearls", "Sade", "Pearls", false),
+                ("", "Sade", "Pearls", false),
+            })
+                Check(ClipFolder.Matches(name, by, song) == ok, "dossier de clips : « " + name + " »");
             Check(MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (Lyric Video)", v + "?lyric"), ("Dua Lipa", "Levitating (Live)", v)),
                                        "Levitating", "Dua Lipa")?.PreviewUrl == v, "pas de clip officiel → version live acceptée");
             Check(!MusicVideoMatch.IsOfficial(MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (Live)", v)), "Levitating", "Dua Lipa"), "Levitating"),

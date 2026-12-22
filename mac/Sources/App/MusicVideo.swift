@@ -164,6 +164,13 @@ final class MusicVideoStore {
     /// Sur batterie (avec le mode économie) ou en mode économie d'énergie de macOS : pas de clip
     private(set) var powerSaving = false
 
+    /// La vidéo affichée a été choisie à la main pour ce titre (sinon : dossier « Mes clips » ou Apple)
+    private var chosenByHand = false
+    @ObservationIgnored private var folderStamp: Date?
+    /// Essais restants quand un fichier du dossier est encore en train d'être copié
+    @ObservationIgnored private var folderRetries = 0
+    @ObservationIgnored private var checkingFolder = false
+
     @ObservationIgnored var economyEnabled: @MainActor () -> Bool = { true }
     @ObservationIgnored private var key = ""
     @ObservationIgnored private var lastTrack: (artist: String, title: String)?
@@ -192,8 +199,11 @@ final class MusicVideoStore {
         guard powerTimer == nil else { return }
         index = Self.loadIndex()
         refreshPower()
-        let t = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshPower() }
+        let t = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshPower()
+                self?.checkFolder()
+            }
         }
         RunLoop.main.add(t, forMode: .common)
         powerTimer = t
@@ -262,13 +272,15 @@ final class MusicVideoStore {
     private func find(key k: String, artist: String, title: String, immediately: Bool) async {
         // la vidéo choisie par l'utilisateur passe avant tout
         if let own = OwnClips.file(for: k) {
-            let palette = await Self.palette(of: own)
-            if Task.isCancelled || key != k { return }
-            withAnimation(.easeInOut(duration: 0.8)) {
-                clip = MusicVideoClip(previewURL: "", pageURL: nil, trackName: title, artistName: artist)
-                fileURL = own
-                colors = palette
-            }
+            await showPersonal(own, key: k, artist: artist, title: title, byHand: true)
+            return
+        }
+        // puis son dossier « Mes clips »
+        let mine = await ClipFolder.find(artist: artist, title: title)
+        if Task.isCancelled || key != k { return }
+        folderRetries = mine.unreadable ? 30 : 0
+        if let file = mine.file {
+            await showPersonal(file, key: k, artist: artist, title: title, byHand: false)
             return
         }
         var found: MusicVideoClip?
@@ -296,6 +308,45 @@ final class MusicVideoStore {
             self.clip = clip
             self.fileURL = file
             self.colors = palette
+            self.chosenByHand = false
+        }
+    }
+
+    /// Affiche une vidéo de l'utilisateur. Adresse vide : pas de mention Apple, et rien n'est envoyé à l'économiseur.
+    private func showPersonal(_ file: URL, key k: String, artist: String, title: String, byHand: Bool) async {
+        let palette = await Self.palette(of: file)
+        if Task.isCancelled || key != k { return }
+        withAnimation(.easeInOut(duration: 0.8)) {
+            clip = MusicVideoClip(previewURL: "", pageURL: nil, trackName: title, artistName: artist)
+            fileURL = file
+            colors = palette
+            chosenByHand = byHand
+        }
+    }
+
+    /// Une vidéo vient d'être ajoutée au dossier (ou retirée) : prise en compte sans changer de titre.
+    private func checkFolder() {
+        guard enabled, !checkingFolder, !hasOwnClip, let t = lastTrack, !t.artist.isEmpty, !t.title.isEmpty else { return }
+        checkingFolder = true
+        let k = key
+        Task { [weak self] in
+            let stamp = await ClipFolder.stamp()
+            guard let self else { return }
+            defer { self.checkingFolder = false }
+            let changed = stamp != self.folderStamp
+            guard changed || self.folderRetries > 0 else { return }
+            let found = await ClipFolder.find(artist: t.artist, title: t.title)
+            guard self.enabled, self.key == k, !self.hasOwnClip else { return }
+            self.folderStamp = stamp
+            if changed { self.folderRetries = found.unreadable ? 30 : 0 } else { self.folderRetries -= 1 }
+            if let file = found.file {
+                self.folderRetries = 0
+                guard file.path != self.fileURL?.path else { return }
+                self.task?.cancel()
+                await self.showPersonal(file, key: k, artist: t.artist, title: t.title, byHand: false)
+            } else if self.isPersonal {
+                self.reload()   // la vidéo du dossier a été retirée
+            }
         }
     }
 
@@ -397,7 +448,10 @@ final class MusicVideoStore {
     // MARK: Vidéo choisie par l'utilisateur
 
     /// Le titre en cours a-t-il une vidéo choisie à la main ?
-    var hasOwnClip: Bool { fileURL != nil && clip?.previewURL.isEmpty == true }
+    var hasOwnClip: Bool { isPersonal && chosenByHand }
+
+    /// Une vidéo de l'utilisateur est affichée (choisie à la main, ou venue de son dossier) : pas un extrait d'Apple.
+    var isPersonal: Bool { fileURL != nil && clip?.previewURL.isEmpty == true }
 
     func chooseOwnClip() {
         guard let t = lastTrack else { return }
@@ -477,7 +531,7 @@ struct WallpaperClipCredit: View {
 
     var body: some View {
         let insets = model.insets
-        ClipCredit(visible: model.clipShown != nil && !model.clips.hasOwnClip)
+        ClipCredit(visible: model.clipShown != nil && !model.clips.isPersonal)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(.top, insets.top + 10)
             .padding(.trailing, insets.trailing + 16)

@@ -370,6 +370,21 @@ enum MixtapeTests {
 
         check(MusicVideoMatch.cacheKey(artist: "Ninho, Jul", title: "Un pur (feat. Jul) - Remastered 2020")
               == MusicVideoMatch.cacheKey(artist: "Ninho", title: "Un pur"), "même clé de cache pour le même titre")
+        for (name, artist, title, want) in [
+            ("Sade - Pearls", "Sade", "Pearls", true),
+            ("Pearls - Sade", "Sade", "Pearls", true),
+            ("Sade - Pearls (Official Video)", "Sade", "Pearls - Remastered 2011", true),
+            ("Ninho - Un pur", "Ninho, Jul", "Un pur (feat. Jul)", true),
+            ("Beyonce\u{301} - De\u{301}ja\u{300} Vu", "Beyoncé", "Déjà Vu", true),
+            ("Pearls", "Sade", "Pearls", false),
+            ("Sade - Pearls", "Sade", "Smooth Operator", false),
+            ("Drake - Pearls", "Sade", "Pearls", false),
+            ("Sade - Love", "Sade", "Love Story", false),
+            ("", "Sade", "Pearls", false),
+        ] {
+            check(ClipFolder.matches(name: name, artist: artist, title: title) == want,
+                  "dossier de clips : « \(name) » pour « \(title) »")
+        }
         check(MusicVideoMatch.searchTerm(artist: "Ninho", title: "Un pur (feat. Jul)") == "Ninho Un pur",
               "recherche sans « feat. » dans le titre")
 

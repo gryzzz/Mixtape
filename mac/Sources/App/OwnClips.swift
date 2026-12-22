@@ -59,7 +59,7 @@ enum OwnClips {
     }
 
     /// Vrai si macOS sait lire le fichier et qu'il contient une image (pas seulement du son).
-    nonisolated private static func isVideo(_ url: URL) async -> Bool {
+    nonisolated fileprivate static func isVideo(_ url: URL) async -> Bool {
         let asset = AVURLAsset(url: url)
         guard let playable = try? await asset.load(.isPlayable), playable,
               let tracks = try? await asset.loadTracks(withMediaType: .video) else { return false }
@@ -82,5 +82,58 @@ enum OwnClips {
             try? fm.removeItem(at: temp)
             return false
         }
+    }
+}
+
+/// Dossier « Mes clips » (~/Movies/Mixtape) : une vidéo nommée « Artiste - Titre.mp4 » passe toute seule
+/// sur le bon titre. Les fichiers sont lus sur place : jamais copiés, déplacés ni supprimés.
+/// Même logique que `ClipFolder` sur Windows.
+enum ClipFolder {
+    static let extensions: Set<String> = ["mp4", "m4v", "mov"]
+
+    static var url: URL {
+        let base = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies")
+        return base.appendingPathComponent("Mixtape", isDirectory: true)
+    }
+
+    /// Ce nom de fichier (sans extension) est-il celui du titre ? « Artiste - Titre » ou « Titre - Artiste »,
+    /// avec ou sans « (Official Video) ». Sans tiret, on ne sait pas qui est l'artiste : jamais.
+    static func matches(name: String, artist: String, title: String) -> Bool {
+        // les noms de fichiers du Mac ont souvent leurs accents séparés de la lettre
+        let parts = LyricsMatch.web(title: name.precomposedStringWithCanonicalMapping, artist: "", video: true)
+        guard !parts.artist.isEmpty, !parts.title.isEmpty else { return false }
+        let artists = LyricsMatch.artists(artist), titles = LyricsMatch.titleVariants(title)
+        func same(_ a: String, _ t: String) -> Bool {
+            LyricsMatch.sameArtist(a, artists) && LyricsMatch.exactTitle(t, titles)
+        }
+        return same(parts.artist, parts.title) || same(parts.title, parts.artist)
+    }
+
+    /// La vidéo du dossier pour ce titre. `unreadable` : un fichier correspond mais ne s'ouvre pas
+    /// (abîmé, ou encore en train d'être copié). Tourne hors du fil principal.
+    static func find(artist: String, title: String) async -> (file: URL?, unreadable: Bool) {
+        let items = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil,
+                                                                  options: [.skipsHiddenFiles])) ?? []
+        let candidates = items
+            .filter { extensions.contains($0.pathExtension.lowercased())
+                && matches(name: $0.deletingPathExtension().lastPathComponent, artist: artist, title: title) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for file in candidates {
+            if await OwnClips.isVideo(file) { return (file, false) }
+        }
+        return (nil, !candidates.isEmpty)
+    }
+
+    /// Date du dernier ajout ou retrait dans le dossier (nil : pas de dossier).
+    static func stamp() async -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
+    /// Crée le dossier s'il manque et l'ouvre dans le Finder.
+    @MainActor
+    static func open() {
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(url)
     }
 }

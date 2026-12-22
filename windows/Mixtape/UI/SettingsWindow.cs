@@ -198,6 +198,14 @@ namespace Mixtape.UI
                 depthHint.Margin = new Thickness(8, 0, 4, 4);
             }
 
+            var clipFolder = Ui.Pill(L.T("Ouvrir mon dossier de clips"), () => ClipFolder.Open(), false, "\uE8B7");
+            clipFolder.HorizontalAlignment = HorizontalAlignment.Left;
+            clipFolder.Margin = new Thickness(8, 4, 0, 4);
+            var clipHint = Ui.Text(L.T("Mets-y tes vidéos nommées « Artiste - Titre » : Mixtape les lance toute seule sur la bonne chanson."), 11, FontWeights.Normal, Ui.White(0.5));
+            clipHint.TextWrapping = TextWrapping.Wrap;
+            clipHint.TextTrimming = TextTrimming.None;
+            clipHint.Margin = new Thickness(8, 0, 4, 6);
+
             root.Children.Add(Card(new UIElement[] {
                 Ui.Switch(L.T("Fond d'écran Mixtape"), () => s.WallpaperEnabled, v => { s.WallpaperEnabled = v; s.Save(); _host.ApplyWallpaper(); }),
                 depthSwitch,
@@ -206,6 +214,8 @@ namespace Mixtape.UI
                 Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
                 Ui.Switch(L.T("Halo sur les bords"), () => s.EdgeGlow, v => { s.EdgeGlow = v; s.Save(); }),
                 Ui.Switch(L.T("Clip en fond"), () => s.ClipEnabled, v => { s.ClipEnabled = v; s.Save(); _host.ApplyClip(); }),
+                clipFolder,
+                clipHint,
                 Ui.Switch(L.T("Emojis avec les paroles"), () => s.EmojisEnabled, v => { s.EmojisEnabled = v; s.Save(); _host.ApplyLyricsStyle(); }) }));
 
             // Thème de couleur
