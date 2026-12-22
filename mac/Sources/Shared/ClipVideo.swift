@@ -4,7 +4,7 @@ import AVFoundation
 import CoreImage
 
 /// Extrait du clip en fond : muet (jamais de son), en boucle, plein écran (recadré au centre),
-/// un peu flouté et assombri pour garder les paroles lisibles. Apparaît en fondu dès la première image.
+/// à peine flouté et assombri pour garder les paroles lisibles. Apparaît en fondu dès la première image.
 /// Utilisé par le fond d'écran (fichier en cache) et par l'économiseur (adresse de l'extrait).
 struct ClipVideo: NSViewRepresentable {
     let url: URL
@@ -54,7 +54,7 @@ final class ClipVideoView: NSView {
         container.addSublayer(playerLayer)
         root.addSublayer(container)
         // voile sombre : les paroles restent lisibles sur n'importe quel clip
-        dim.backgroundColor = NSColor.black.withAlphaComponent(0.42).cgColor
+        dim.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
         dim.opacity = 0
         root.addSublayer(dim)
     }
@@ -105,7 +105,7 @@ final class ClipVideoView: NSView {
         mono = value
         var filters: [CIFilter] = []
         if let blur = CIFilter(name: "CIGaussianBlur") {
-            blur.setValue(7, forKey: kCIInputRadiusKey)
+            blur.setValue(2, forKey: kCIInputRadiusKey)
             filters.append(blur)
         }
         if value, let gray = CIFilter(name: "CIColorControls") {

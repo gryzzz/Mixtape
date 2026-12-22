@@ -354,8 +354,18 @@ namespace Mixtape.Tests
                                 ("Dua Lipa", "Levitating (Lyric Video)", v + "?lyric"),
                                 ("Dua Lipa", "Levitating (Official Music Video)", v));
             Check(MusicVideoMatch.Pick(live, "Levitating", "Dua Lipa")?.PreviewUrl == v, "version live et lyric video écartées");
-            Check(MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (Live)", v)), "Levitating", "Dua Lipa") == null,
-                  "seulement du live → pas de clip");
+            Check(MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (Lyric Video)", v + "?lyric"), ("Dua Lipa", "Levitating (Live)", v)),
+                                       "Levitating", "Dua Lipa")?.PreviewUrl == v, "pas de clip officiel → version live acceptée");
+            Check(!MusicVideoMatch.IsOfficial(MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (Live)", v)), "Levitating", "Dua Lipa"), "Levitating"),
+                  "version live : la recherche continue ailleurs");
+            Check(MusicVideoMatch.NeverWords.All(w => MusicVideoMatch.Pick(ClipJson(("Dua Lipa", "Levitating (" + w + ")", v)), "Levitating", "Dua Lipa") == null),
+                  "paroles, teaser, karaoké… toujours refusés");
+            Check(MusicVideoMatch.Pick(ClipJson(("Jul", "Un pur", v)), "Un pur", "Ninho, Jul")?.PreviewUrl == v, "clip au nom du deuxième artiste");
+            Check(MusicVideoMatch.SecondArtist("Ninho, Jul") == "Jul" && MusicVideoMatch.SecondArtist("Ninho & Jul") == "Jul"
+                  && MusicVideoMatch.SecondArtist("Ninho") == null, "deuxième artiste trouvé");
+            Check(string.Join(",", MusicVideoMatch.Countries("BE")) == "be,fr,us,gb,ca" && string.Join(",", MusicVideoMatch.Countries("419")) == "fr,us,gb,be,ca",
+                  "pays cherchés sans doublon", string.Join(",", MusicVideoMatch.Countries("BE")));
+            Check(MusicVideoMatch.KeepDays(true) == 30 && MusicVideoMatch.KeepDays(false) == 7, "« pas de clip » revérifié après 7 jours");
             Check(MusicVideoMatch.Pick(ClipJson(("Artiste", "Chanson (Live)", v)), "Chanson (Live)", "Artiste") != null,
                   "live accepté si le titre joué est live");
 

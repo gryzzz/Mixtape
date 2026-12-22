@@ -125,9 +125,13 @@ final class AppModel {
     @ObservationIgnored private var beating = false
 
     /// Scène « horloge derrière l'artiste » : il faut que l'analyse de la pochette l'ait jugée belle
-    var depthActive: Bool { depthEnabled && art.depth != nil && art.sharp != nil }
+    /// et qu'aucun clip ne passe (le clip a la priorité)
+    var depthActive: Bool { depthReady && clipShown == nil }
+    /// La même chose sans tenir compte du clip (aperçu des réglages, où la vidéo ne tourne pas)
+    var depthReady: Bool { depthEnabled && art.depth != nil && art.sharp != nil }
     /// La pochette 3D flottante (dans la scène, la pochette est déjà au centre)
-    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+    var coverActive: Bool { coverReady && clipShown == nil }
+    var coverReady: Bool { coverEnabled && !depthReady && art.sharp != nil }
 
     init() {
         player = Player()
@@ -658,7 +662,8 @@ final class AppModel {
             edgeGlow: edgeGlow,
             emojiBlocked: Array(EmojiWords.blocked).sorted(),
             lyricsShift: sync.shift,
-            clipURL: clipShown?.previewURL
+            // une vidéo choisie à la main reste sur le Mac : l'économiseur n'a pas le droit de la lire
+            clipURL: clipShown.flatMap { $0.previewURL.isEmpty ? nil : $0.previewURL }
         )
         return (try? JSONEncoder().encode(state)) ?? Data("{}".utf8)
     }

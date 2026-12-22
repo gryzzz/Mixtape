@@ -13,18 +13,36 @@ namespace Mixtape.UI
     /// <summary>
     /// Clip en fond : l'extrait de 30 s du clip à la place de la pochette floue.
     /// Muet (jamais de son), en boucle, plein écran recadré au centre, assombri et un peu flouté.
-    /// Une seule vidéo à la fois ; coupé en Perf.Light, sur batterie (avec le mode économie)
-    /// et en mode « horloge derrière l'artiste ». En pause avec la musique et en mode économie.
+    /// Une seule vidéo à la fois ; coupé en Perf.Light et sur batterie (avec le mode économie).
+    /// En pause avec la musique et en mode économie. Prioritaire : la scène retire l'artiste et la
+    /// pochette 3D tant que la vidéo est à l'écran (voir Active et ActiveChanged).
     /// </summary>
     public sealed class ClipLayer : Grid
     {
         private readonly NowPlaying _np;
-        private readonly Func<bool> _blocked;
         private readonly MediaElement _video;
         private readonly TextBlock _credit;
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private string _file;
         private bool _shown, _frozen, _playing, _detached;
+        /// <summary>La vidéo de _file est ouverte (elle a une image à montrer)</summary>
+        private bool _ready;
+        private bool _wasActive;
+        /// <summary>Fichier que Windows n'arrive pas à lire : pas de nouvel essai en boucle</summary>
+        private string _broken;
+
+        /// <summary>Une vidéo est vraiment à l'écran (pas seulement trouvée).</summary>
+        public bool Active => _shown && _ready;
+
+        /// <summary>La vidéo arrive ou part : la scène montre ou cache l'artiste et la pochette 3D.</summary>
+        public event Action ActiveChanged;
+
+        private void Notify()
+        {
+            if (_detached || Active == _wasActive) return;
+            _wasActive = Active;
+            ActiveChanged?.Invoke();
+        }
 
         private static bool _powerSaving;
         private static DateTime _powerChecked = DateTime.MinValue;
@@ -32,10 +50,9 @@ namespace Mixtape.UI
         /// <summary>false pour l'aperçu des réglages : une seule vidéo à la fois (celle du bureau).</summary>
         public bool Allowed { get; set; } = true;
 
-        public ClipLayer(NowPlaying np, Func<bool> blocked)
+        public ClipLayer(NowPlaying np)
         {
             _np = np;
-            _blocked = blocked ?? (() => false);
             IsHitTestVisible = false;
             ClipToBounds = true;
             Opacity = 0;
@@ -56,18 +73,25 @@ namespace Mixtape.UI
             };
             RenderOptions.SetBitmapScalingMode(_video, BitmapScalingMode.Linear);
             // flou léger seulement (calculé par la carte graphique) ; jamais en Perf.Light
-            if (!Perf.Light) _video.Effect = new BlurEffect { Radius = 7, RenderingBias = RenderingBias.Performance, KernelType = KernelType.Gaussian };
-            _video.MediaOpened += (s, e) => { if (_shown) Ui.FadeTo(this, 1, 1.0); };
+            if (!Perf.Light) _video.Effect = new BlurEffect { Radius = 2, RenderingBias = RenderingBias.Performance, KernelType = KernelType.Gaussian };
+            _video.MediaOpened += (s, e) =>
+            {
+                if (_file == null) return;
+                _ready = true;
+                if (_shown) Ui.FadeTo(this, 1, 1.0);
+                Notify();
+            };
             // en boucle
             _video.MediaEnded += (s, e) => { _video.Position = TimeSpan.Zero; if (_playing) _video.Play(); };
             _video.MediaFailed += (s, e) =>
             {
                 Log.Write("clip illisible : " + e.ErrorException?.Message);
+                _broken = _file;
                 Hide(true);
             };
             Children.Add(_video);
             // voile sombre : les paroles restent lisibles sur n'importe quel clip
-            Children.Add(new Rectangle { Fill = Ui.Black(0.42), IsHitTestVisible = false });
+            Children.Add(new Rectangle { Fill = Ui.Black(0.35), IsHitTestVisible = false });
 
             // mention demandée par Apple pour les extraits : petite, peu visible
             _credit = Ui.Text(L.T("Extrait du clip") + " · Apple Music", 11, FontWeights.Medium, Ui.White(0.38));
@@ -127,8 +151,8 @@ namespace Mixtape.UI
             if (_detached) return;
             var t = _np.Media.Track;
             var file = MusicVideoService.ReadyFile;
-            bool want = Allowed && !_np.Media.Demo && Settings.Current.ClipEnabled && !PowerSaving && !_blocked()
-                        && t != null && file != null && MusicVideoService.ReadyKey == MusicVideoService.KeyFor(t);
+            bool want = Allowed && !_np.Media.Demo && Settings.Current.ClipEnabled && !PowerSaving
+                        && t != null && file != null && file != _broken && MusicVideoService.ReadyKey == MusicVideoService.KeyFor(t);
             if (!want) { if (_shown) Hide(false); return; }
 
             if (file != _file || !_shown)
@@ -141,12 +165,14 @@ namespace Mixtape.UI
                     BeginAnimation(OpacityProperty, null);
                     Opacity = 0;
                     _file = file;
+                    _ready = false;
                     _video.Source = new Uri(file);
                     _playing = false;
                     _video.Play();          // ouvre la vidéo (fondu dans MediaOpened)
                     _playing = true;
                 }
                 else Ui.FadeTo(this, 1, 0.8);
+                Notify();
             }
 
             bool play = _np.Media.IsPlaying && !_frozen;
@@ -161,12 +187,14 @@ namespace Mixtape.UI
         private void Hide(bool now)
         {
             _shown = false;
+            Notify();
             void Done()
             {
                 if (_shown) return;
                 _video.Stop();
                 _video.Source = null;
                 _file = null;
+                _ready = false;
                 _playing = false;
                 Visibility = Visibility.Collapsed;
             }

@@ -169,8 +169,8 @@ namespace Mixtape.UI
                 Ambient(t, TranslateTransform.YProperty, y, -y, dur * 0.8, true, true);
             }
 
-            // ── Clip en fond (pas avec l'horloge derrière l'artiste) ──
-            _clip = new ClipLayer(np, () => _depthOn);
+            // ── Clip en fond (prioritaire sur l'artiste et la pochette 3D) ──
+            _clip = new ClipLayer(np);
             Children.Add(_clip);
 
             var shade = new LinearGradientBrush { StartPoint = new Point(0.5, 0), EndPoint = new Point(0.5, 1) };
@@ -369,6 +369,7 @@ namespace Mixtape.UI
             _np.TrackChanged += OnTrack;
             _np.ArtworkChanged += OnArtwork;
             _np.DepthChanged += UpdateDepth;
+            _clip.ActiveChanged += UpdateDepth;
             _np.LyricsChanged += OnLyrics;
             SizeChanged += (s, e) => { LayoutDepth(); ApplyLayout(); };
             _lyricsTimer.Tick += (s, e) => UpdateLyrics();
@@ -469,6 +470,7 @@ namespace Mixtape.UI
             _np.TrackChanged -= OnTrack;
             _np.ArtworkChanged -= OnArtwork;
             _np.DepthChanged -= UpdateDepth;
+            _clip.ActiveChanged -= UpdateDepth;
             _np.LyricsChanged -= OnLyrics;
             _clip.Detach();
             _lyricsTimer.Stop();
@@ -477,8 +479,8 @@ namespace Mixtape.UI
             _introTimer.Stop();
         }
 
-        // La pochette 3D laisse la place à la scène « horloge derrière l'artiste »
-        private bool CoverVisible => _coverEnabled && _np.Art?.Sharp != null && !_depthOn;
+        // La pochette 3D laisse la place au clip et à la scène « horloge derrière l'artiste »
+        private bool CoverVisible => _coverEnabled && _np.Art?.Sharp != null && !_depthOn && !_clip.Active;
 
         private void ApplyLayout()
         {
@@ -601,7 +603,8 @@ namespace Mixtape.UI
             _shownDepth = d;
             LayoutDepth();
 
-            bool on = d != null;
+            // un clip à l'écran est prioritaire : l'artiste s'efface, et revient quand il se termine
+            bool on = d != null && !_clip.Active;
             if (on != _depthOn)
             {
                 _depthOn = on;

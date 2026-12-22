@@ -112,7 +112,7 @@ struct PreferencesView: View {
                    { model.wallpaperVisible }, { _ in model.actions.toggleWallpaper() })
             toggle(T("Horloge derrière l'artiste"), "person.crop.rectangle.stack",
                    { model.depthEnabled }, { model.setDepth($0) })
-            if model.depthEnabled && model.art.sharp != nil && !model.depthActive {
+            if model.depthEnabled && model.art.sharp != nil && !model.depthReady {
                 Text(T("Pas d'artiste détouré sur cette pochette : affichage classique."))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -128,7 +128,7 @@ struct PreferencesView: View {
                    { model.edgeGlow }, { model.setEdgeGlow($0) })
             toggle(T("Clip en fond"), "film",
                    { model.clips.enabled }, { model.clips.setEnabled($0) })
-            note(T("Extrait officiel de 30 s du clip (catalogue Apple Music), muet, à la place de la pochette floue. Coupé sur batterie avec le mode économie."))
+            note(T("Extrait officiel de 30 s du clip (catalogue Apple Music), muet. Il remplace la pochette et l'artiste derrière l'horloge. Coupé sous 30 % de batterie avec le mode économie. Pas de clip ? Clic droit sur le bureau › Choisir une vidéo pour ce titre."))
         }
 
         card {

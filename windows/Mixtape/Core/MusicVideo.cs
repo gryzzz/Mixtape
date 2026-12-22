@@ -29,16 +29,24 @@ namespace Mixtape.Core
     /// <summary>Choix du bon résultat : fonctions pures, testées (windows/Tests/Tests.cs).</summary>
     public static class MusicVideoMatch
     {
-        /// <summary>Mots qui signalent une autre vidéo que le clip officiel (gardée seulement si le titre joué les contient aussi).</summary>
+        /// <summary>Vraies vidéos du titre, mais pas le clip officiel : prises seulement s'il n'y a pas mieux.</summary>
         public static readonly string[] OtherVideoWords =
         {
-            "live", "lyric", "lyrics", "paroles", "audio", "visualizer", "visualiser", "teaser", "trailer",
-            "behind the scenes", "making of", "karaoke", "acoustic", "acoustique", "remix", "performance",
-            "session", "sessions", "interview", "concert", "unplugged", "en direct", "sped up", "slowed",
-            "dance practice", "reaction", "commentary", "documentary", "snippet", "vertical",
+            "live", "visualizer", "visualiser", "acoustic", "acoustique", "remix", "performance",
+            "session", "sessions", "concert", "unplugged", "en direct", "vertical",
         };
 
-        /// <summary>Le clip qui correspond au morceau joué (même artiste ET même titre), ou null en cas de doute.</summary>
+        /// <summary>Jamais en fond (sauf si le titre joué contient aussi le mot) : texte à l'écran, bandes-annonces, autre vitesse…</summary>
+        public static readonly string[] NeverWords =
+        {
+            "lyric", "lyrics", "paroles", "audio", "karaoke", "teaser", "trailer", "behind the scenes", "making of",
+            "interview", "reaction", "commentary", "documentary", "snippet", "dance practice", "sped up", "slowed",
+        };
+
+        /// <summary>
+        /// Le clip qui correspond au morceau joué (même artiste ET même titre), ou null en cas de doute.
+        /// Le clip officiel d'abord ; sinon une autre vraie vidéo du titre (live, session, visualizer…).
+        /// </summary>
         public static MusicVideoClip Pick(string json, string title, string artist)
         {
             try
@@ -50,6 +58,7 @@ namespace Mixtape.Core
                 var wantedKeys = new HashSet<string>(titles.Select(LyricsMatch.Key).Where(k => k.Length > 0));
                 var wantedArtists = new HashSet<string>(LyricsMatch.Artists(artist ?? "").Select(LyricsMatch.Key).Where(k => k.Length > 0));
                 if (wantedBare.Length == 0 || wantedArtists.Count == 0) return null;
+                MusicVideoClip second = null;
 
                 foreach (var r in results.EnumerateArray())
                 {
@@ -67,27 +76,38 @@ namespace Mixtape.Core
                     var fv = LyricsMatch.TitleVariants(name);
                     var foundBare = LyricsMatch.Key(fv[fv.Count - 1]);
                     if (foundBare != wantedBare && !wantedKeys.Contains(LyricsMatch.Key(name))) continue;
-                    // pas une version live, une lyric video, un teaser…
-                    if (IsOtherVideo(name, title)) continue;
+                    // jamais une lyric video, un teaser…
+                    if (HasExtraWord(name, title, NeverWords)) continue;
+                    bool other = IsOtherVideo(name, title);
+                    if (other && second != null) continue;
                     var page = Str(r, "trackViewUrl");
-                    return new MusicVideoClip
+                    var clip = new MusicVideoClip
                     {
                         PreviewUrl = preview,
                         PageUrl = page.StartsWith("https://", StringComparison.Ordinal) ? page : null,
                         TrackName = name,
                         ArtistName = by,
                     };
+                    if (!other) return clip;
+                    second = clip;
                 }
+                return second;
             }
             catch { }
             return null;
         }
 
-        public static bool IsOtherVideo(string name, string wanted)
+        /// <summary>Le clip officiel (et non une version live, un visualizer…) ?</summary>
+        public static bool IsOfficial(MusicVideoClip clip, string title) => clip != null && !IsOtherVideo(clip.TrackName, title);
+
+        public static bool IsOtherVideo(string name, string wanted) => HasExtraWord(name, wanted, OtherVideoWords);
+
+        /// <summary>Le nom contient un de ces mots, absent du titre joué.</summary>
+        private static bool HasExtraWord(string name, string wanted, string[] list)
         {
             var n = " " + Words(name) + " ";
             var w = " " + Words(wanted) + " ";
-            return OtherVideoWords.Any(x => n.Contains(" " + x + " ") && !w.Contains(" " + x + " "));
+            return list.Any(x => n.Contains(" " + x + " ") && !w.Contains(" " + x + " "));
         }
 
         /// <summary>Minuscules sans accents, tout ce qui n'est ni lettre ni chiffre devient un espace.</summary>
@@ -118,6 +138,27 @@ namespace Mixtape.Core
             var t = LyricsMatch.TitleVariants(title ?? "");
             return (a.Count > 0 ? a[0] : artist) + " " + t[t.Count - 1];
         }
+
+        /// <summary>Le deuxième artiste (« Ninho, Jul » ou « Ninho &amp; Jul » → Jul), null s'il n'y en a qu'un.</summary>
+        public static string SecondArtist(string artist)
+        {
+            var a = LyricsMatch.Artists(artist ?? "");
+            // « A & B » est d'abord gardé entier, puis donne A et B : A est déjà dans la première recherche
+            return a.Skip(1).FirstOrDefault(x => !a[0].StartsWith(x, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Pays cherchés, dans l'ordre : la région du PC, puis les catalogues les plus fournis.</summary>
+        public static List<string> Countries(string region)
+        {
+            var r = (region ?? "").Trim().ToLowerInvariant();
+            var all = new List<string>();
+            if (r.Length == 2 && r.All(c => c >= 'a' && c <= 'z')) all.Add(r);
+            foreach (var c in new[] { "fr", "us", "gb", "be", "ca" }) if (!all.Contains(c)) all.Add(c);
+            return all;
+        }
+
+        /// <summary>Jours pendant lesquels une réponse est gardée : « pas de clip » est vérifié plus souvent.</summary>
+        public static double KeepDays(bool found) => found ? 30 : 7;
 
         /// <summary>Fichiers à supprimer pour repasser sous la limite : les plus anciens d'abord.</summary>
         public static List<string> Evict(IEnumerable<(string name, long size, DateTime date)> files, long limit)
@@ -177,10 +218,10 @@ namespace Mixtape.Core
         {
             public MusicVideoClip Clip { get; set; }
             public DateTime Date { get; set; }
+            public bool Fresh() => (DateTime.UtcNow - Date).TotalDays < MusicVideoMatch.KeepDays(Clip != null);
         }
 
         private const long MaxBytes = 300L * 1024 * 1024;
-        private const double KeepDays = 30;
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         private static readonly RateWindow Limiter = new RateWindow(18, 60);
         private static Dictionary<string, Entry> _index;
@@ -198,7 +239,7 @@ namespace Mixtape.Core
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mixtape", "Clips");
 
-        private static string IndexFile => Path.Combine(Folder, "index.json");
+        private static string IndexFile => Path.Combine(Folder, "index2.json");
 
         public static string KeyFor(TrackInfo t) => t == null ? "" : MusicVideoMatch.CacheKey(t.PrimaryArtist, t.Title);
 
@@ -214,7 +255,7 @@ namespace Mixtape.Core
             var cts = new CancellationTokenSource();
             _cts = cts;
             var ui = SynchronizationContext.Current;
-            var artist = t.PrimaryArtist;
+            var artist = t.Artist;   // tous les artistes : le clip est parfois au nom du deuxième
             var title = t.Title;
             _ = Task.Run(async () =>
             {
@@ -270,7 +311,7 @@ namespace Mixtape.Core
             var index = Index();
             Entry e;
             lock (index) index.TryGetValue(key, out e);
-            if (e != null && (DateTime.UtcNow - e.Date).TotalDays < KeepDays)
+            if (e != null && e.Fresh())
             {
                 clip = e.Clip;
                 if (clip == null) return (null, null);   // déjà cherché : pas de clip pour ce titre
@@ -293,31 +334,41 @@ namespace Mixtape.Core
             return (clip, file);
         }
 
-        /// <summary>Région de Windows d'abord, puis les États-Unis. « sûr » = toutes les réponses sont arrivées.</summary>
+        /// <summary>
+        /// Région de Windows d'abord, puis d'autres catalogues, puis le deuxième artiste.
+        /// Le clip officiel arrête la recherche ; une autre vidéo du titre n'est prise que si aucun pays n'a mieux.
+        /// « sûr » = toutes les réponses sont arrivées.
+        /// </summary>
         private static async Task<(MusicVideoClip, bool)> SearchAsync(string artist, string title, CancellationToken ct)
         {
             string region = "us";
-            try { region = RegionInfo.CurrentRegion.TwoLetterISORegionName.ToLowerInvariant(); } catch { }
-            var countries = region == "us" || region.Length != 2 ? new[] { "us" } : new[] { region, "us" };
+            try { region = RegionInfo.CurrentRegion.TwoLetterISORegionName; } catch { }
+            var countries = MusicVideoMatch.Countries(region);
+            var searches = countries.Select(c => (country: c, artist)).ToList();
+            var second = MusicVideoMatch.SecondArtist(artist);
+            if (second != null) searches.Add((countries[0], second));
+
             bool sure = true;
-            foreach (var country in countries)
+            MusicVideoClip fallback = null;
+            foreach (var (country, name) in searches)
             {
                 // limite d'Apple : on patiente plutôt que d'insister
                 while (!Limiter.Allow(DateTime.UtcNow)) await Task.Delay(4000, ct);
                 try
                 {
-                    var term = Uri.EscapeDataString(MusicVideoMatch.SearchTerm(artist, title));
+                    var term = Uri.EscapeDataString(MusicVideoMatch.SearchTerm(name, title));
                     using var resp = await Http.GetAsync(
-                        $"https://itunes.apple.com/search?term={term}&media=musicVideo&entity=musicVideo&limit=10&country={country}", ct);
+                        $"https://itunes.apple.com/search?term={term}&media=musicVideo&entity=musicVideo&limit=50&country={country}", ct);
                     if (!resp.IsSuccessStatusCode) { sure = false; continue; }
                     var json = await resp.Content.ReadAsStringAsync(ct);
                     var clip = MusicVideoMatch.Pick(json, title, artist);
-                    if (clip != null) return (clip, true);
+                    if (MusicVideoMatch.IsOfficial(clip, title)) return (clip, true);
+                    fallback ??= clip;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch { sure = false; }
             }
-            return (null, sure);
+            return (fallback, sure);
         }
 
         /// <summary>Vidéo gardée dans %LOCALAPPDATA%\Mixtape\Clips (300 Mo au plus, les plus anciennes partent).</summary>
@@ -376,7 +427,7 @@ namespace Mixtape.Core
                     var all = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(IndexFile));
                     if (all != null)
                         foreach (var kv in all)
-                            if (kv.Value != null && (DateTime.UtcNow - kv.Value.Date).TotalDays < KeepDays) loaded[kv.Key] = kv.Value;
+                            if (kv.Value != null && kv.Value.Fresh()) loaded[kv.Key] = kv.Value;
                 }
             }
             catch { }

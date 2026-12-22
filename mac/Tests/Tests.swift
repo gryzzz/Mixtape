@@ -326,8 +326,17 @@ enum MixtapeTests {
                          ("Dua Lipa", "Levitating (Official Music Video)", v)])
         check(MusicVideoMatch.pick(live, title: "Levitating", artist: "Dua Lipa")?.previewURL == v,
               "version live et lyric video écartées")
-        check(MusicVideoMatch.pick(json([("Dua Lipa", "Levitating (Live)", v)]), title: "Levitating", artist: "Dua Lipa") == nil,
-              "seulement du live → pas de clip")
+        check(MusicVideoMatch.pick(json([("Dua Lipa", "Levitating (Live)", v)]), title: "Levitating", artist: "Dua Lipa") != nil,
+              "seulement du live → accepté faute de mieux")
+        check(MusicVideoMatch.pick(json([("Dua Lipa", "Levitating (Live)", v + "?live"), ("Dua Lipa", "Levitating", v)]),
+                                   title: "Levitating", artist: "Dua Lipa")?.previewURL == v, "le clip officiel passe avant le live")
+        check(MusicVideoMatch.pick(json([("Dua Lipa", "Levitating (Lyric Video)", v)]), title: "Levitating", artist: "Dua Lipa") == nil,
+              "vidéo de paroles toujours refusée")
+        let plan = MusicVideoMatch.searches(artist: "Ninho, Jul", title: "Un pur", region: "BE")
+        check(plan.map(\.country) == ["be", "fr", "us", "gb", "ca", "be"] && plan.last?.term == "Jul Un pur",
+              "région, grands catalogues, puis deuxième artiste", "\(plan)")
+        check(MusicVideoMatch.searches(artist: "Ninho", title: "Un pur", region: "FR").map(\.country) == ["fr", "us", "gb", "be", "ca"],
+              "pas de pays en double")
         check(MusicVideoMatch.pick(json([("Artiste", "Chanson (Live)", v)]), title: "Chanson (Live)", artist: "Artiste") != nil,
               "live accepté si le titre joué est live")
 

@@ -207,6 +207,12 @@ struct DesktopMenu: View {
         Toggle(T("Horloge derrière l'artiste"), isOn: Binding(get: { model.depthEnabled }, set: { model.setDepth($0) }))
         Toggle(T("Pochette 3D"), isOn: Binding(get: { model.coverEnabled }, set: { model.setCover($0) }))
         Toggle(T("Clip en fond"), isOn: Binding(get: { model.clips.enabled }, set: { model.clips.setEnabled($0) }))
+        if model.player.track != nil, !model.player.demo {
+            Button(T("Choisir une vidéo pour ce titre…")) { model.clips.chooseOwnClip() }
+            if model.clips.hasOwnClip {
+                Button(T("Retirer ma vidéo")) { model.clips.removeOwnClip() }
+            }
+        }
         if model.clipShown?.pageURL != nil {
             Button(T("Ouvrir le clip dans Apple Music")) { model.openClipPage() }
         }
@@ -243,8 +249,8 @@ struct PreviewScene: View {
     var body: some View {
         GeometryReader { geo in
             let s = geo.size.width / 1512
-            let depth = model.depthActive
-            let cover = model.coverActive
+            let depth = model.depthReady
+            let cover = model.coverReady
             ZStack {
                 AmbientBackground(image: model.shownArt.blurred, colors: model.colors)
                 if model.edgeGlow {

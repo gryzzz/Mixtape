@@ -28,8 +28,20 @@ enum MusicVideoMatch {
         "dance practice", "reaction", "commentary", "documentary", "snippet", "vertical",
     ]
 
-    /// Le clip qui correspond au morceau joué (même artiste ET même titre), ou nil en cas de doute.
+    /// Jamais en fond, même faute de mieux : texte à l'écran, bande-annonce, vidéo parlée…
+    static let neverWords = [
+        "lyric", "lyrics", "paroles", "audio", "karaoke", "teaser", "trailer", "behind the scenes", "making of",
+        "interview", "reaction", "commentary", "documentary", "snippet", "dance practice", "sped up", "slowed",
+    ]
+
+    /// Le clip officiel, sinon une autre vidéo du même titre (live, session, visualizer…).
     static func pick(_ data: Data, title: String, artist: String) -> MusicVideoClip? {
+        pick(data, title: title, artist: artist, refusing: otherVideoWords)
+            ?? pick(data, title: title, artist: artist, refusing: neverWords)
+    }
+
+    /// La vidéo qui correspond au morceau joué (même artiste ET même titre), ou nil en cas de doute.
+    static func pick(_ data: Data, title: String, artist: String, refusing refused: [String]) -> MusicVideoClip? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = json["results"] as? [[String: Any]] else { return nil }
         let titles = LyricsMatch.titleVariants(title)
@@ -49,18 +61,17 @@ enum MusicVideoMatch {
             guard LyricsMatch.sameTitle(name, titles) else { continue }
             let foundBare = LyricsMatch.key(LyricsMatch.titleVariants(name).last ?? name)
             guard foundBare == wantedBare || wantedKeys.contains(LyricsMatch.key(name)) else { continue }
-            // pas une version live, une lyric video, un teaser…
-            if isOtherVideo(name, wanted: title) { continue }
+            if isOtherVideo(name, wanted: title, refusing: refused) { continue }
             let page = (r["trackViewUrl"] as? String).flatMap { $0.hasPrefix("https://") ? $0 : nil }
             return MusicVideoClip(previewURL: preview, pageURL: page, trackName: name, artistName: by)
         }
         return nil
     }
 
-    static func isOtherVideo(_ name: String, wanted: String) -> Bool {
+    static func isOtherVideo(_ name: String, wanted: String, refusing refused: [String] = otherVideoWords) -> Bool {
         let n = " " + words(name) + " "
         let w = " " + words(wanted) + " "
-        return otherVideoWords.contains { n.contains(" \($0) ") && !w.contains(" \($0) ") }
+        return refused.contains { n.contains(" \($0) ") && !w.contains(" \($0) ") }
     }
 
     /// Minuscules sans accents, tout ce qui n'est ni lettre ni chiffre devient un espace.
@@ -82,6 +93,22 @@ enum MusicVideoMatch {
         let a = LyricsMatch.artists(artist).first ?? artist
         let t = LyricsMatch.titleVariants(title).last ?? title
         return "\(a) \(t)"
+    }
+
+    /// Les recherches à faire, dans l'ordre : région, puis les grands catalogues (un clip absent en
+    /// Belgique est souvent en France), puis le deuxième artiste d'un duo.
+    static func searches(artist: String, title: String, region: String) -> [(term: String, country: String)] {
+        var countries: [String] = []
+        for c in [region.lowercased(), "fr", "us", "gb", "be", "ca"] where c.count == 2 && !countries.contains(c) {
+            countries.append(c)
+        }
+        let term = searchTerm(artist: artist, title: title)
+        var out = countries.map { (term: term, country: $0) }
+        let names = LyricsMatch.artists(artist)
+        if names.count > 1, let first = countries.first {
+            out.append((term: searchTerm(artist: names[1], title: title), country: first))
+        }
+        return out
     }
 
     /// Fichiers à supprimer pour repasser sous la limite : les plus anciens d'abord.
@@ -149,6 +176,8 @@ final class MusicVideoStore {
 
     private static let maxBytes: Int64 = 300 * 1024 * 1024
     private static let keepDays: Double = 30
+    /// « Pas de clip » : on recherche à nouveau au bout d'une semaine (les catalogues s'enrichissent)
+    private static let keepMissDays: Double = 7
 
     static var folder: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -182,18 +211,28 @@ final class MusicVideoStore {
     }
 
     func refreshPower() {
-        let value = ProcessInfo.processInfo.isLowPowerModeEnabled || (economyEnabled() && Self.onBattery)
+        // sur batterie, le clip reste tant qu'il y a de la réserve (muet, 30 s en boucle, lu par la puce vidéo)
+        let value = ProcessInfo.processInfo.isLowPowerModeEnabled || (economyEnabled() && Self.batteryLow)
         if value != powerSaving { powerSaving = value }
     }
 
-    private static var onBattery: Bool {
+    /// Débranché avec 30 % de batterie ou moins
+    private static var batteryLow: Bool {
         guard let snap = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-              let type = IOPSGetProvidingPowerSourceType(snap)?.takeUnretainedValue() else { return false }
-        return (type as String) == "Battery Power"
+              let type = IOPSGetProvidingPowerSourceType(snap)?.takeUnretainedValue(),
+              (type as String) == "Battery Power",
+              let sources = IOPSCopyPowerSourcesList(snap)?.takeRetainedValue() as? [CFTypeRef] else { return false }
+        for s in sources {
+            guard let info = IOPSGetPowerSourceDescription(snap, s)?.takeUnretainedValue() as? [String: Any],
+                  let now = info[kIOPSCurrentCapacityKey] as? Int,
+                  let full = info[kIOPSMaxCapacityKey] as? Int, full > 0 else { continue }
+            return now * 100 / full <= 30
+        }
+        return false
     }
 
     func load(_ track: TrackInfo) {
-        load(artist: track.primaryArtist, title: track.name, immediately: false)
+        load(artist: track.artist, title: track.name, immediately: false)
     }
 
     /// Aucun clip à montrer (mode démo, plus de musique).
@@ -218,8 +257,16 @@ final class MusicVideoStore {
     }
 
     private func find(key k: String, artist: String, title: String, immediately: Bool) async {
+        // la vidéo choisie par l'utilisateur passe avant tout
+        if let own = OwnClips.file(for: k) {
+            withAnimation(.easeInOut(duration: 0.8)) {
+                clip = MusicVideoClip(previewURL: "", pageURL: nil, trackName: title, artistName: artist)
+                fileURL = own
+            }
+            return
+        }
         var found: MusicVideoClip?
-        if let e = index[k], Date().timeIntervalSince(e.date) < Self.keepDays * 86400 {
+        if let e = index[k], Self.fresh(e) {
             found = e.clip
             if found == nil { return }   // déjà cherché : pas de clip pour ce titre
         } else {
@@ -243,14 +290,14 @@ final class MusicVideoStore {
         }
     }
 
-    /// Région du Mac d'abord, puis les États-Unis. nil = recherche annulée.
+    /// Voir `MusicVideoMatch.searches`. nil = recherche annulée.
     /// « sûr » = toutes les réponses sont arrivées (on peut retenir « pas de clip »).
     private func search(artist: String, title: String) async -> (MusicVideoClip?, Bool)? {
-        let region = (Locale.current.region?.identifier ?? "US").lowercased()
-        var countries = [region]
-        if region != "us" { countries.append("us") }
+        let region = Locale.current.region?.identifier ?? "US"
         var sure = true
-        for country in countries {
+        // une vidéo live trouvée en premier attend : le clip officiel est peut-être dans un autre catalogue
+        var second: MusicVideoClip?
+        for (term, country) in MusicVideoMatch.searches(artist: artist, title: title, region: region) {
             // limite d'Apple : on patiente plutôt que d'insister
             while !limiter.allow() {
                 try? await Task.sleep(for: .seconds(4))
@@ -258,10 +305,10 @@ final class MusicVideoStore {
             }
             var comps = URLComponents(string: "https://itunes.apple.com/search")!
             comps.queryItems = [
-                URLQueryItem(name: "term", value: MusicVideoMatch.searchTerm(artist: artist, title: title)),
+                URLQueryItem(name: "term", value: term),
                 URLQueryItem(name: "media", value: "musicVideo"),
                 URLQueryItem(name: "entity", value: "musicVideo"),
-                URLQueryItem(name: "limit", value: "10"),
+                URLQueryItem(name: "limit", value: "50"),
                 URLQueryItem(name: "country", value: country),
             ]
             guard let url = comps.url else { continue }
@@ -269,9 +316,12 @@ final class MusicVideoStore {
             req.timeoutInterval = 10
             guard let (data, resp) = try? await URLSession.shared.data(for: req),
                   (resp as? HTTPURLResponse)?.statusCode == 200 else { sure = false; continue }
-            if let clip = MusicVideoMatch.pick(data, title: title, artist: artist) { return (clip, true) }
+            if let clip = MusicVideoMatch.pick(data, title: title, artist: artist, refusing: MusicVideoMatch.otherVideoWords) {
+                return (clip, true)
+            }
+            if second == nil { second = MusicVideoMatch.pick(data, title: title, artist: artist) }
         }
-        return (nil, sure)
+        return (second, sure)
     }
 
     /// Vidéo gardée dans ~/Library/Caches/Mixtape/Clips (300 Mo au plus, les plus anciennes partent).
@@ -306,13 +356,43 @@ final class MusicVideoStore {
         }
     }
 
-    private static var indexFile: URL { folder.appendingPathComponent("index.json") }
+    private static var indexFile: URL { folder.appendingPathComponent("index2.json") }
 
     private static func loadIndex() -> [String: Entry] {
         guard let data = try? Data(contentsOf: indexFile),
               let all = try? JSONDecoder().decode([String: Entry].self, from: data) else { return [:] }
-        let now = Date()
-        return all.filter { now.timeIntervalSince($0.value.date) < keepDays * 86400 }
+        return all.filter { fresh($0.value) }
+    }
+
+    private static func fresh(_ e: Entry) -> Bool {
+        Date().timeIntervalSince(e.date) < (e.clip == nil ? keepMissDays : keepDays) * 86400
+    }
+
+    // MARK: Vidéo choisie par l'utilisateur
+
+    /// Le titre en cours a-t-il une vidéo choisie à la main ?
+    var hasOwnClip: Bool { fileURL != nil && clip?.previewURL.isEmpty == true }
+
+    func chooseOwnClip() {
+        guard let t = lastTrack else { return }
+        let k = MusicVideoMatch.cacheKey(artist: t.artist, title: t.title)
+        OwnClips.choose(for: k, title: t.title) { [weak self] ok in
+            guard ok, let self else { return }
+            if !self.enabled { self.enabled = true; UserDefaults.standard.set(true, forKey: "clipEnabled") }
+            self.reload()
+        }
+    }
+
+    func removeOwnClip() {
+        guard let t = lastTrack else { return }
+        OwnClips.remove(for: MusicVideoMatch.cacheKey(artist: t.artist, title: t.title))
+        reload()
+    }
+
+    private func reload() {
+        guard let t = lastTrack else { return }
+        key = ""
+        load(artist: t.artist, title: t.title, immediately: true)
     }
 
     private func saveIndex() {
@@ -330,9 +410,10 @@ final class MusicVideoStore {
 // MARK: - Branché sur le fond d'écran
 
 extension AppModel {
-    /// Clip affiché : réglage activé, pas en économie d'énergie, et pas en mode « horloge derrière l'artiste »
+    /// Clip affiché : réglage activé et pas en économie d'énergie.
+    /// Il passe avant tout : l'artiste derrière l'horloge et la pochette 3D s'effacent (voir `depthActive`).
     var clipShown: MusicVideoClip? {
-        guard clips.enabled, !clips.powerSaving, !depthActive, clips.fileURL != nil else { return nil }
+        guard clips.enabled, !clips.powerSaving, clips.fileURL != nil else { return nil }
         return clips.clip
     }
 
@@ -370,7 +451,7 @@ struct WallpaperClipCredit: View {
 
     var body: some View {
         let insets = model.insets
-        ClipCredit(visible: model.clipShown != nil)
+        ClipCredit(visible: model.clipShown != nil && !model.clips.hasOwnClip)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .padding(.top, insets.top + 10)
             .padding(.trailing, insets.trailing + 16)

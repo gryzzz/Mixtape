@@ -74,8 +74,8 @@ final class SaverModel {
     var introArtist = ""
     @ObservationIgnored private var introTask: Task<Void, Never>?
 
-    var depthActive: Bool { depthEnabled && art.depth != nil && art.sharp != nil }
-    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil }
+    var depthActive: Bool { depthEnabled && art.depth != nil && art.sharp != nil && clipURL == nil }
+    var coverActive: Bool { coverEnabled && !depthActive && art.sharp != nil && clipURL == nil }
 
     let glowDriver = GlowDriver()
     @ObservationIgnored private var timer: Timer?
@@ -332,8 +332,8 @@ struct SaverRootView: View {
 
             ZStack {
                 AmbientBackground(image: model.art.blurred, colors: model.colors)
-                // clip en fond (pas avec la scène « horloge derrière l'artiste »)
-                if let clip = model.clipURL, !depth {
+                // clip en fond : prioritaire sur l'artiste derrière l'horloge et la pochette 3D
+                if let clip = model.clipURL {
                     ClipVideo(url: clip, playing: model.state?.playing ?? false)
                         .transition(.opacity)
                 }
@@ -398,7 +398,7 @@ struct SaverRootView: View {
                     .padding(.bottom, 70 * s)
                 }
 
-                ClipCredit(visible: model.clipURL != nil && !depth, scale: max(0.6, s))
+                ClipCredit(visible: model.clipURL != nil, scale: max(0.6, s))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(.top, 14 * s)
                     .padding(.trailing, 18 * s)
