@@ -168,6 +168,16 @@ namespace Mixtape.Tests
             Check(LyricsMatch.SameTitle("Paris c'est magique", new List<string> { "Paris c’est magique" }), "apostrophes ignorées");
             Check(!LyricsMatch.SameTitle("Halo", new List<string> { "Hello" }), "titres différents refusés");
             Check(!LyricsMatch.SameArtist("Drake", new List<string> { "Ninho" }), "artiste différent refusé");
+            // issue #2 : « Today » de Guy2Bezbar affichait les paroles d'un autre artiste
+            double? Sc(string t, string ar, double d) =>
+                LyricsMatch.Score(t, ar, d, LyricsMatch.TitleVariants("Today"), LyricsMatch.Artists("Guy2Bezbar"), 180);
+            Check(Sc("Today", "Jack Stauber", 180) == null, "même titre, autre artiste : refusé");
+            Check(Sc("Today", "", 180) == null, "artiste inconnu : refusé");
+            Check(Sc("Today", "Guy2Bezbar", 181) == 1, "bon titre, bon artiste : accepté");
+            Check(Sc("Today", "Guy2Bezbar, Autre", 180) == 0, "artiste parmi plusieurs : accepté");
+            Check(Sc("Today", "Guy2Bezbar", 195) == null, "durée trop différente : refusé");
+            Check(Sc("Today Again", "Guy2Bezbar", 186) == null, "titre proche, autre durée : refusé");
+            Check(Sc("Today Again", "Guy2Bezbar", 180) > 3, "titre proche : seulement en dernier recours");
         }
 
         static void Demo()

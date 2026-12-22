@@ -9,7 +9,6 @@ final class SpotifySource: PlaybackSource {
 
     /// Sert à lancer la lecture sans faire apparaître la fenêtre de Spotify.
     weak var api: SpotifyAPI?
-    private var pollScript: NSAppleScript?
 
     private static let spotifyID = "com.spotify.client"
 
@@ -48,32 +47,17 @@ final class SpotifySource: PlaybackSource {
     end if
     """
 
-    func poll() -> SourceSnapshot {
-        if pollScript == nil {
-            let script = NSAppleScript(source: AppleScriptRunner.timed(Self.pollSource))
-            var compileError: NSDictionary?
-            script?.compileAndReturnError(&compileError)
-            if let compileError {
-                let message = compileError[NSAppleScript.errorMessage] as? String ?? "Spotify introuvable"
-                return SourceSnapshot(status: .error(message))
-            }
-            pollScript = script
-        }
-
-        // La position renvoyée correspond au milieu de l'appel AppleScript : on note
-        // l'heure avant et après pour la dater précisément (paroles mieux synchronisées).
-        let started = Date()
-        let (output, code, message) = AppleScriptRunner.run(pollScript)
-        let measuredAt = started.addingTimeInterval(Date().timeIntervalSince(started) / 2)
-        guard let result = output else {
-            switch code {
+    func poll() async -> SourceSnapshot {
+        let out = await AppleScriptRunner.run(Self.pollSource)
+        guard out.ok else {
+            switch out.code {
             case -1743: return SourceSnapshot(status: .notAuthorized)
             case -600: return SourceSnapshot(status: .notRunning)
-            default: return SourceSnapshot(status: .error(message.isEmpty ? "Erreur AppleScript \(code)" : message))
+            default: return SourceSnapshot(status: .error(out.message.isEmpty ? "Erreur AppleScript \(out.code)" : out.message))
             }
         }
 
-        let text = result.stringValue ?? ""
+        let text = out.text
         if text == "NOTRUNNING" { return SourceSnapshot(status: .notRunning) }
         if text == "STOPPED" { return SourceSnapshot(status: .stopped) }
 
@@ -90,7 +74,7 @@ final class SpotifySource: PlaybackSource {
         )
         return SourceSnapshot(
             status: .ok, track: track, playing: f[0] == "playing",
-            position: AppleScriptRunner.number(f[7]), measuredAt: measuredAt,
+            position: AppleScriptRunner.number(f[7]), measuredAt: out.measuredAt,
             volume: AppleScriptRunner.number(f[8]),
             shuffling: f[9] == "true", repeating: f[10] == "true")
     }
@@ -99,8 +83,7 @@ final class SpotifySource: PlaybackSource {
 
     private func tell(_ body: String) {
         let source = "tell application \"Spotify\"\n\(body)\nend tell"
-        var err: NSDictionary?
-        NSAppleScript(source: AppleScriptRunner.timed(source))?.executeAndReturnError(&err)
+        AppleScriptRunner.send(source)
     }
 
     func playPause() { tell("playpause") }

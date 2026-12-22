@@ -139,12 +139,8 @@ enum LRCLib {
 
     /// Plus c'est bas, mieux c'est. nil = ce n'est pas ce titre.
     private static func score(_ item: Item, titles: [String], artists: [String], duration: Double) -> Double? {
-        guard LyricsMatch.sameTitle(item.trackName ?? "", titles) else { return nil }
-        let artistOK = LyricsMatch.sameArtist(item.artistName ?? "", artists)
-        let gap = duration > 0 && (item.duration ?? 0) > 0 ? abs(item.duration! - duration) : 0
-        // une durée trop différente = autre version (live, remix…) : paroles décalées
-        guard gap <= 10 else { return nil }
-        return gap + (artistOK ? 0 : 4)
+        LyricsMatch.score(title: item.trackName ?? "", artist: item.artistName ?? "", length: item.duration ?? 0,
+                          titles: titles, artists: artists, duration: duration)
     }
 
     private static func state(from item: Item) -> LyricsState {
@@ -279,6 +275,27 @@ enum LyricsMatch {
         var out = [first]
         for p in parts where !out.contains(p) { out.append(p) }
         return out.filter { !$0.isEmpty }
+    }
+
+    /// Note d'un résultat : plus c'est bas, mieux c'est. nil = ce n'est pas ce titre.
+    ///
+    /// L'artiste doit toujours correspondre : « Today » existe chez des dizaines d'artistes, et
+    /// mieux vaut aucune parole que celles d'une autre chanson (issue #2).
+    static func score(title: String, artist: String, length: Double,
+                      titles: [String], artists: [String], duration: Double) -> Double? {
+        guard sameTitle(title, titles), sameArtist(artist, artists) else { return nil }
+        let gap = duration > 0 && length > 0 ? abs(length - duration) : 0
+        // une durée trop différente = autre version (live, remix…) : paroles décalées
+        guard gap <= 10 else { return nil }
+        if exactTitle(title, titles) { return gap }
+        // titre seulement proche (« Love » / « Love You ») : la durée doit vraiment coller
+        return gap <= 2 ? gap + 4 : nil
+    }
+
+    /// Le même titre, sans tolérer un début commun.
+    static func exactTitle(_ found: String, _ variants: [String]) -> Bool {
+        let names = [key(found), key(titleVariants(found).last ?? found)].filter { !$0.isEmpty }
+        return variants.contains { names.contains(key($0)) }
     }
 
     static func sameTitle(_ found: String, _ variants: [String]) -> Bool {

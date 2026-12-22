@@ -9,8 +9,6 @@ final class MusicSource: PlaybackSource {
     let capabilities: SourceCapabilities = .all
 
     private static let musicID = "com.apple.Music"
-    private var pollScript: NSAppleScript?
-    private var artworkScript: NSAppleScript?
     private var artworkTrackID = ""
     private var artworkURL: URL?
 
@@ -76,24 +74,17 @@ final class MusicSource: PlaybackSource {
     end tell
     """
 
-    func poll() -> SourceSnapshot {
-        if pollScript == nil {
-            guard let script = AppleScriptRunner.compile(Self.pollSource) else {
-                return SourceSnapshot(status: .error(T("Impossible de lire Apple Music")))
-            }
-            pollScript = script
-        }
-        let started = Date()
-        let (output, code, message) = AppleScriptRunner.run(pollScript)
-        let measuredAt = started.addingTimeInterval(Date().timeIntervalSince(started) / 2)
-        guard let result = output else {
-            switch code {
+    func poll() async -> SourceSnapshot {
+        let out = await AppleScriptRunner.run(Self.pollSource)
+        guard out.ok else {
+            switch out.code {
             case -1743: return SourceSnapshot(status: .notAuthorized)
             case -600: return SourceSnapshot(status: .notRunning)
-            default: return SourceSnapshot(status: .error(message.isEmpty ? "Erreur AppleScript \(code)" : message))
+            default: return SourceSnapshot(status: .error(out.message.isEmpty ? "Erreur AppleScript \(out.code)" : out.message))
             }
         }
-        let text = result.stringValue ?? ""
+
+        let text = out.text
         if text == "NOTRUNNING" { return SourceSnapshot(status: .notRunning) }
         if text == "STOPPED" { return SourceSnapshot(status: .stopped) }
 
@@ -107,7 +98,7 @@ final class MusicSource: PlaybackSource {
         // La pochette n'a pas d'adresse web : on la lit une fois par morceau
         if id != artworkTrackID {
             artworkTrackID = id
-            artworkURL = loadArtwork(key: id)
+            artworkURL = await loadArtwork(key: id)
         }
 
         let track = TrackInfo(
@@ -117,16 +108,15 @@ final class MusicSource: PlaybackSource {
         return SourceSnapshot(
             status: .ok, track: track,
             playing: state == "playing" || state == "fast forwarding" || state == "rewinding",
-            position: AppleScriptRunner.number(f[6]), measuredAt: measuredAt,
+            position: AppleScriptRunner.number(f[6]), measuredAt: out.measuredAt,
             volume: AppleScriptRunner.number(f[7]),
             shuffling: f[8] == "true", repeating: f[9] == "all" || f[9] == "one")
     }
 
     /// Lit l'image de la pochette dans Musique et la garde en mémoire (servie en local).
-    private func loadArtwork(key: String) -> URL? {
-        if artworkScript == nil { artworkScript = AppleScriptRunner.compile(Self.artworkSource) }
-        let (output, _, _) = AppleScriptRunner.run(artworkScript)
-        guard let data = output?.data, data.count > 100 else { return nil }
+    private func loadArtwork(key: String) async -> URL? {
+        let out = await AppleScriptRunner.run(Self.artworkSource)
+        guard out.ok, let data = out.data, data.count > 100 else { return nil }
         LocalArtwork.shared.store(data, key: key)
         return LocalArtwork.url(for: key)
     }
@@ -135,8 +125,7 @@ final class MusicSource: PlaybackSource {
 
     private func tell(_ body: String) {
         let source = "tell application \"Music\"\n\(body)\nend tell"
-        var err: NSDictionary?
-        NSAppleScript(source: AppleScriptRunner.timed(source))?.executeAndReturnError(&err)
+        AppleScriptRunner.send(source)
     }
 
     func playPause() { tell("playpause") }

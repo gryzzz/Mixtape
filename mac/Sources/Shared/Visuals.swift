@@ -278,6 +278,7 @@ final class FloatingCoverView: NSView {
 
     /// Petit rebond au rythme (0 = repos, 1 = temps fort).
     func set(beat: CGFloat) {
+        guard showsCard || beat == 0 else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let s = 1 + 0.04 * beat
@@ -419,6 +420,10 @@ final class EdgeGlowView: NSView {
             strip.locations = [0, 0.18, 1]
             container.addSublayer(strip)
         }
+        top.anchorPoint = CGPoint(x: 0.5, y: 1)
+        bottom.anchorPoint = CGPoint(x: 0.5, y: 0)
+        left.anchorPoint = CGPoint(x: 0, y: 0.5)
+        right.anchorPoint = CGPoint(x: 1, y: 0.5)
         top.startPoint = CGPoint(x: 0.5, y: 1); top.endPoint = CGPoint(x: 0.5, y: 0)
         bottom.startPoint = CGPoint(x: 0.5, y: 0); bottom.endPoint = CGPoint(x: 0.5, y: 1)
         left.startPoint = CGPoint(x: 0, y: 0.5); left.endPoint = CGPoint(x: 1, y: 0.5)
@@ -453,8 +458,18 @@ final class EdgeGlowView: NSView {
         CATransaction.setDisableActions(true)
         container.opacity = Float(0.45 + 0.55 * v)
         currentScale = 0.85 + 0.4 * v
-        relayout()
+        applyScale()
         CATransaction.commit()
+    }
+
+    /// Épaisseur au rythme : la carte graphique étire les bandes, rien n'est redessiné.
+    private func applyScale() {
+        let across = CATransform3DMakeScale(1, currentScale, 1)
+        let along = CATransform3DMakeScale(currentScale, 1, 1)
+        top.transform = across
+        bottom.transform = across
+        left.transform = along
+        right.transform = along
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -470,14 +485,17 @@ final class EdgeGlowView: NSView {
     }
 
     func relayout() {
-        let w = bounds.width, h = bounds.height, t = thickness * currentScale
+        let w = bounds.width, h = bounds.height, t = thickness
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         container.frame = bounds
-        top.frame = CGRect(x: 0, y: h - t, width: w, height: t)
-        bottom.frame = CGRect(x: 0, y: 0, width: w, height: t)
-        left.frame = CGRect(x: 0, y: 0, width: t, height: h)
-        right.frame = CGRect(x: w - t, y: 0, width: t, height: h)
+        // bounds + position (jamais frame) : les bandes ont une transformation, accrochée à leur bord
+        let flat = CGRect(x: 0, y: 0, width: w, height: t), tall = CGRect(x: 0, y: 0, width: t, height: h)
+        top.bounds = flat; top.position = CGPoint(x: w / 2, y: h)
+        bottom.bounds = flat; bottom.position = CGPoint(x: w / 2, y: 0)
+        left.bounds = tall; left.position = CGPoint(x: 0, y: h / 2)
+        right.bounds = tall; right.position = CGPoint(x: w, y: h / 2)
+        applyScale()
         CATransaction.commit()
     }
 
@@ -1143,37 +1161,21 @@ struct DepthStage: View {
     var side: Side = .right
     var accent: Color = .white
 
-    @State private var breathe = false
-
     var body: some View {
         GeometryReader { geo in
             let W = geo.size.width, H = geo.size.height
             let l = Self.layout(W: W, H: H, depth: depth, side: side)
-            let center = CGPoint(x: l.x + l.size / 2, y: l.y + l.size / 2)
+            let place = CGRect(x: l.x, y: l.y, width: l.size, height: l.size)
             // l'artiste « respire » doucement, ancré sous lui : sa tête bouge un peu devant l'horloge
-            let anchor = UnitPoint(x: (l.x + l.focusX * l.size) / max(1, W), y: 1)
+            let anchorX = (l.x + l.focusX * l.size) / max(1, W)
+            // images cuites à la taille affichée (Retina), jamais plus grandes que la pochette
+            let pixels = min(sharp.width, Int((l.size * 2).rounded(.up)))
 
             ZStack(alignment: .topLeading) {
-                // 1. pochette floue alignée
-                if let blurred {
-                    Image(decorative: blurred, scale: 1)
-                        .resizable()
-                        .frame(width: l.size, height: l.size)
-                        .overlay(Color.black.opacity(l.dim))
-                        .mask(Self.edgeMask(l.softEdges))
-                        .opacity(0.95)
-                        .position(center)
-                        .scaleEffect(breathe ? 1.02 : 1, anchor: anchor)
-                }
-
-                // 2. pochette nette, seulement autour de l'artiste
-                Image(decorative: sharp, scale: 1)
-                    .resizable()
-                    .frame(width: l.size, height: l.size)
-                    .mask(Image(decorative: depth.halo, scale: 1).resizable())
-                    .mask(Self.edgeMask(l.cutEdges))
-                    .position(center)
-                    .scaleEffect(breathe ? 1.02 : 1, anchor: anchor)
+                // 1. pochette floue alignée ; 2. pochette nette, seulement autour de l'artiste
+                StageLayers(content: Self.back(sharp: sharp, blurred: blurred, depth: depth, layout: l,
+                                               pixels: pixels, frame: place, anchorX: anchorX))
+                    .frame(width: W, height: H)
 
                 // 3. voile derrière l'horloge
                 if l.veil > 0 {
@@ -1190,13 +1192,9 @@ struct DepthStage: View {
                     .position(x: l.clockX, y: l.clockTop + l.clock * 0.62)
 
                 // 5. l'artiste, à la même place, passe devant l'horloge
-                Image(decorative: depth.cutout, scale: 1)
-                    .resizable()
-                    .frame(width: l.size, height: l.size)
-                    .mask(Self.edgeMask(l.cutEdges))
-                    .shadow(color: .black.opacity(0.35), radius: max(8, l.clock * 0.12), y: l.clock * 0.04)
-                    .position(center)
-                    .scaleEffect(breathe ? 1.02 : 1, anchor: anchor)
+                StageLayers(content: Self.front(depth: depth, layout: l, pixels: pixels,
+                                                frame: place, anchorX: anchorX))
+                    .frame(width: W, height: H)
 
                 // 6. côté paroles et bas assombris
                 LinearGradient(stops: [
@@ -1208,28 +1206,37 @@ struct DepthStage: View {
             }
             .frame(width: W, height: H)
             .clipped()
-            .onAppear {
-                withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) { breathe = true }
-            }
         }
         .allowsHitTesting(false)
+    }
+
+    /// Derrière l'horloge : la pochette floue, puis la nette autour de l'artiste
+    private static func back(sharp: CGImage, blurred: CGImage?, depth: DepthAnalysis, layout l: Layout,
+                             pixels: Int, frame: CGRect, anchorX: CGFloat) -> StageContent {
+        var parts: [StagePart] = []
+        var opacities: [Float] = []
+        if let blurred {
+            parts.append(StagePart(image: blurred, edges: l.softEdges, dim: l.dim, pixels: min(pixels, 960)))
+            opacities.append(0.95)
+        }
+        parts.append(StagePart(image: sharp, halo: depth.halo, edges: l.cutEdges, pixels: pixels))
+        opacities.append(1)
+        return StageContent(parts: parts, opacities: opacities, frame: frame, anchorX: anchorX)
+    }
+
+    /// Devant l'horloge : l'artiste et son ombre
+    private static func front(depth: DepthAnalysis, layout l: Layout, pixels: Int,
+                              frame: CGRect, anchorX: CGFloat) -> StageContent {
+        let part = StagePart(image: depth.cutout, edges: l.cutEdges,
+                             shadow: max(8, l.clock * 0.12) / max(1, l.size),
+                             shadowY: l.clock * 0.04 / max(1, l.size),
+                             pixels: pixels)
+        return StageContent(parts: [part], opacities: [1], frame: frame, anchorX: anchorX)
     }
 
     /// Fondus sur les bords de la pochette (en fraction de sa taille, 0 = bord net)
     struct Edges: Equatable {
         var top: CGFloat = 0, left: CGFloat = 0, right: CGFloat = 0, bottom: CGFloat = 0
-    }
-
-    /// Masque qui fond les bords demandés
-    private static func edgeMask(_ e: Edges) -> some View {
-        func stops(_ a: CGFloat, _ b: CGFloat) -> [Gradient.Stop] {
-            [.init(color: a > 0 ? .clear : .white, location: 0),
-             .init(color: .white, location: max(0.0001, a)),
-             .init(color: .white, location: min(0.9999, 1 - b)),
-             .init(color: b > 0 ? .clear : .white, location: 1)]
-        }
-        return LinearGradient(stops: stops(e.left, e.right), startPoint: .leading, endPoint: .trailing)
-            .mask(LinearGradient(stops: stops(e.top, e.bottom), startPoint: .top, endPoint: .bottom))
     }
 
     struct Layout {
