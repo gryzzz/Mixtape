@@ -19,7 +19,7 @@ and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> 
 <a href="#install"><b>Install</b></a> ·
 <a href="#features"><b>Features</b></a> ·
 <a href="#faq"><b>FAQ</b></a> ·
-<a href="https://gryzzz.github.io/mixtape/"><b>Website</b></a> ·
+<a href="https://gryzzz.github.io/Mixtape/"><b>Website</b></a> ·
 <a href="README.fr.md"><b>Français</b></a>
 </p>
 

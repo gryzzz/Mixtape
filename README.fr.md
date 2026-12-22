@@ -9,7 +9,7 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 
 <p align="center">
 <a href="https://github.com/gryzzz/mixtape/releases/latest"><b>⬇️ Télécharger la dernière version</b></a>
-&nbsp;·&nbsp; <a href="https://gryzzz.github.io/mixtape/"><b>Site web</b></a>
+&nbsp;·&nbsp; <a href="https://gryzzz.github.io/Mixtape/"><b>Site web</b></a>
 &nbsp;·&nbsp; <a href="README.md">English</a>
 </p>
 
