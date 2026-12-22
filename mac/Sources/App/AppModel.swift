@@ -299,14 +299,19 @@ final class AppModel {
 
     // MARK: J'aime
 
+    /// Compte les clics sur le cœur : une vérification plus ancienne est ignorée
+    @ObservationIgnored private var likeEdits = 0
+
     /// Vérifie si le titre en cours est déjà dans « Titres likés ».
     func refreshLiked() {
         guard let id = player.track?.id, id.hasPrefix("spotify:track:") else { liked = nil; return }
         if id != likedTrackID { liked = nil; likedTrackID = id }
         guard api.isConnected, api.hasAllPermissions else { return }
+        let edit = likeEdits
         Task {
-            let saved = try? await api.isSaved(uri: id)
-            guard player.track?.id == id else { return }
+            // une erreur passagère ne vide pas le cœur ; un clic fait entre-temps a priorité
+            guard let saved = try? await api.isSaved(uri: id) else { return }
+            guard player.track?.id == id, edit == likeEdits else { return }
             liked = saved
         }
     }
@@ -314,24 +319,41 @@ final class AppModel {
     func toggleLike() {
         guard let track = player.track, track.id.hasPrefix("spotify:track:") else { return }
         guard api.isConnected else {
-            showToast(T("Connecte Spotify dans les réglages pour liker des titres"))
+            askSpotify(T("Connecte Spotify dans les réglages pour liker des titres"))
             return
         }
         guard api.hasAllPermissions else {
-            showToast(T("Reconnecte Spotify dans les réglages pour liker des titres"))
+            askSpotify(T("Reconnecte Spotify dans les réglages pour liker des titres"))
             return
         }
         let newValue = !(liked ?? false)
+        likeEdits += 1
         withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { liked = newValue }
         Task {
             do {
                 try await api.setSaved(uri: track.id, saved: newValue)
                 showToast(newValue ? T("Ajouté à tes Titres likés") : T("Retiré de tes Titres likés"))
             } catch {
+                likeEdits += 1
                 if player.track?.id == track.id { liked = !newValue }
-                showToast(T("Impossible de modifier tes Titres likés"))
+                if case APIError.notConnected = error {
+                    // session expirée (Spotify la coupe au bout de 6 mois) : on ouvre la reconnexion
+                    askSpotify(T("Reconnecte Spotify dans les réglages pour liker des titres"))
+                } else {
+                    // la vraie raison, sinon impossible de savoir quoi faire
+                    showToast(T("Impossible de modifier tes Titres likés") + " · " + error.localizedDescription)
+                }
+                return
             }
+            // la réponse d'une vérification partie avant l'enregistrement ne compte plus
+            likeEdits += 1
         }
+    }
+
+    /// Le message s'affiche sur le bureau, souvent caché par les fenêtres : on ouvre aussi les réglages.
+    private func askSpotify(_ message: String) {
+        showToast(message)
+        actions.openPreferences()
     }
 
     // MARK: Réglages

@@ -517,15 +517,6 @@ final class EdgeGlowView: NSView {
     }
 }
 
-extension View {
-    /// Dessine la vue une seule fois, ombres et flous compris, dans une image. Sinon la carte graphique
-    /// recalcule le flou à chaque image, car le fond bouge en permanence derrière.
-    /// `margin` : place laissée autour pour ce qui dépasse (environ 3 fois le flou).
-    func flattened(margin: CGFloat) -> some View {
-        padding(margin).drawingGroup().padding(-margin)
-    }
-}
-
 // MARK: - Grosse horloge (redessinée une fois par minute)
 
 struct ClockView: View {
@@ -557,7 +548,6 @@ struct ClockView: View {
             }
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.3), radius: 16, y: 4)
-            .flattened(margin: 56)
         }
     }
 }
@@ -591,30 +581,25 @@ struct StackedLyricsView: View, Equatable {
 
     var body: some View {
         VStack(spacing: fontSize * 0.25) {
-            let lit = data.index < 0 ? 1 : data.litWords
-            ZStack {
-                // L'ombre de chaque mot est dessinée une seule fois, sous tous les mots.
-                // (Une ombre sur tout le bloc était recalculée à chaque image des ressorts.)
-                WordStack(text: data.current, litWords: lit, fontSize: fontSize, accent: accent, shadowOnly: true)
-                WordStack(text: data.current, litWords: lit, fontSize: fontSize, accent: accent,
-                          emojis: emojis && data.index >= 0 ? EmojiWords.picks(data.current) : [])
-            }
-            .id(data.index)
-            .transition(.asymmetric(
-                insertion: .opacity,
-                removal: .opacity.animation(.easeOut(duration: 0.08))
-            ))
+            WordStack(text: data.current, litWords: data.index < 0 ? 1 : data.litWords,
+                      fontSize: fontSize, accent: accent,
+                      emojis: emojis && data.index >= 0 ? EmojiWords.picks(data.current) : [])
+                .id(data.index)
+                .transition(.asymmetric(
+                    insertion: .opacity,
+                    removal: .opacity.animation(.easeOut(duration: 0.08))
+                ))
 
             Text(verbatim: data.next.isEmpty ? " " : data.next)
                 .font(.system(size: fontSize * 0.24, weight: .bold).width(.condensed))
                 .foregroundStyle(.white.opacity(0.38))
                 .lineLimit(1)
-                .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
-                .flattened(margin: 46)
                 .id("next-\(data.index)")
                 .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
         }
         .multilineTextAlignment(.center)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.45), radius: 14, y: 4)
         .animation(.easeInOut(duration: 0.35), value: data.index)
     }
 }
@@ -630,8 +615,6 @@ struct WordStack: View {
     let fontSize: CGFloat
     let accent: Color
     var emojis: [EmojiPick] = []
-    /// Dessine seulement l'ombre des mots (couche posée sous les vrais mots)
-    var shadowOnly = false
 
     /// Range les mots en lignes de ~14 caractères (3 mots maximum).
     private var rows: [[WordItem]] {
@@ -666,7 +649,16 @@ struct WordStack: View {
                     .hidden()
                     HStack(spacing: fontSize * 0.2) {
                         ForEach(rows[r].filter { $0.index < litWords }, id: \.index) { item in
-                            litWord(item)
+                            let active = item.index == litWords - 1
+                            word(item.word)
+                                .foregroundStyle(active ? accent : Color.white)
+                                .animation(.easeOut(duration: 0.25), value: active)
+                                .overlay(alignment: .topTrailing) {
+                                    if let emoji = emojis.first(where: { $0.index == item.index }) {
+                                        EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: true)
+                                            .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
+                                    }
+                                }
                                 .transition(.asymmetric(
                                     insertion: .scale(scale: 0.55, anchor: .bottom).combined(with: .opacity),
                                     removal: .opacity))
@@ -675,28 +667,6 @@ struct WordStack: View {
                     .animation(.spring(response: 0.22, dampingFraction: 0.62), value: litWords)
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func litWord(_ item: WordItem) -> some View {
-        if shadowOnly {
-            word(item.word)
-                .foregroundStyle(Color.black.opacity(0.45))
-                .blur(radius: 14)
-                .offset(y: 4)
-                .flattened(margin: 46)
-        } else {
-            let active = item.index == litWords - 1
-            word(item.word)
-                .foregroundStyle(active ? accent : Color.white)
-                .animation(.easeOut(duration: 0.25), value: active)
-                .overlay(alignment: .topTrailing) {
-                    if let emoji = emojis.first(where: { $0.index == item.index }) {
-                        EmojiBurst(emoji: emoji.emoji, size: fontSize * 0.8, active: true)
-                            .offset(x: fontSize * 0.46, y: -fontSize * 0.36)
-                    }
-                }
         }
     }
 
@@ -1213,7 +1183,6 @@ struct DepthStage: View {
                         .fill(Color.black.opacity(l.veil))
                         .frame(width: l.clockWidth * 1.5, height: l.clock * 1.4)
                         .blur(radius: l.clock * 0.3)
-                        .flattened(margin: l.clock)
                         .position(x: l.clockX, y: l.clockTop + l.clock * 0.6)
                 }
 
