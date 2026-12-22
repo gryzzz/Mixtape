@@ -654,6 +654,8 @@ namespace Mixtape.UI
             }
             Canvas.SetTop(_depthShadow, l.Y + l.Clock * 0.04);   // ombre portée vers le bas
             _depthDim.Opacity = l.Dim;
+            // pochette claire : sans ça, son fond blanc fait une auréole autour du sujet
+            _depthSharp.Opacity = 1 - 0.75 * Math.Max(0, Math.Min(1, (d.MeanLum - 0.35) / 0.35));
 
             // masques : refaits seulement si les fondus changent
             if (_softMaskEdges == null || !_softMaskEdges.Value.Same(l.SoftEdges))

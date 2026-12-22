@@ -596,31 +596,45 @@ namespace Mixtape.Core
         /// <summary>L'artiste détouré en pleine résolution, et son ombre floutée pré-calculée.</summary>
         private static (BitmapSource cutout, BitmapSource shadow) MakeCutout(byte[] src, int w, int h, byte[] mask)
         {
-            int n = ModelSize;
-            var mx0 = new int[w]; var mx1 = new int[w]; var mwx = new float[w];
-            var my0 = new int[h]; var my1 = new int[h]; var mwy = new float[h];
-            for (int x = 0; x < w; x++)
+            // Le masque du modèle est petit (320 × 320) : agrandi tel quel, il laisse un liseré du fond autour du sujet.
+            // Filtre guidé : le bord du masque se cale sur le vrai bord, lu dans la pochette.
+            int n = ModelSize, g = Math.Min(640, Math.Min(w, h));
+            var guide = new float[g * g];
+            var raw = new float[n * n];
+            for (int i = 0; i < raw.Length; i++) raw[i] = mask[i] / 255f;
+            for (int y = 0; y < g; y++)
             {
-                double mm = Math.Max(0, Math.Min(n - 1, (x + 0.5) / w * n - 0.5));
-                mx0[x] = (int)mm; mx1[x] = Math.Min(n - 1, mx0[x] + 1); mwx[x] = (float)(mm - mx0[x]);
+                int y0 = y * h / g, y1 = Math.Max(y0 + 1, (y + 1) * h / g);
+                for (int x = 0; x < g; x++)
+                {
+                    int x0 = x * w / g, x1 = Math.Max(x0 + 1, (x + 1) * w / g);
+                    float sum = 0; int count = 0;
+                    for (int yy = y0; yy < y1; yy++)
+                        for (int xx = x0; xx < x1; xx++) { sum += Gray(src, (yy * w + xx) * 4); count++; }
+                    guide[y * g + x] = sum / count;
+                }
             }
-            for (int y = 0; y < h; y++)
-            {
-                double mm = Math.Max(0, Math.Min(n - 1, (y + 0.5) / h * n - 0.5));
-                my0[y] = (int)mm; my1[y] = Math.Min(n - 1, my0[y] + 1); mwy[y] = (float)(mm - my0[y]);
-            }
+            var small = new float[g * g];
+            for (int y = 0; y < g; y++)
+                for (int x = 0; x < g; x++) small[y * g + x] = Sample(raw, n, (x + 0.5) / g, (y + 0.5) / g);
+            var (ka, kb) = GuidedFilter(guide, small, g, 7, 4e-4f);
+
             var cut = new byte[w * h * 4];
-            for (int y = 0; y < h; y++)
+            Parallel.For(0, h, y =>
+            {
+                double v = (y + 0.5) / h;
                 for (int x = 0; x < w; x++)
                 {
                     int i = (y * w + x) * 4;
-                    float t0 = mask[my0[y] * n + mx0[x]] + (mask[my0[y] * n + mx1[x]] - mask[my0[y] * n + mx0[x]]) * mwx[x];
-                    float b0 = mask[my1[y] * n + mx0[x]] + (mask[my1[y] * n + mx1[x]] - mask[my1[y] * n + mx0[x]]) * mwx[x];
-                    float v = t0 + (b0 - t0) * mwy[y];
-                    // bord un peu plus franc, comme le détourage de Vision
-                    float a = Math.Max(0f, Math.Min(1f, (v - 40f) / 175f));
+                    double u = (x + 0.5) / w;
+                    float rough = Sample(raw, n, u, v);
+                    if (rough < 0.03f) continue;
+                    float q = Sample(ka, g, u, v) * Gray(src, i) + Sample(kb, g, u, v);
+                    if (rough > 0.97f) q = Math.Max(q, rough);
+                    float a = Math.Max(0f, Math.Min(1f, (q - 0.38f) / 0.42f));
                     cut[i] = (byte)(src[i] * a); cut[i + 1] = (byte)(src[i + 1] * a); cut[i + 2] = (byte)(src[i + 2] * a); cut[i + 3] = (byte)(255 * a);
                 }
+            });
             var cutout = Freeze(BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, cut, w * 4));
             return (cutout, MakeShadow(cut, w, h));
         }
@@ -644,6 +658,44 @@ namespace Mixtape.Core
             var px = new byte[S * S * 4];
             for (int i = 0; i < a.Length; i++) px[i * 4 + 3] = (byte)Math.Min(255, a[i] * 0.35f);
             return Freeze(BitmapSource.Create(S, S, 96, 96, PixelFormats.Pbgra32, null, px, S * 4));
+        }
+
+        private static float Gray(byte[] px, int i) => (0.114f * px[i] + 0.587f * px[i + 1] + 0.299f * px[i + 2]) / 255f;
+
+        /// <summary>Valeur d'une petite grille n × n à cette place (0…1), entre ses cases.</summary>
+        private static float Sample(float[] a, int n, double u, double v)
+        {
+            double fx = Math.Max(0, Math.Min(n - 1, u * n - 0.5)), fy = Math.Max(0, Math.Min(n - 1, v * n - 0.5));
+            int x0 = (int)fx, y0 = (int)fy, x1 = Math.Min(n - 1, x0 + 1), y1 = Math.Min(n - 1, y0 + 1);
+            float tx = (float)(fx - x0), ty = (float)(fy - y0);
+            float top = a[y0 * n + x0] + (a[y0 * n + x1] - a[y0 * n + x0]) * tx;
+            float bottom = a[y1 * n + x0] + (a[y1 * n + x1] - a[y1 * n + x0]) * tx;
+            return top + (bottom - top) * ty;
+        }
+
+        /// <summary>
+        /// Filtre guidé (He, Sun, Tang) : renvoie a et b tels que masque ≈ a × image + b autour de chaque point.
+        /// </summary>
+        public static (float[] a, float[] b) GuidedFilter(float[] guide, float[] mask, int n, int r, float eps)
+        {
+            float[] Times(float[] x, float[] y)
+            {
+                var o = new float[x.Length];
+                for (int i = 0; i < o.Length; i++) o[i] = x[i] * y[i];
+                return o;
+            }
+            var mi = BoxBlur(guide, n, r);
+            var mp = BoxBlur(mask, n, r);
+            var mip = BoxBlur(Times(guide, mask), n, r);
+            var mii = BoxBlur(Times(guide, guide), n, r);
+            var a = new float[guide.Length];
+            var b = new float[guide.Length];
+            for (int i = 0; i < a.Length; i++)
+            {
+                a[i] = (mip[i] - mi[i] * mp[i]) / (mii[i] - mi[i] * mi[i] + eps);
+                b[i] = mp[i] - a[i] * mi[i];
+            }
+            return (BoxBlur(a, n, r), BoxBlur(b, n, r));
         }
 
         private static float[] BoxBlur(float[] src, int n, int r)

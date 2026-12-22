@@ -281,7 +281,7 @@ namespace Mixtape.Core
                 // la hauteur d'un grand écran ; jamais agrandi ici (une petite pochette passe par Enhance)
                 int keep = Math.Min(side, UI.Perf.Light ? 1400 : 2160);
                 var sharp = Enhance(Square(Decode(data, (int)Math.Round(keep * (double)width / side))));
-                var blurred = Square(Decode(data, crop == null ? 40 : 40 * width / side));
+                var blurred = Blur(Square(Decode(data, crop == null ? BlurSize : (int)Math.Round(BlurSize * (double)width / side))));
                 var tiny = Square(Decode(data, crop == null ? 32 : 32 * width / side));
                 BitmapSource maskInput = null;
                 try
@@ -335,6 +335,69 @@ namespace Mixtape.Core
             Sharpen(px, w, h, 0.45);
             var o = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4);
             o.Freeze();
+            return o;
+        }
+
+        /// <summary>
+        /// Côté de la pochette floue. Avant, c'était une image de 40 pixels étirée sur tout l'écran : on voyait
+        /// des marches d'escalier. Un vrai flou garde des dégradés lisses, même en 4K.
+        /// </summary>
+        private const int BlurSize = 240;
+
+        /// <summary>Même rendu que sur Mac : flou gaussien (3 passes), couleurs un peu plus vives, un peu plus sombre.</summary>
+        private static BitmapSource Blur(BitmapSource src)
+        {
+            var bgra = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+            int w = bgra.PixelWidth, h = bgra.PixelHeight;
+            var px = new byte[w * h * 4];
+            bgra.CopyPixels(px, w * 4, 0);
+            Soften(px, w, h, Math.Max(1, (int)Math.Round(w / 60.0)));
+            var o = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
+            o.Freeze();
+            return o;
+        }
+
+        /// <summary>Flou de rayon `r` puis saturation × 1,35 et légère baisse de lumière (pixels BGRA, sur place).</summary>
+        public static void Soften(byte[] px, int w, int h, int r)
+        {
+            var c = new float[3][];
+            for (int k = 0; k < 3; k++)
+            {
+                var a = new float[w * h];
+                for (int i = 0; i < a.Length; i++) a[i] = px[i * 4 + k];
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    a = BoxLine(a, w, h, r, 1, w);   // lignes
+                    a = BoxLine(a, h, w, r, w, 1);   // colonnes
+                }
+                c[k] = a;
+            }
+            for (int i = 0; i < w * h; i++)
+            {
+                float gray = 0.0722f * c[0][i] + 0.7152f * c[1][i] + 0.2126f * c[2][i];
+                for (int k = 0; k < 3; k++)
+                    px[i * 4 + k] = (byte)Math.Max(0, Math.Min(255, gray + (c[k][i] - gray) * 1.35f - 8f + 0.5f));
+                px[i * 4 + 3] = 255;
+            }
+        }
+
+        /// <summary>Moyenne glissante le long d'une direction ; les bords sont prolongés.</summary>
+        private static float[] BoxLine(float[] a, int length, int lines, int r, int step, int next)
+        {
+            var o = new float[a.Length];
+            float k = 1f / (2 * r + 1);
+            for (int l = 0; l < lines; l++)
+            {
+                int start = l * next;
+                float At(int i) => a[start + Math.Max(0, Math.Min(length - 1, i)) * step];
+                float sum = 0;
+                for (int i = -r; i <= r; i++) sum += At(i);
+                for (int i = 0; i < length; i++)
+                {
+                    o[start + i * step] = sum * k;
+                    sum += At(i + r + 1) - At(i - r);
+                }
+            }
             return o;
         }
 

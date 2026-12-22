@@ -551,6 +551,27 @@ namespace Mixtape.Tests
             Check(RateLimit.Seconds("42") == 42 && RateLimit.Seconds(null) == 30 && RateLimit.Seconds("abc") == 30, "limite Spotify : attente lue");
             Check(new[] { "like", "Titres LIKÉS", "mes favoris", "Coup de cœur", "coups de coeur" }.All(LikedSongs.Matches), "recherche : titres likés reconnus");
             Check(!LikedSongs.Matches("Ninho") && !LikedSongs.Matches("Like a Prayer") && !LikedSongs.Matches("") && !LikedSongs.Matches(null), "recherche : pas de carte pour le reste");
+            {
+                // flou du fond : un bord franc devient un dégradé lisse, sans marche d'escalier
+                int w = 240;
+                var px = new byte[w * w * 4];
+                for (int i = 0; i < w * w; i++) for (int k = 0; k < 3; k++) px[i * 4 + k] = (byte)(i % w < w / 2 ? 40 : 200);
+                ArtworkService.Soften(px, w, w, 4);
+                int jump = 0;
+                for (int x = 1; x < w; x++) jump = Math.Max(jump, Math.Abs(px[(120 * w + x) * 4] - px[(120 * w + x - 1) * 4]));
+                Check(jump > 0 && jump <= 20, "fond flou : dégradé lisse", "saut max " + jump);
+                Check(Math.Abs(px[(120 * w + 5) * 4] - 32) <= 1 && Math.Abs(px[(120 * w + 235) * 4] - 192) <= 1, "fond flou : teintes gardées loin du bord");
+
+                // masque décalé de 3 pixels : le filtre guidé le recale sur le vrai bord de l'image
+                int n = 64;
+                var guide = new float[n * n];
+                var soft = new float[n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++) { guide[y * n + x] = x < 32 ? 0.1f : 0.9f; soft[y * n + x] = x < 35 ? 1f : 0f; }
+                var (ka, kb) = SubjectCutout.GuidedFilter(guide, soft, n, 7, 4e-4f);
+                float At(int x) => ka[32 * n + x] * guide[32 * n + x] + kb[32 * n + x];
+                Check(At(31) > 0.8f && At(31) - At(32) > 0.4f, "découpe calée sur le bord de l'image", At(31) + " / " + At(32));
+            }
             Check(LikedSongs.PageUrl("youtubemusic") != null && LikedSongs.PageUrl("applemusic") == null, "page des likes selon le service");
             Check(RateLimit.Seconds("0") == 1 && RateLimit.Seconds("999999") == 86400, "limite Spotify : attente bornée");
             Check(RateLimit.Label(42) == "42 s" && RateLimit.Label(61) == "2 min" && RateLimit.Label(7000) == "2 h", "limite Spotify : durée lisible");
