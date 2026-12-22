@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+PackageIdentifier: gryzzz.Mixtape
+PackageVersion: 3.17.0
+PackageLocale: en-US
+Publisher: gryzzz
+PublisherUrl: https://github.com/gryzzz
+PublisherSupportUrl: https://github.com/gryzzz/mixtape/issues
+PackageName: Mixtape
+PackageUrl: https://github.com/gryzzz/mixtape
+License: MIT
+LicenseUrl: https://github.com/gryzzz/mixtape/blob/main/LICENSE
+ShortDescription: Animated wallpaper showing the cover and synced lyrics of what's playing (Spotify, Apple Music and most music apps).
+Description: Mixtape turns your desktop into an animated wallpaper with the artwork and synced lyrics of the current song, plus a mini player and a screen saver.
+Tags:
+- lyrics
+- music
+- spotify
+- wallpaper
+- screensaver
+ReleaseNotesUrl: https://github.com/gryzzz/mixtape/releases/tag/v3.17.0
+ManifestType: locale
+ManifestVersion: 1.10.0

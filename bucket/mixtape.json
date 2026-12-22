@@ -1,5 +1,5 @@
 {
-    "version": "3.15.0",
+    "version": "3.17.0",
     "description": "Animated lyrics wallpaper and screen saver for Spotify, Apple Music and most music apps",
     "homepage": "https://github.com/gryzzz/mixtape",
     "license": "MIT",
@@ -7,8 +7,8 @@
         "Mixtape n'est pas signée : si Windows SmartScreen la bloque, clique sur « Informations complémentaires » puis « Exécuter quand même ».",
         "Mets-la à jour avec : scoop update mixtape"
     ],
-    "url": "https://github.com/gryzzz/mixtape/releases/download/v3.15.0/Mixtape-Windows-Setup.exe",
-    "hash": "c4be0869f1d78c4fe477fc535cce48523f36f2a1e0fe0ebe7a92b8f3ae462066",
+    "url": "https://github.com/gryzzz/mixtape/releases/download/v3.17.0/Mixtape-Windows-Setup.exe",
+    "hash": "9d2c2a12cd068d5623a2a80b546e10285047bde3bce12ba93ef2672f03301560",
     "innosetup": true,
     "shortcuts": [
         [
