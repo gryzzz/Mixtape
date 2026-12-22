@@ -32,7 +32,7 @@ struct QueuePanel: View {
                         Text(T("EN COURS")).font(.system(size: 9, weight: .bold)).tracking(1.5)
                             .foregroundStyle(model.palette[0])
                         Text(verbatim: track.name).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                        Text(verbatim: track.artist).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: track.subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     if model.player.isPlaying { EqualizerBars(color: model.palette[0]) }

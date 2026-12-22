@@ -25,7 +25,7 @@ struct ControlBar: View {
                     Text(verbatim: player.track?.name ?? T("Rien en lecture"))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(verbatim: player.track?.artist ?? player.sourceTitle)
+                    Text(verbatim: player.track?.subtitle ?? player.sourceTitle)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -126,7 +126,8 @@ struct SeekBar: View {
             Text(formatTime(shown))
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .opacity(0.65)
-                .frame(width: 34, alignment: .trailing)
+                .fixedSize()
+                .frame(minWidth: 34, alignment: .trailing)
 
             GeometryReader { geo in
                 let fraction = duration > 0 ? min(max(shown / duration, 0), 1) : 0
@@ -162,7 +163,8 @@ struct SeekBar: View {
             Text(formatTime(duration))
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .opacity(0.65)
-                .frame(width: 34, alignment: .leading)
+                .fixedSize()
+                .frame(minWidth: 34, alignment: .leading)
         }
         .animation(.easeOut(duration: 0.15), value: hovering)
     }

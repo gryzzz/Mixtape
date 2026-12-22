@@ -27,7 +27,7 @@ struct MiniPlayerView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: player.track?.name ?? T("Rien en lecture"))
                         .font(.system(size: 15, weight: .bold)).lineLimit(2)
-                    Text(verbatim: player.track?.artist ?? player.sourceTitle)
+                    Text(verbatim: player.track?.subtitle ?? player.sourceTitle)
                         .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -139,27 +139,5 @@ struct MiniPlayerView: View {
         .padding(18)
         .frame(width: 340)
         .environment(\.colorScheme, .dark)
-    }
-
-    private func cycleRow(_ title: String, _ icon: String, value: String,
-                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Label(title, systemImage: icon).font(.system(size: 12, weight: .medium))
-                Spacer()
-                Text(value + "  ›").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func toggle(_ title: String, _ icon: String,
-                        get: @escaping () -> Bool, set: @escaping (Bool) -> Void) -> some View {
-        Toggle(isOn: Binding(get: get, set: set)) {
-            Label(title, systemImage: icon).font(.system(size: 12, weight: .medium))
-        }
-        .toggleStyle(.switch)
-        .controlSize(.mini)
     }
 }

@@ -21,12 +21,13 @@ final class LyricsStore {
     func load(for track: TrackInfo) {
         currentID = track.id
         if track.id == DemoSong.id { state = .synced(DemoSong.lines); return }
+        if track.isSpoken { state = .notFound; return }
         if let cached = cache[track.id] {
             state = cached
             return
         }
         if let stored = LyricsDisk.load(track.id) {
-            cache[track.id] = stored.state
+            remember(stored.state, id: track.id)
             state = stored.state
             if !stored.fresh { Task { await refresh(track) } }
             return
@@ -35,10 +36,16 @@ final class LyricsStore {
         Task { await fetch(track, attempt: 0) }
     }
 
+    /// En mémoire : seulement les derniers titres (l'app reste ouverte des semaines), le disque garde les autres.
+    private func remember(_ result: LyricsState, id: String) {
+        if cache.count >= 80 { cache = cache.filter { $0.key == currentID } }
+        cache[id] = result
+    }
+
     /// Garde un résultat en mémoire et sur le disque.
     /// Durée inconnue (lecteur web qui démarre) : le bon titre n'est pas certain, donc pas sur le disque.
     private func keep(_ result: LyricsState, id: String, duration: Double) {
-        cache[id] = result
+        remember(result, id: id)
         guard duration > 0 else { return }
         Task.detached(priority: .utility) {
             LyricsDisk.save(result, id: id)
@@ -80,7 +87,7 @@ final class LyricsStore {
     /// Charge à l'avance les paroles du prochain titre : elles s'affichent dès sa première seconde.
     func prefetch(id: String, name: String, artist: String, album: String, duration: Double) {
         guard cache[id] == nil, !prefetching.contains(id) else { return }
-        if let stored = LyricsDisk.load(id), stored.fresh { cache[id] = stored.state; return }
+        if let stored = LyricsDisk.load(id), stored.fresh { remember(stored.state, id: id); return }
         prefetching.insert(id)
         Task {
             let (result, sure) = await LRCLib.fetch(title: name, artist: artist, album: album, duration: duration)

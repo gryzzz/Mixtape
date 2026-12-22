@@ -33,6 +33,8 @@ enum SungWord {
 func formatTime(_ seconds: Double) -> String {
     guard seconds.isFinite, seconds >= 0 else { return "0:00" }
     let s = Int(seconds)
+    // podcasts et mix : « 1:10:53 » plutôt que « 70:53 »
+    if s >= 3600 { return String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) }
     return String(format: "%d:%02d", s / 60, s % 60)
 }
 

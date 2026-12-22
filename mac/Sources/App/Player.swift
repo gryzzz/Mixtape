@@ -15,6 +15,12 @@ struct TrackInfo: Equatable {
         artist.components(separatedBy: ",").first?
             .trimmingCharacters(in: .whitespaces) ?? artist
     }
+
+    /// Ligne sous le titre : un podcast n'a pas d'artiste, on montre alors le nom de l'émission.
+    var subtitle: String { artist.trimmingCharacters(in: .whitespaces).isEmpty ? album : artist }
+
+    /// Podcast ou pub Spotify : ni paroles, ni tempo à chercher.
+    var isSpoken: Bool { id.hasPrefix("spotify:episode") || id.hasPrefix("spotify:ad") }
 }
 
 // MARK: - Sources de lecture
@@ -195,6 +201,16 @@ enum AppleScriptRunner {
         Double(s.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) ?? 0
     }
 
+    /// Ce que veut dire une erreur AppleScript pour l'utilisateur.
+    static func status(code: Int, message: String) -> PlaybackStatus {
+        switch code {
+        case -1743, -1744: return .notAuthorized      // refusé, ou pas encore demandé
+        case -600, -609: return .notRunning           // app fermée, ou en train de se fermer
+        case -1728: return .stopped                   // ouverte, mais aucun titre (juste après son lancement)
+        default: return .error(message.isEmpty ? "AppleScript \(code)" : message)
+        }
+    }
+
     /// « missing value » renvoyé par AppleScript → texte vide.
     static func text(_ s: String) -> String {
         s == "missing value" ? "" : s
@@ -313,6 +329,8 @@ final class Player {
     @ObservationIgnored private var lastScan = Date.distantPast
     @ObservationIgnored private var forceChange = false
     @ObservationIgnored private var polling = false
+    /// Erreurs de suite : une seule (app occupée, en train de démarrer) ne mérite pas de message
+    @ObservationIgnored private var errors = 0
     @ObservationIgnored private var pollAgain = false
     /// Compte les commandes : une lecture commencée avant l'une d'elles est jetée
     @ObservationIgnored private var changes = 0
@@ -449,6 +467,12 @@ final class Player {
     }
 
     private func apply(_ snap: SourceSnapshot) {
+        if case .error = snap.status {
+            errors += 1
+            if errors < 3, !forceChange { return }
+        } else {
+            errors = 0
+        }
         let switched = forceChange
         forceChange = false
         if status != snap.status { status = snap.status }

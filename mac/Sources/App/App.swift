@@ -140,6 +140,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification,
                                                object: nil)
 
+        // Ouverte depuis l'image disque (ou un dossier temporaire de macOS) : ni mise à jour, ni ouverture au démarrage
+        if InstallPlace.needsMove(path: Bundle.main.bundlePath,
+                                  installed: FileManager.default.fileExists(atPath: "/Applications/Mixtape Mac.app")) {
+            askToMove()
+        }
+
         // Première fois : écrans d'accueil
         if !UserDefaults.standard.bool(forKey: "onboardingDone") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showSettings(step: 0) }
@@ -161,6 +167,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.model.checkForUpdate() }
         }
         RunLoop.main.add(updateTimer, forMode: .common)
+    }
+
+    private func askToMove() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = T("Mets d'abord Mixtape dans tes Applications")
+        alert.informativeText = T("Glisse l'icône Mixtape Mac dans le dossier Applications, puis ouvre-la de là. Sinon elle ne pourra ni se mettre à jour, ni s'ouvrir au démarrage du Mac.")
+        alert.addButton(withTitle: T("Quitter"))
+        alert.addButton(withTitle: T("Continuer"))
+        if alert.runModal() == .alertFirstButtonReturn { NSApp.terminate(nil) }
     }
 
     @objc private func wokeUp() {
@@ -217,6 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func toggleWallpaper() {
+        exitFullScreen()   // sinon le Dock et la barre des menus resteraient cachés
         if wallpaper?.isVisible == true {
             wallpaper?.orderOut(nil)
             model.wallpaperVisible = false
@@ -313,9 +330,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let point = NSEvent.mouseLocation
         let moved = point != lastMouse
         lastMouse = point
-        let overDesktop = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber
+        let overDesktop = moved && NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber
 
-        if moved && overDesktop {
+        if overDesktop {
             lastActivity = Date()
             if !model.controlsVisible { model.controlsVisible = true }
         } else if model.controlsVisible, Date().timeIntervalSince(lastActivity) > 4 {
@@ -334,6 +351,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // toutes les sources : la fenêtre cherche dans Spotify ou dans Apple Music, et lance les titres likés
         let window = searchWindow ?? makeSearchWindow()
         searchWindow = window
+        // en plein écran Mixtape passe par-dessus tout : la recherche doit passer encore au-dessus
+        window.level = model.fullScreen ? NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1) : .floating
         if let screen = NSScreen.main ?? targetScreen {
             let frame = screen.visibleFrame
             window.setFrameOrigin(NSPoint(x: frame.midX - 340, y: frame.midY - 260))
@@ -376,6 +395,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = FirstMouseHostingView(rootView: AnyView(
             LyricsPanelView(state: window.state).environment(model)))
         lyricsWindow = window
+        model.lyricsPanelOpen = true
         releaseOnClose(window)
         // sans activer Mixtape : on continue à taper dans son app
         window.orderFrontRegardless()
@@ -417,6 +437,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try? service.unregister()
         } else {
             try? service.register()
+            // coupée dans les Réglages Système : macOS veut que ce soit réactivé là-bas
+            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         }
         model.launchAtLogin = service.status == .enabled
     }
@@ -425,6 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showSettings(step: Int) {
         popover?.performClose(nil)
+        exitFullScreen()
         settingsWindow?.close()
         settingsWindow = nil
         if settingsWindow == nil {
@@ -457,17 +480,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let window = notification.object as? NSWindow else { return }
         NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: window)
         if preferencesWindow === window { preferencesWindow = nil }
-        if settingsWindow === window { settingsWindow = nil }
+        if settingsWindow === window {
+            settingsWindow = nil
+            finishWelcome()
+        }
         if retroWindow === window { retroWindow = nil }
-        if lyricsWindow === window { lyricsWindow = nil }
+        if lyricsWindow === window {
+            lyricsWindow = nil
+            model.lyricsPanelOpen = false
+        }
         // après la fermeture : le bouton « Fermer » est peut-être encore en train de répondre
         DispatchQueue.main.async { window.contentView = nil }
+    }
+
+    /// Accueil fermé (bouton ou croix) : il ne revient plus à chaque lancement.
+    private func finishWelcome() {
+        guard !UserDefaults.standard.bool(forKey: "onboardingDone") else { return }
+        UserDefaults.standard.set(true, forKey: "onboardingDone")
+        // la démo lancée depuis l'accueil cacherait la vraie musique
+        if model.player.demo, !CommandLine.arguments.contains("--demo") { model.setDemo(false) }
     }
 
     // MARK: Réglages (onglets + aperçu)
 
     func showPreferences(tab: Int) {
         popover?.performClose(nil)
+        exitFullScreen()   // sinon la fenêtre s'ouvrirait cachée derrière la scène
         preferencesWindow?.close()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 640),
                               styleMask: [.titled, .closable, .miniaturizable],
@@ -575,11 +613,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.listening.stop()
         if FileManager.default.fileExists(atPath: ListeningLog.folder.path) { trash.append(ListeningLog.folder) }
         if FileManager.default.fileExists(atPath: LyricsDisk.folder.path) { trash.append(LyricsDisk.folder) }
+        // extraits de clips téléchargés (jusqu'à 300 Mo) ; les vidéos de l'utilisateur ne sont pas touchées
+        if FileManager.default.fileExists(atPath: MusicVideoStore.folder.path) { trash.append(MusicVideoStore.folder) }
         if let domain = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: domain)
         }
-        NSWorkspace.shared.recycle(trash) { _, _ in
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+        NSWorkspace.shared.recycle(trash) { _, error in
+            let problem = error?.localizedDescription
+            DispatchQueue.main.async {
+                if let problem {
+                    // l'app n'a pas pu aller à la corbeille (droits…) : on le dit au lieu de disparaître
+                    let alert = NSAlert()
+                    alert.messageText = "Mixtape"
+                    alert.informativeText = problem
+                    alert.runModal()
+                }
+                NSApp.terminate(nil)
+            }
         }
+    }
+}
+
+/// D'où l'app a-t-elle été ouverte ? (logique pure, testée)
+enum InstallPlace {
+    /// Vrai sur l'image disque, ou dans la copie temporaire que macOS fait d'une app téléchargée et jamais déplacée.
+    static func needsMove(path: String, installed: Bool) -> Bool {
+        path.hasPrefix("/Volumes/") || (path.contains("/AppTranslocation/") && !installed)
     }
 }

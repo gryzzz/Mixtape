@@ -66,7 +66,9 @@ enum AudioOutput {
         var addr = AudioObjectPropertyAddress(mSelector: selector, mScope: scope,
                                               mElement: kAudioObjectPropertyElementMain)
         var size = UInt32(MemoryLayout<T>.size)
-        return AudioObjectGetPropertyData(object, &addr, 0, nil, &size, &value) == noErr
+        return withUnsafeMutablePointer(to: &value) {
+            AudioObjectGetPropertyData(object, &addr, 0, nil, &size, UnsafeMutableRawPointer($0))
+        } == noErr
     }
 }
 

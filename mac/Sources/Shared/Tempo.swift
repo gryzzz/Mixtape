@@ -15,39 +15,38 @@ enum TempoService {
 
     static func bpm(artist: String, title: String, duration: Double) async -> Double? {
         let key = "\(artist)|\(title)".lowercased()
-        lock.lock()
-        let cached = cache[key]
-        lock.unlock()
-        if let cached { return cached > 0 ? cached : nil }
+        if let cached = lock.withLock({ cache[key] }) { return cached > 0 ? cached : nil }
 
         let cleanTitle = clean(title)
         let queries = [
             "artist:\"\(artist)\" track:\"\(cleanTitle)\"",
             "\(artist) \(cleanTitle)",
         ]
-        for q in queries {
-            guard let id = await searchID(q, duration: duration) else { continue }
-            if let bpm = await trackBPM(id), bpm > 40, bpm < 260 {
-                store(key, bpm)
-                return bpm
+        do {
+            for q in queries {
+                guard let id = try await searchID(q, duration: duration) else { continue }
+                if let bpm = try await trackBPM(id), bpm > 40, bpm < 260 {
+                    store(key, bpm)
+                    return bpm
+                }
             }
+            store(key, 0)
+        } catch {
+            // pas d'Internet : on ne retient pas « tempo inconnu », on redemandera au prochain passage
         }
-        store(key, 0)
         return nil
     }
 
     private static func store(_ key: String, _ value: Double) {
-        lock.lock()
-        cache[key] = value
-        lock.unlock()
+        lock.withLock { cache[key] = value }
     }
 
-    private static func searchID(_ q: String, duration: Double) async -> Int? {
+    private static func searchID(_ q: String, duration: Double) async throws -> Int? {
         var comps = URLComponents(string: "https://api.deezer.com/search")!
         comps.queryItems = [URLQueryItem(name: "q", value: q), URLQueryItem(name: "limit", value: "10")]
-        guard let url = comps.url,
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let res = try? JSONDecoder().decode(Search.self, from: data),
+        guard let url = comps.url else { return nil }
+        let (data, _) = try await URLSession.shared.data(from: url)
+        guard let res = try? JSONDecoder().decode(Search.self, from: data),
               let items = res.data, !items.isEmpty else { return nil }
         let best = items.min { abs(Double($0.duration ?? 0) - duration) < abs(Double($1.duration ?? 0) - duration) }
         guard let best else { return nil }
@@ -55,11 +54,10 @@ enum TempoService {
         return best.id
     }
 
-    private static func trackBPM(_ id: Int) async -> Double? {
-        guard let url = URL(string: "https://api.deezer.com/track/\(id)"),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let track = try? JSONDecoder().decode(Track.self, from: data) else { return nil }
-        return track.bpm
+    private static func trackBPM(_ id: Int) async throws -> Double? {
+        guard let url = URL(string: "https://api.deezer.com/track/\(id)") else { return nil }
+        let (data, _) = try await URLSession.shared.data(from: url)
+        return (try? JSONDecoder().decode(Track.self, from: data))?.bpm
     }
 
     private static func clean(_ title: String) -> String {

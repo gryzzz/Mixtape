@@ -49,8 +49,30 @@ enum MixtapeTests {
         shareFile()
         print("Ta rétro")
         retro()
+        print("Finitions")
+        polish()
         print("\n\(count - failures)/\(count) tests réussis")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func polish() {
+        check(formatTime(65) == "1:05" && formatTime(3599) == "59:59", "durée d'une chanson")
+        check(formatTime(4253) == "1:10:53", "durée d'un podcast", formatTime(4253))
+        check(formatTime(-1) == "0:00" && formatTime(.nan) == "0:00", "durée inconnue")
+        let show = TrackInfo(id: "spotify:episode:1", name: "Épisode", artist: "", album: "Émission", artworkURL: nil, duration: 4253)
+        let song = TrackInfo(id: "spotify:track:1", name: "Pearls", artist: "Sade", album: "Love Deluxe", artworkURL: nil, duration: 273)
+        check(show.subtitle == "Émission" && song.subtitle == "Sade", "podcast sans artiste : nom de l'émission")
+        check(show.isSpoken && !song.isSpoken, "podcast : ni paroles ni tempo cherchés")
+        check(AppleScriptRunner.status(code: -1743, message: "x") == .notAuthorized, "autorisation refusée")
+        check(AppleScriptRunner.status(code: -609, message: "x") == .notRunning, "app en train de se fermer")
+        check(AppleScriptRunner.status(code: -1728, message: "x") == .stopped, "app ouverte sans titre")
+        check(AppleScriptRunner.status(code: -50, message: "") == .error("AppleScript -50"), "autre erreur")
+        check(InstallPlace.needsMove(path: "/Volumes/Mixtape/Mixtape Mac.app", installed: true), "ouverte depuis l'image disque")
+        check(InstallPlace.needsMove(path: "/private/var/folders/x/AppTranslocation/y/d/Mixtape Mac.app", installed: false), "jamais déplacée")
+        check(!InstallPlace.needsMove(path: "/private/var/folders/x/AppTranslocation/y/d/Mixtape Mac.app", installed: true)
+              && !InstallPlace.needsMove(path: "/Applications/Mixtape Mac.app", installed: true), "déjà installée : pas de message")
+        check(AppModel.pollEvery(economy: false, lyricsPanel: false) == 1 && AppModel.pollEvery(economy: true, lyricsPanel: true) == 1
+              && AppModel.pollEvery(economy: true, lyricsPanel: false) == 3, "bureau caché : moins de lectures")
     }
 
     static func retro() {

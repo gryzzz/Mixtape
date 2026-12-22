@@ -131,12 +131,12 @@ struct LyricsPanelView: View {
         .onAppear { refreshRows() }
         .onChange(of: model.lyrics.state) { refreshRows() }
         .task {
-            // la ligne chantée, dix fois par seconde (la boucle s'arrête avec la fenêtre)
+            // la ligne chantée, dix fois par seconde (moins en pause ; la boucle s'arrête avec la fenêtre)
             while !Task.isCancelled {
                 let position = clock.position(model.lyricsPosition(at: Date()) + LyricsClock.lead, key: LyricsClock.key(rows))
                 let now = LyricsFollow.current(rows, position: position)
                 if now != current { withAnimation(.easeOut(duration: 0.25)) { current = now } }
-                try? await Task.sleep(for: .milliseconds(100))
+                try? await Task.sleep(for: .milliseconds(model.player.isPlaying ? 100 : 400))
             }
         }
     }
@@ -173,7 +173,7 @@ struct LyricsPanelView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: model.player.track?.name ?? T("Rien en lecture"))
                     .font(.system(size: 13, weight: .bold)).lineLimit(1)
-                Text(verbatim: model.player.track?.artist ?? model.player.sourceTitle)
+                Text(verbatim: model.player.track?.subtitle ?? model.player.sourceTitle)
                     .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -235,6 +235,8 @@ struct LyricsPanelView: View {
             .animation(.easeOut(duration: 0.2), value: state.following)
             .onChange(of: current) { if state.following { scroll(proxy) } }
             .onChange(of: state.following) { if state.following { scroll(proxy) } }
+            // fenêtre ouverte en pleine chanson : on arrive directement sur la bonne ligne
+            .onAppear { Task { @MainActor in if state.following, current != nil { scroll(proxy) } } }
             .onChange(of: rows) { proxy.scrollTo(0, anchor: .top) }
         }
     }

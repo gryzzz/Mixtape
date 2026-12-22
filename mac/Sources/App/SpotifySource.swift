@@ -50,11 +50,7 @@ final class SpotifySource: PlaybackSource {
     func poll() async -> SourceSnapshot {
         let out = await AppleScriptRunner.run(Self.pollSource)
         guard out.ok else {
-            switch out.code {
-            case -1743: return SourceSnapshot(status: .notAuthorized)
-            case -600: return SourceSnapshot(status: .notRunning)
-            default: return SourceSnapshot(status: .error(out.message.isEmpty ? "Erreur AppleScript \(out.code)" : out.message))
-            }
+            return SourceSnapshot(status: AppleScriptRunner.status(code: out.code, message: out.message))
         }
 
         let text = out.text

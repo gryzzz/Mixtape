@@ -170,8 +170,7 @@ struct SettingsView: View {
             .padding(.top, 10)
             HStack {
                 PillButton(title: T("Terminer"), icon: "checkmark", filled: true) {
-                    UserDefaults.standard.set(true, forKey: "onboardingDone")
-                    onClose()
+                    onClose()   // « accueil terminé » est noté à la fermeture de la fenêtre
                 }
             }
             .padding(.top, 14)

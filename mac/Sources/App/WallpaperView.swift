@@ -39,7 +39,7 @@ struct WallpaperView: View {
             }
 
             if let intro = model.intro {
-                TrackIntro(title: intro.name, artist: intro.artist, accent: model.palette[0])
+                TrackIntro(title: intro.name, artist: intro.subtitle, accent: model.palette[0])
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 120)
                     .padding(.top, insets.top + 220)
@@ -123,7 +123,7 @@ struct WallpaperView: View {
     @ViewBuilder
     private var centerContent: some View {
         let title = model.player.track?.name ?? T("Mixtape Mac")
-        let artist = model.player.track?.artist ?? T("Lance un morceau dans ton app de musique")
+        let artist = model.player.track?.subtitle ?? T("Lance un morceau dans ton app de musique")
         switch model.lyrics.state {
         case .synced(let lines):
             StyledLyrics(lines: lines,
@@ -210,7 +210,11 @@ struct DesktopMenu: View {
         Toggle(T("Pochette 3D"), isOn: Binding(get: { model.coverEnabled }, set: { model.setCover($0) }))
         Toggle(T("Clip en fond"), isOn: Binding(get: { model.clips.enabled }, set: { model.clips.setEnabled($0) }))
         if model.player.track != nil, !model.player.demo {
-            Button(T("Choisir une vidéo pour ce titre…")) { model.clips.chooseOwnClip() }
+            Button(T("Choisir une vidéo pour ce titre…")) {
+                // en plein écran Mixtape passe par-dessus tout, même la fenêtre de choix
+                if model.fullScreen { model.actions.toggleFullScreen() }
+                model.clips.chooseOwnClip()
+            }
             if model.clips.hasOwnClip {
                 Button(T("Retirer ma vidéo")) { model.clips.removeOwnClip() }
             }
@@ -282,7 +286,7 @@ struct PreviewScene: View {
                                      emojis: model.emojisEnabled)
                     } else {
                         NowPlayingTitle(title: model.player.track?.name ?? "Mixtape",
-                                        artist: model.player.track?.artist ?? model.player.sourceTitle, fontSize: 80 * s)
+                                        artist: model.player.track?.subtitle ?? model.player.sourceTitle, fontSize: 80 * s)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity,
@@ -308,6 +312,9 @@ struct StatusOverlay: View {
     var body: some View {
         Group {
             switch model.player.status {
+            case .notRunning where !model.controlsVisible:
+                // rien ne joue pendant qu'on travaille : pas de message planté sur le bureau
+                EmptyView()
             case .notRunning:
                 if model.player.choice == .auto || model.player.isSpotify {
                     card(icon: "music.note", title: T("Aucune app de musique ouverte"),

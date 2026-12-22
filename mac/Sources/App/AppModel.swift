@@ -107,6 +107,7 @@ final class AppModel {
         guard hidden != desktopHidden else { return }
         desktopHidden = hidden
         updateEconomy()
+        if !hidden { player.poll() }
     }
     @ObservationIgnored var onEconomyChange: ((Bool) -> Void)?
     @ObservationIgnored private var pausedSince: Date?
@@ -140,6 +141,14 @@ final class AppModel {
     @ObservationIgnored private var beatOffset: Double = 0
     @ObservationIgnored private var beatTimer: Timer?
     @ObservationIgnored private var beating = false
+    /// La fenêtre « Toutes les paroles » est ouverte : la position doit rester précise
+    @ObservationIgnored var lyricsPanelOpen = false
+
+    /// Une lecture de l'app de musique toutes les combien de secondes ? Bureau caché : 3 suffisent
+    /// (Spotify et Musique préviennent d'eux-mêmes quand le titre ou l'état change).
+    nonisolated static func pollEvery(economy: Bool, lyricsPanel: Bool) -> Int {
+        economy && !lyricsPanel ? 3 : 1
+    }
 
     /// Scène « horloge derrière l'artiste » : il faut que l'analyse de la pochette l'ait jugée belle
     /// et qu'aucun clip ne passe (le clip a la priorité)
@@ -178,8 +187,14 @@ final class AppModel {
             MainActor.assumeIsolated { self?.sharedStateJSON() } ?? Data("{}".utf8)
         }
         server.start(port: 8899)
+    }
 
-        // 30 fois par seconde : halo et pochette au rythme (calcul très léger)
+    private var beatActive: Bool { beatEnabled && bpm > 0 && player.isPlaying && !economy }
+
+    /// 30 fois par seconde, seulement quand ça bat : halo et pochette au rythme.
+    /// Le reste du temps le minuteur n'existe pas (sinon le Mac se réveillerait pour rien, toute la journée).
+    private func startBeatIfNeeded() {
+        guard beatTimer == nil, beatActive else { return }
         let b = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.beatTick() }
         }
@@ -188,12 +203,15 @@ final class AppModel {
     }
 
     private func beatTick() {
-        let active = beatEnabled && bpm > 0 && player.isPlaying && !economy
-        if active {
+        if beatActive {
             beating = true
             let level = Beat.level(position: player.currentPosition(at: Date()), bpm: bpm, offset: beatOffset)
             glowDriver.apply(level: CGFloat(level))
-        } else if beating {
+            return
+        }
+        beatTimer?.invalidate()
+        beatTimer = nil
+        if beating {
             // En pause (ou tempo inconnu) : tout se calme, le halo respire doucement
             beating = false
             glowDriver.reset()
@@ -210,10 +228,11 @@ final class AppModel {
     }
 
     private func tick() {
-        player.poll()
+        if player.demo || ticks % Self.pollEvery(economy: economy, lyricsPanel: lyricsPanelOpen) == 0 { player.poll() }
         tickRetro()
         if player.isPlaying { pausedSince = nil } else if pausedSince == nil { pausedSince = Date() }
         updateEconomy()
+        startBeatIfNeeded()
         ticks += 1
         // peu de demandes à Spotify : au-delà d'une limite il refuse tout, même les « J'aime »
         if ticks % 60 == 0, showQueue, controlsVisible { refreshQueue() }
@@ -241,6 +260,7 @@ final class AppModel {
             updateBeatOffset()
             return
         }
+        guard !track.isSpoken else { return }
         let id = track.id
         Task {
             let found = await TempoService.bpm(artist: track.primaryArtist, title: track.name, duration: track.duration)
