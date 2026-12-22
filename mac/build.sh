@@ -55,6 +55,9 @@ codesign --force --deep --sign - "build/$APP"
 codesign --force --deep --sign - "build/$SAVER"
 
 # Installation
+# (l'ancienne version a pu être rouverte pendant la compilation : on la ferme encore, sinon elle reste en mémoire)
+killall MixtapeMac 2>/dev/null || true
+sleep 1
 mkdir -p "$HOME/Library/Screen Savers"
 rm -rf "$HOME/Library/Screen Savers/$SAVER"
 cp -R "build/$SAVER" "$HOME/Library/Screen Savers/"
