@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum LyricsState: Equatable {
-    case idle, loading, synced([LyricLine]), plainOnly, instrumental, notFound
+    case idle, loading, synced([LyricLine]), plainOnly(String), instrumental, notFound
 
     var isSynced: Bool {
         if case .synced(let l) = self { return !l.isEmpty }
@@ -25,8 +25,36 @@ final class LyricsStore {
             state = cached
             return
         }
+        if let stored = LyricsDisk.load(track.id) {
+            cache[track.id] = stored.state
+            state = stored.state
+            if !stored.fresh { Task { await refresh(track) } }
+            return
+        }
         state = .loading
         Task { await fetch(track, attempt: 0) }
+    }
+
+    /// Garde un résultat en mémoire et sur le disque.
+    /// Durée inconnue (lecteur web qui démarre) : le bon titre n'est pas certain, donc pas sur le disque.
+    private func keep(_ result: LyricsState, id: String, duration: Double) {
+        cache[id] = result
+        guard duration > 0 else { return }
+        Task.detached(priority: .utility) {
+            LyricsDisk.save(result, id: id)
+            LyricsDisk.clean()
+        }
+    }
+
+    /// Paroles du disque déjà à l'écran, mais anciennes : on regarde s'il existe mieux.
+    private func refresh(_ track: TrackInfo) async {
+        let (result, sure) = await LRCLib.fetch(title: track.name, artist: track.artist,
+                                                album: track.album, duration: track.duration)
+        let known = cache[track.id]?.isSynced ?? false
+        // jamais moins bien que ce qu'on a : une version synchronisée ne disparaît pas
+        guard result.isSynced || (sure && !known && result != .notFound) else { return }
+        keep(result, id: track.id, duration: track.duration)
+        if currentID == track.id, state != result { state = result }
     }
 
     /// Plus aucun titre : rien à afficher.
@@ -40,7 +68,7 @@ final class LyricsStore {
     private func fetch(_ track: TrackInfo, attempt: Int) async {
         let (result, sure) = await LRCLib.fetch(title: track.name, artist: track.artist,
                                                 album: track.album, duration: track.duration)
-        if sure || result.isSynced { cache[track.id] = result }
+        if sure || result.isSynced { keep(result, id: track.id, duration: track.duration) }
         guard currentID == track.id else { return }
         if case .loading = state { state = result } else if result.isSynced || sure { state = result }
         if !sure && !result.isSynced && attempt < 2 {
@@ -52,10 +80,11 @@ final class LyricsStore {
     /// Charge à l'avance les paroles du prochain titre : elles s'affichent dès sa première seconde.
     func prefetch(id: String, name: String, artist: String, album: String, duration: Double) {
         guard cache[id] == nil, !prefetching.contains(id) else { return }
+        if let stored = LyricsDisk.load(id), stored.fresh { cache[id] = stored.state; return }
         prefetching.insert(id)
         Task {
             let (result, sure) = await LRCLib.fetch(title: name, artist: artist, album: album, duration: duration)
-            if sure || result.isSynced { cache[id] = result }
+            if sure || result.isSynced { keep(result, id: id, duration: duration) }
             prefetching.remove(id)
             if currentID == id, case .loading = state { state = result }
         }
@@ -74,7 +103,8 @@ enum LRCLib {
         let duration: Double?
 
         var isSynced: Bool { !(syncedLyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        var hasPlain: Bool { !(plainLyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        var plainText: String { (plainLyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        var hasPlain: Bool { !plainText.isEmpty }
     }
 
     private enum Reply<T> { case ok(T), notFound, failed }
@@ -133,7 +163,7 @@ enum LRCLib {
         }.sorted { $0.1 < $1.1 }
         if let best = ranked.first(where: { $0.0.isSynced }) { return (state(from: best.0), true) }
         if let first = ranked.first, first.0.instrumental == true { return (.instrumental, sure) }
-        if ranked.contains(where: { $0.0.hasPlain }) { return (.plainOnly, sure) }
+        if let plain = ranked.first(where: { $0.0.hasPlain }) { return (.plainOnly(plain.0.plainText), sure) }
         return (.notFound, sure)
     }
 
@@ -149,7 +179,7 @@ enum LRCLib {
             let lines = parse(s)
             if !lines.isEmpty { return .synced(lines) }
         }
-        if item.hasPlain { return .plainOnly }
+        if item.hasPlain { return .plainOnly(item.plainText) }
         return .notFound
     }
 

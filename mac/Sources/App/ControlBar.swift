@@ -85,6 +85,8 @@ struct ControlBar: View {
 
             HStack(spacing: 4) {
                 GlassButton("quote.bubble.fill", active: model.showLyrics, size: 13) { model.showLyrics.toggle() }
+                GlassButton("text.alignleft", size: 13) { model.actions.toggleLyrics() }
+                    .help(T("Toutes les paroles"))
                 // File d'attente : API Spotify
                 if player.isSpotify {
                     GlassButton("list.bullet", active: model.showQueue, size: 13) { model.showQueue.toggle() }

@@ -41,6 +41,7 @@ Press play in your music app and the wallpaper follows. You don't need an accoun
 - 🔥 **Emojis that react to the words**: thousands of words in English, French and Dutch, slang included. Mixtape spots the language of each line, and every emoji moves its own way: hearts beat, fire flickers, cars drive off. Say *Casablanca* or *212* and 🇲🇦 pops out.
 - 🕒 **A clock behind the artist**, cut out from the cover.
 - 💓 **A glow and a 3D cover on the beat**, without recording your screen or your audio.
+- 📜 **All the lyrics** in a small window that stays on top while you work: click a line and the song jumps there.
 - 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows (needs Spotify Premium).
 - 📸 **Share this moment**: a story-size image with the current line.
 - 🌙 **Screen saver and mini player** with the same look.
@@ -77,6 +78,8 @@ Press play in your music app and the wallpaper follows. You don't need an accoun
 | Battery saver | ✅ | ✅ |
 | Clock behind the artist (subject cut-out) | ✅ | ✅ |
 | Full screen over everything (menu bar, Dock, taskbar) | ⌃⌥⌘ F | Ctrl + Alt + Shift + F |
+| All the lyrics in a window, click a line to jump there | ⌃⌥⌘ L | Ctrl + Alt + Shift + L |
+| Lyrics you've already seen are kept on your computer (works offline) | ✅ | ✅ |
 | Nudge a song's lyrics (−1.5 to +1.5 s, saved per song) | ⌃⌥⌘ ← / → | Ctrl + Alt + Shift + ← / → |
 | Remove an emoji that doesn't fit (right-click) | ✅ | ✅ |
 | Music video background: the official 30 s preview, muted, looping (when the song has one) | ✅ | ✅ |

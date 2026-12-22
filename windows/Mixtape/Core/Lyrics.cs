@@ -43,6 +43,8 @@ namespace Mixtape.Core
     {
         public LyricsKind Kind;
         public List<LyricLine> Lines = new List<LyricLine>();
+        /// <summary>Texte entier quand les paroles existent sans les heures (Kind = PlainOnly).</summary>
+        public string Plain;
         /// <summary>Réponse définitive (aucune erreur réseau en chemin) : on peut la garder en mémoire.</summary>
         public bool Sure = true;
     }
@@ -92,11 +94,47 @@ namespace Mixtape.Core
         public static async Task<LyricsResult> FetchAsync(TrackInfo t)
         {
             lock (Cache) { if (Cache.TryGetValue(t.Id, out var cached)) return cached; }
+            var (stored, fresh) = await Task.Run(() => { var r = LyricsDisk.Load(t.Id, out var f); return (r, f); });
+            if (stored != null)
+            {
+                lock (Cache) { Cache[t.Id] = stored; }
+                if (!fresh) _ = RefreshAsync(t, stored);
+                return stored;
+            }
             var result = await FetchUncached(t.Title, t.Artist, t.Album, t.Duration);
             // une erreur réseau : on ne retient pas « introuvable », on réessaiera
-            if (result.Sure || result.Kind == LyricsKind.Synced) lock (Cache) { Cache[t.Id] = result; }
+            if (result.Sure || result.Kind == LyricsKind.Synced) Keep(result, t);
             return result;
         }
+
+        /// <summary>De meilleures paroles sont arrivées pour ce titre (identifiant), déjà affiché avec celles du disque.</summary>
+        public static event Action<string, LyricsResult> Improved;
+
+        /// <summary>
+        /// Garde un résultat en mémoire et sur le disque. Durée inconnue (lecteur web qui démarre) :
+        /// le bon titre n'est pas certain, donc pas sur le disque.
+        /// </summary>
+        private static void Keep(LyricsResult result, TrackInfo t)
+        {
+            lock (Cache) { Cache[t.Id] = result; }
+            if (t.Duration <= 0) return;
+            _ = Task.Run(() => { LyricsDisk.Save(result, t.Id); LyricsDisk.Clean(); });
+        }
+
+        /// <summary>Paroles du disque anciennes : on regarde s'il existe mieux, sans faire attendre.</summary>
+        private static async Task RefreshAsync(TrackInfo t, LyricsResult stored)
+        {
+            var result = await FetchUncached(t.Title, t.Artist, t.Album, t.Duration);
+            // jamais moins bien que ce qu'on a : une version synchronisée ne disparaît pas
+            if (!(result.Kind == LyricsKind.Synced
+                || (result.Sure && stored.Kind != LyricsKind.Synced && result.Kind != LyricsKind.NotFound))) return;
+            Keep(result, t);
+            if (!Same(result, stored)) Improved?.Invoke(t.Id, result);
+        }
+
+        private static bool Same(LyricsResult a, LyricsResult b) =>
+            a.Kind == b.Kind && a.Plain == b.Plain && a.Lines.Count == b.Lines.Count
+            && a.Lines.Zip(b.Lines, (x, y) => x.Text == y.Text && Math.Abs(x.Time - y.Time) < 0.001).All(same => same);
 
         private enum Reply { Ok, NotFound, Failed }
 
@@ -106,7 +144,8 @@ namespace Mixtape.Core
             public bool Instrumental;
             public double Duration;
             public bool IsSynced => Synced.Trim().Length > 0;
-            public bool HasPlain => Plain.Trim().Length > 0;
+            public string PlainText => Plain.Trim().Replace("\r\n", "\n");
+            public bool HasPlain => PlainText.Length > 0;
 
             public static Item From(JsonElement e) => new Item
             {
@@ -180,7 +219,8 @@ namespace Mixtape.Core
             var best = ranked.FirstOrDefault(i => i.IsSynced);
             if (best != null) return FromItem(best);
             if (ranked.Count > 0 && ranked[0].Instrumental) return new LyricsResult { Kind = LyricsKind.Instrumental, Sure = sure };
-            if (ranked.Any(i => i.HasPlain)) return new LyricsResult { Kind = LyricsKind.PlainOnly, Sure = sure };
+            var plain = ranked.FirstOrDefault(i => i.HasPlain);
+            if (plain != null) return new LyricsResult { Kind = LyricsKind.PlainOnly, Plain = plain.PlainText, Sure = sure };
             return new LyricsResult { Kind = LyricsKind.NotFound, Sure = sure };
         }
 
@@ -196,7 +236,7 @@ namespace Mixtape.Core
                 var lines = Parse(e.Synced);
                 if (lines.Count > 0) return new LyricsResult { Kind = LyricsKind.Synced, Lines = lines };
             }
-            if (e.HasPlain) return new LyricsResult { Kind = LyricsKind.PlainOnly };
+            if (e.HasPlain) return new LyricsResult { Kind = LyricsKind.PlainOnly, Plain = e.PlainText };
             return new LyricsResult { Kind = LyricsKind.NotFound };
         }
 

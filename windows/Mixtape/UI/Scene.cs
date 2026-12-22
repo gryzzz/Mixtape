@@ -851,7 +851,7 @@ namespace Mixtape.UI
         public void RefreshTheme() => OnArtwork();
 
         /// <summary>Thème noir et blanc : la pochette en niveaux de gris.</summary>
-        private static BitmapSource Gray(BitmapSource src)
+        internal static BitmapSource Gray(BitmapSource src)
         {
             if (src == null) return null;
             try
