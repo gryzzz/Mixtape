@@ -274,11 +274,16 @@ namespace Mixtape.UI
             var line = _rows[index];
             var block = AddText(string.IsNullOrWhiteSpace(line.Text) ? "♪" : line.Text);
             block.Opacity = 0.5;
-            block.Cursor = Cursors.Hand;
-            block.MouseEnter += (s, e) => { if (index != _current) Ui.FadeTo(block, 0.8, 0.12); };
+            block.MouseEnter += (s, e) =>
+            {
+                // certaines apps ne savent pas avancer dans la chanson : la ligne n'est alors pas cliquable
+                block.Cursor = _np.Media.CanSeek ? Cursors.Hand : null;
+                if (_np.Media.CanSeek && index != _current) Ui.FadeTo(block, 0.8, 0.12);
+            };
             block.MouseLeave += (s, e) => Ui.FadeTo(block, RowOpacity(index), 0.2);
             block.MouseLeftButtonUp += (s, e) =>
             {
+                if (!_np.Media.CanSeek) return;
                 _np.Media.Seek(LyricsFollow.SeekTo(line, LyricsSync.Shift));
                 SetFollowing(true);
                 SetCurrent(index);
