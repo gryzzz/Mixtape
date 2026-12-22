@@ -122,8 +122,9 @@ namespace Mixtape.UI
                 _np.ArtworkChanged -= ShowArt;
                 _np.LyricsChanged -= ShowLyrics;
                 _np.StateChanged -= ShowState;
-                Remember();
             };
+            // avant la fermeture : après, Windows ne sait plus où était la fenêtre
+            Closing += (o, e) => Remember();
 
             ShowPin();
             OnTrack();
@@ -314,9 +315,11 @@ namespace Mixtape.UI
         private void SetCurrent(int index)
         {
             if (index == _current) return;
+            int from = Math.Max(0, Math.Min(_current, index)), to = Math.Min(_blocks.Count - 1, Math.Max(_current, index));
             _current = index;
             var colors = Themes.Current(_np.SceneColors);
-            for (int i = 0; i < _blocks.Count; i++)
+            // seules les lignes entre l'ancienne et la nouvelle changent d'aspect
+            for (int i = from; i <= to; i++)
             {
                 Ui.FadeTo(_blocks[i], RowOpacity(i), 0.25);
                 _blocks[i].Effect = i == index && !Perf.Light && colors?.Length > 0
