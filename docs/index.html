@@ -3,14 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mixtape · Live lyrics wallpaper for Mac &amp; Windows</title>
-<meta name="description" content="Mixtape turns your desktop into a live lyrics wallpaper: word-by-word synced lyrics, giant 3D artwork, a clock behind the artist and emojis. Spotify, Apple Music and web players. Free, open source, Mac and Windows.">
+<title>Mixtape · Live lyrics on your desktop wallpaper, Mac &amp; Windows</title>
+<meta name="description" content="Free app for Mac and Windows that shows synced lyrics on your desktop wallpaper, word by word, while your music plays. Works with Spotify, Apple Music and web players.">
+<link rel="canonical" href="https://gryzzz.github.io/Mixtape/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mixtape">
 <meta property="og:title" content="Mixtape · Live lyrics wallpaper">
 <meta property="og:description" content="Word-by-word lyrics, giant 3D artwork and a clock behind the artist, right on your desktop. Free for Mac and Windows.">
 <meta property="og:image" content="https://gryzzz.github.io/Mixtape/social-preview.png">
 <meta property="og:url" content="https://gryzzz.github.io/Mixtape/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0a10">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Mixtape","applicationCategory":"MultimediaApplication","operatingSystem":"macOS 14, Windows 10, Windows 11","description":"Synced lyrics on your desktop wallpaper, word by word, while your music plays.","url":"https://gryzzz.github.io/Mixtape/","image":"https://gryzzz.github.io/Mixtape/social-preview.png","license":"https://github.com/gryzzz/Mixtape/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+</script>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <script>
@@ -19,6 +25,11 @@
   try { l = localStorage.getItem('mixtape-lang'); } catch(e) {}
   if (l !== 'fr' && l !== 'en') l = (navigator.language || 'en').toLowerCase().indexOf('fr') === 0 ? 'fr' : 'en';
   document.documentElement.lang = l; document.documentElement.setAttribute('data-lang', l);
+  var ua = navigator.userAgent, os = '';
+  if (/Android|iPhone|iPod|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) os = 'phone';
+  else if (/Windows/.test(ua)) os = 'win';
+  else if (/Macintosh/.test(ua)) os = 'mac';
+  if (os) document.documentElement.setAttribute('data-os', os);
 })();
 </script>
 <style>
@@ -35,6 +46,14 @@ html[data-lang=fr] [data-l=en], html[data-lang=en] [data-l=fr]{display:none!impo
 body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit}
 img,video{display:block;max-width:100%}
+
+/* Un seul bouton : celui de l'ordinateur du visiteur (sans script : les deux) */
+.other,.btn.send{display:none}
+html[data-os=mac] .cta .win, html[data-os=win] .cta .mac, html[data-os=phone] .cta .win, html[data-os=phone] .cta .mac{display:none}
+html[data-os=mac] .other.for-mac, html[data-os=win] .other.for-win, html[data-os=phone] .other.for-phone{display:block}
+html[data-os=phone] .btn.send{display:inline-flex}
+html[data-os=win] .install .mac-card{order:2}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:3px;border-radius:8px}
 
 /* Blurred colored background, like the app */
 .aura{position:fixed;inset:-20vmax;z-index:-1;pointer-events:none;filter:blur(90px) saturate(140%);opacity:.75}
@@ -62,12 +81,13 @@ html[data-lang=fr] .lang [data-set=fr], html[data-lang=en] .lang [data-set=en]{b
 @media (max-width:760px){nav .links{display:none}.lang{margin-left:auto}.gh span{display:none}}
 
 h1,h2,h3{font-family:var(--cond);font-weight:800;font-stretch:condensed;line-height:.95;letter-spacing:-.005em}
-.hero{padding:72px 0 40px;text-align:center}
+.hero{padding:52px 0 40px;text-align:center}
 .eyebrow{display:inline-block;font:700 12px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--glass)}
-.hero h1{font-size:clamp(54px,10.5vw,132px);text-transform:uppercase;margin:22px 0 14px}
+.hero h1{font-size:clamp(46px,8.2vw,108px);text-transform:uppercase;margin:0 0 18px;text-wrap:balance}
 .hero h1 .hl{background:linear-gradient(92deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p.lead{font-size:clamp(17px,2vw,21px);color:var(--muted);max-width:720px;margin:0 auto}
-.cta{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:34px 0 14px}
+.cta{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:28px 0 14px}
+button.btn{cursor:pointer}
 .btn{display:inline-flex;align-items:center;gap:12px;padding:16px 26px;border-radius:16px;text-decoration:none;font:700 17px/1.1 var(--sans);transition:transform .15s ease,box-shadow .15s ease;border:1px solid var(--line)}
 .btn small{display:block;font-weight:500;font-size:12px;opacity:.7;margin-top:3px}
 .btn svg{width:26px;height:26px;flex:none}
@@ -76,10 +96,10 @@ h1,h2,h3{font-family:var(--cond);font-weight:800;font-stretch:condensed;line-hei
 .btn:hover{transform:translateY(-2px);box-shadow:0 16px 50px rgba(255,60,110,.35)}
 .note{font-size:13px;color:var(--muted)}
 
-.demo{margin:46px auto 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03);background:#000;aspect-ratio:16/9;max-width:1100px}
+.demo{margin:34px auto 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03);background:#000;aspect-ratio:16/9;max-width:1100px}
 .demo video{width:100%;height:100%;object-fit:cover}
 
-section{padding:76px 0}
+section{padding:64px 0;scroll-margin-top:40px}
 .sec-head{text-align:center;margin-bottom:38px}
 .sec-head h2{font-size:clamp(38px,5.6vw,64px);text-transform:uppercase}
 .sec-head p{color:var(--muted);margin-top:10px}
@@ -92,22 +112,26 @@ section{padding:76px 0}
 .shots figcaption{position:absolute;left:12px;bottom:12px;font:700 13px/1 var(--sans);padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.55);backdrop-filter:blur(8px)}
 @media (max-width:700px){.shots{grid-template-columns:1fr}}
 
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.features{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
 .card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:24px;backdrop-filter:blur(12px)}
-.card .ico{font-size:28px;line-height:1}
-.card h3{font-size:26px;text-transform:uppercase;margin:12px 0 8px}
+.card h3{font-size:26px;text-transform:uppercase;margin:0 0 10px;line-height:1}
 .card p{color:var(--muted);font-size:15px}
-@media (max-width:900px){.features{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:560px){.features{grid-template-columns:1fr}}
+@media (max-width:700px){.features{grid-template-columns:1fr}}
+.more{display:grid;grid-template-columns:repeat(2,1fr);column-gap:44px;margin-top:34px}
+.more div{border-top:1px solid var(--line);padding:15px 0}
+.more dt{font-weight:700}
+.more dd{color:var(--muted);font-size:15px}
+@media (max-width:700px){.more{grid-template-columns:1fr}}
 
 .services{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 .chip{padding:12px 18px;border-radius:999px;border:1px solid var(--line);background:var(--glass);font-weight:600}
+.chip b{font-weight:600}
 .chip span{color:var(--muted);font-weight:500;font-size:13px;margin-left:6px}
 .services-note{text-align:center;color:var(--muted);font-size:14px;margin-top:18px;max-width:760px;margin-left:auto;margin-right:auto}
 
 .install{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .install .card h3{display:flex;align-items:center;gap:10px}
-.code{position:relative;margin:14px 0 10px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:12px;padding:16px 92px 16px 16px;font:14px/1.5 var(--mono);overflow-x:auto;white-space:nowrap}
+.code{position:relative;margin:14px 0 10px;background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:12px;padding:16px;font:14px/1.5 var(--mono);overflow:hidden;white-space:nowrap}
 .copy{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:var(--fg);color:#111;border:0;border-radius:8px;padding:8px 12px;font:700 12px/1 var(--sans);cursor:pointer}
 .install ol{padding-left:20px;color:var(--muted);font-size:15px}
 .install li{margin:4px 0}
@@ -130,7 +154,7 @@ footer a{color:var(--fg)}
 kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:rgba(255,255,255,.06)}
 .install > .card{min-width:0}
 .install .code{min-width:0;margin-bottom:14px}
-.install .code code{min-width:0;overflow-x:auto}
+.install .code code{display:block;margin-right:82px;overflow-x:auto;scrollbar-width:none}
 </style>
 </head>
 <body>
@@ -149,7 +173,7 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
     <div class="lang" role="group" aria-label="Language / Langue">
       <button type="button" data-set="fr">FR</button><button type="button" data-set="en">EN</button>
     </div>
-    <a class="gh" href="https://github.com/gryzzz/mixtape" aria-label="GitHub">
+    <a class="gh" href="https://github.com/gryzzz/Mixtape" aria-label="GitHub">
       <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>GitHub</span>
     </a>
@@ -158,27 +182,28 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
 
 <main id="top">
   <header class="hero wrap">
-    <span class="eyebrow"><span data-l="en">Free · Open source · Mac &amp; Windows (beta)</span><span data-l="fr">Gratuit · Open source · Mac et Windows (bêta)</span></span>
-    <h1><span data-l="en">Your desktop<br><span class="hl">sings along</span></span><span data-l="fr">Ton bureau<br><span class="hl">chante avec toi</span></span></h1>
-    <p class="lead">
-      <span data-l="en">Mixtape turns your wallpaper and screen saver into a live lyrics show: words light up one by one, the artwork floats in 3D, the clock hides behind the artist and emojis pop out with the lyrics.</span>
-      <span data-l="fr">Mixtape transforme ton fond d'écran et ton économiseur en spectacle de paroles : les mots s'allument un par un, la pochette flotte en 3D, l'horloge passe derrière l'artiste et des emojis surgissent avec les paroles.</span>
-    </p>
+    <h1><span data-l="en">Live lyrics<br><span class="hl">on your desktop</span></span><span data-l="fr">Les paroles<br><span class="hl">sur ton bureau</span></span></h1>
+    <p class="lead"><span data-l="en">Play a song: your wallpaper takes the colors of the cover and the lyrics land word by word, in time.</span><span data-l="fr">Lance un son : ton fond d'écran prend les couleurs de la pochette et les paroles tombent mot par mot, en rythme.</span></p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Mac.dmg">
+      <a class="btn primary mac" href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Mac.dmg">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.74c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.89 1.15 9.15.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.39-.92-2.41-3.65zM14.1 5.98c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.09 1.75-.96 2.79 1.02.08 2.05-.52 2.68-1.27z"/></svg>
-        <span><span data-l="en">Download for Mac</span><span data-l="fr">Télécharger pour Mac</span><small>macOS 14+ · .dmg</small></span>
+        <span><span data-l="en">Download for Mac</span><span data-l="fr">Télécharger pour Mac</span><small>macOS 14+ · 5 MB</small></span>
       </a>
-      <a class="btn ghost" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Windows-Setup.exe">
+      <a class="btn primary win" href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Windows-Setup.exe">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3v-6zm0 13l7.5 1v-7H3v6zm8.5 1.1L21 21v-8.5h-9.5v7.1zm0-15.2v7.1H21V3l-9.5 1.4z"/></svg>
-        <span><span data-l="en">Download for Windows</span><span data-l="fr">Télécharger pour Windows</span><small><span data-l="en">Windows 10 / 11 · beta</span><span data-l="fr">Windows 10 / 11 · bêta</span></small></span>
+        <span><span data-l="en">Download for Windows</span><span data-l="fr">Télécharger pour Windows</span><small><span data-l="en">Windows 10 / 11 · beta · 64 MB</span><span data-l="fr">Windows 10 / 11 · bêta · 64 Mo</span></small></span>
       </a>
+      <button class="btn primary send" type="button"><span><span data-l="en">Send the link to my computer</span><span data-l="fr">Envoyer le lien à mon ordinateur</span></span></button>
     </div>
-    <p class="note"><span data-l="en">Works with Spotify, Apple Music and web players. No account needed for the wallpaper.</span><span data-l="fr">Marche avec Spotify, Apple Music et les lecteurs web. Aucun compte requis pour le fond d'écran.</span></p>
+    <p class="note other for-mac"><span data-l="en">On Windows? <a href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Windows-Setup.exe">Download the Windows version</a> (beta).</span><span data-l="fr">Sur Windows ? <a href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Windows-Setup.exe">Télécharge la version Windows</a> (bêta).</span></p>
+    <p class="note other for-win"><span data-l="en">On a Mac? <a href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Mac.dmg">Download the Mac version</a>.</span><span data-l="fr">Sur Mac ? <a href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Mac.dmg">Télécharge la version Mac</a>.</span></p>
+    <p class="note other for-phone"><span data-l="en">Mixtape is for Mac (macOS 14+) and Windows 10 / 11 computers.</span><span data-l="fr">Mixtape marche sur les ordinateurs Mac (macOS 14+) et Windows 10 / 11.</span></p>
+    <p class="note"><span data-l="en">Free, open source, no account needed. Spotify, Apple Music, YouTube Music, Deezer and more.</span><span data-l="fr">Gratuit, open source, sans compte. Spotify, Apple Music, YouTube Music, Deezer et d'autres.</span></p>
 
     <div class="demo">
       <video src="demo-real.mp4" poster="vraies/horloge-drake.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Mixtape demo: real screen recording on a Mac"></video>
     </div>
+    <p class="note" style="margin-top:12px"><span data-l="en">Real screen recording on a Mac.</span><span data-l="fr">Vrai enregistrement d'écran sur un Mac.</span></p>
   </header>
 
   <section id="screens">
@@ -192,7 +217,7 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
         <figure><img src="vraies/horloge-jackboys.jpg" width="1600" height="900" loading="lazy" alt="Full-screen artwork with the lyrics"><figcaption><span data-l="en">Artwork as wallpaper</span><span data-l="fr">La pochette en fond d'écran</span></figcaption></figure>
         <figure><img src="vraies/horloge-alicia-keys.jpg" width="1600" height="900" loading="lazy" alt="Mini player in the menu bar"><figcaption><span data-l="en">Menu bar mini player</span><span data-l="fr">Mini-lecteur dans la barre des menus</span></figcaption></figure>
         <figure><img src="vraies/emoji-werenoi.jpg" width="1600" height="900" loading="lazy" alt="Emoji next to a word of the lyrics"><figcaption><span data-l="en">Emojis with the lyrics</span><span data-l="fr">Emojis avec les paroles</span></figcaption></figure>
-        <figure><img src="vraies/file-mary-j-blige.jpg" width="1600" height="900" loading="lazy" alt="Up next queue and 3D artwork"><figcaption><span data-l="en">Up next queue</span><span data-l="fr">File « À suivre »</span></figcaption></figure>
+        <figure><img src="vraies/file-mary-j-blige.jpg" width="1600" height="900" loading="lazy" alt="Up next queue and 3D artwork"><figcaption><span data-l="en">Up next queue</span><span data-l="fr">File « À suivre »</span></figcaption></figure>
       </div>
     </div>
   </section>
@@ -200,24 +225,26 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
   <section id="features">
     <div class="wrap">
       <div class="sec-head">
-        <h2><span data-l="en">What it does</span><span data-l="fr">Ce qu'il fait</span></h2>
+        <h2><span data-l="en">What it does</span><span data-l="fr">Ce que ça fait</span></h2>
       </div>
       <div class="features">
-        <div class="card"><div class="ico">🎤</div><h3><span data-l="en">Word-by-word lyrics</span><span data-l="fr">Paroles mot par mot</span></h3><p><span data-l="en">Six styles: giant words, karaoke, minimal, wave, typewriter or rap video. Synced on the beat, with Bluetooth delay compensated.</span><span data-l="fr">Six styles : mots géants, karaoké, discret, vague, machine à écrire ou clip de rap. Synchronisées sur le temps, avec le retard Bluetooth compensé.</span></p></div>
-        <div class="card"><div class="ico">📜</div><h3><span data-l="en">All the lyrics</span><span data-l="fr">Toutes les paroles</span></h3><p><span data-l="en">The whole song in a small window that stays on top while you work. Click a line and the song jumps there.</span><span data-l="fr">La chanson entière dans une petite fenêtre qui reste par-dessus les autres pendant que tu travailles. Clique sur une ligne, la chanson y saute.</span></p></div>
-        <div class="card"><div class="ico">📊</div><h3><span data-l="en">Your recap</span><span data-l="fr">Ta rétro</span></h3><p><span data-l="en">Your week, month or year in music, as an image to share. Counted on your computer, never sent anywhere.</span><span data-l="fr">Ta semaine, ton mois ou ton année en musique, en une image à partager. Tout est compté sur ton ordinateur, rien n'est envoyé.</span></p></div>
-        <div class="card"><div class="ico">🕰️</div><h3><span data-l="en">Clock behind the artist</span><span data-l="fr">Horloge derrière l'artiste</span></h3><p><span data-l="en">The artist is cut out of the artwork and the big clock slides behind them, like a magazine cover.</span><span data-l="fr">L'artiste est détouré de la pochette et la grande horloge passe derrière, comme une couverture de magazine.</span></p></div>
-        <div class="card"><div class="ico">💿</div><h3><span data-l="en">3D artwork</span><span data-l="fr">Pochette en 3D</span></h3><p><span data-l="en">HD artwork that floats in 3D and a glow that pulses to the tempo. No screen or audio recording.</span><span data-l="fr">Pochette HD qui flotte en 3D et halo qui bat au tempo. Sans enregistrer l'écran ni le son.</span></p></div>
-        <div class="card"><div class="ico">🔥</div><h3><span data-l="en">Emojis</span><span data-l="fr">Emojis</span></h3><p><span data-l="en">Thousands of words in French, English and Dutch trigger an emoji. One doesn't fit? Remove it from the right-click menu.</span><span data-l="fr">Des milliers de mots en français, anglais et néerlandais font surgir un emoji. Un emoji ne colle pas ? Retire-le par le menu du clic droit.</span></p></div>
-        <div class="card"><div class="ico">🎨</div><h3><span data-l="en">Color themes</span><span data-l="fr">Thèmes de couleur</span></h3><p><span data-l="en">Colors from the artwork, neon, black &amp; white, or your own color.</span><span data-l="fr">Couleurs de la pochette, néon, noir et blanc, ou ta propre couleur.</span></p></div>
-        <div class="card"><div class="ico">🌙</div><h3><span data-l="en">Screen saver &amp; mini player</span><span data-l="fr">Économiseur et mini-lecteur</span></h3><p><span data-l="en">Same look as a screen saver, plus a mini player in the menu bar or system tray.</span><span data-l="fr">Le même style en économiseur d'écran, plus un mini-lecteur dans la barre des menus ou la zone de notification.</span></p></div>
-        <div class="card"><div class="ico">🔎</div><h3><span data-l="en">Search everything</span><span data-l="fr">Recherche partout</span></h3><p><span data-l="en"><kbd>⌥ Space</kbd> / <kbd>Alt Space</kbd>: play songs, albums, artists and playlists, add to queue, ❤️ like (Spotify).</span><span data-l="fr"><kbd>⌥ Espace</kbd> / <kbd>Alt Espace</kbd> : lance titres, albums, artistes et playlists, ajoute à la file, ❤️ (Spotify).</span></p></div>
-        <div class="card"><div class="ico">🖥️</div><h3><span data-l="en">Full screen</span><span data-l="fr">Plein écran</span></h3><p><span data-l="en">One shortcut covers everything, menu bar, Dock and taskbar included.</span><span data-l="fr">Un raccourci et tout est couvert, barre des menus, Dock et barre des tâches compris.</span></p></div>
-        <div class="card"><div class="ico">🎬</div><h3><span data-l="en">Music video background</span><span data-l="fr">Clip en fond</span></h3><p><span data-l="en">When the song has one, the official 30-second preview plays behind the lyrics, muted.</span><span data-l="fr">Quand le morceau en a un, l'extrait officiel de 30 secondes passe derrière les paroles, sans le son.</span></p></div>
-        <div class="card"><div class="ico">🌍</div><h3><span data-l="en">Country flags</span><span data-l="fr">Drapeaux des pays</span></h3><p><span data-l="en">A country, a city or a dialing code in the lyrics brings up its flag: Casablanca or 212 → 🇲🇦.</span><span data-l="fr">Un pays, une ville ou un indicatif dans les paroles fait surgir son drapeau : Casablanca ou 212 → 🇲🇦.</span></p></div>
-        <div class="card"><div class="ico">📲</div><h3><span data-l="en">Share this moment</span><span data-l="fr">Partager ce moment</span></h3><p><span data-l="en">One click makes a story-sized image with the artwork and the current line.</span><span data-l="fr">Un clic crée une image au format story avec la pochette et la ligne en cours.</span></p></div>
-        <div class="card"><div class="ico">🔋</div><h3><span data-l="en">Battery friendly</span><span data-l="fr">Économe en batterie</span></h3><p><span data-l="en">Animations run on the GPU and pause when nobody can see them.</span><span data-l="fr">Animations sur le GPU, en pause quand personne ne les voit.</span></p></div>
+        <div class="card"><h3><span data-l="en">Word-by-word lyrics</span><span data-l="fr">Paroles mot par mot</span></h3><p><span data-l="en">Six styles: giant words, karaoke, minimal, wave, typewriter or rap video. Synced on the beat, with Bluetooth delay compensated.</span><span data-l="fr">Six styles : mots géants, karaoké, discret, vague, machine à écrire ou clip de rap. Synchronisées sur le temps, avec le retard Bluetooth compensé.</span></p></div>
+        <div class="card"><h3><span data-l="en">All the lyrics</span><span data-l="fr">Toutes les paroles</span></h3><p><span data-l="en">The whole song in a small window that stays on top while you work. Click a line and the song jumps there.</span><span data-l="fr">La chanson entière dans une petite fenêtre qui reste par-dessus les autres pendant que tu travailles. Clique sur une ligne, la chanson y saute.</span></p></div>
+        <div class="card"><h3><span data-l="en">Clock behind the artist</span><span data-l="fr">Horloge derrière l'artiste</span></h3><p><span data-l="en">The artist is cut out of the artwork and the big clock slides behind them, like a magazine cover.</span><span data-l="fr">L'artiste est détouré de la pochette et la grande horloge passe derrière, comme une couverture de magazine.</span></p></div>
+        <div class="card"><h3><span data-l="en">Your recap</span><span data-l="fr">Ta rétro</span></h3><p><span data-l="en">Your week, month or year in music, as an image to share. Counted on your computer, never sent anywhere.</span><span data-l="fr">Ta semaine, ton mois ou ton année en musique, en une image à partager. Tout est compté sur ton ordinateur, rien n'est envoyé.</span></p></div>
       </div>
+      <dl class="more">
+        <div><dt><span data-l="en">3D artwork</span><span data-l="fr">Pochette en 3D</span></dt><dd><span data-l="en">HD artwork that floats in 3D and a glow that pulses to the tempo. No screen or audio recording.</span><span data-l="fr">Pochette HD qui flotte en 3D et halo qui bat au tempo. Sans enregistrer l'écran ni le son.</span></dd></div>
+        <div><dt><span data-l="en">Emojis</span><span data-l="fr">Emojis</span></dt><dd><span data-l="en">Thousands of words in French, English and Dutch trigger an emoji. One doesn't fit? Remove it from the right-click menu.</span><span data-l="fr">Des milliers de mots en français, anglais et néerlandais font surgir un emoji. Un emoji ne colle pas ? Retire-le par le menu du clic droit.</span></dd></div>
+        <div><dt><span data-l="en">Color themes</span><span data-l="fr">Thèmes de couleur</span></dt><dd><span data-l="en">Colors from the artwork, neon, black &amp; white, or your own color.</span><span data-l="fr">Couleurs de la pochette, néon, noir et blanc, ou ta propre couleur.</span></dd></div>
+        <div><dt><span data-l="en">Screen saver &amp; mini player</span><span data-l="fr">Économiseur et mini-lecteur</span></dt><dd><span data-l="en">Same look as a screen saver, plus a mini player in the menu bar or system tray.</span><span data-l="fr">Le même style en économiseur d'écran, plus un mini-lecteur dans la barre des menus ou la zone de notification.</span></dd></div>
+        <div><dt><span data-l="en">Search everything</span><span data-l="fr">Recherche partout</span></dt><dd><span data-l="en"><kbd>⌥ Space</kbd> / <kbd>Alt Space</kbd>: play songs, albums, artists and playlists, add to queue, ❤️ like (Spotify).</span><span data-l="fr"><kbd>⌥ Espace</kbd> / <kbd>Alt Espace</kbd> : lance titres, albums, artistes et playlists, ajoute à la file, ❤️ (Spotify).</span></dd></div>
+        <div><dt><span data-l="en">Full screen</span><span data-l="fr">Plein écran</span></dt><dd><span data-l="en">One shortcut covers everything, menu bar, Dock and taskbar included.</span><span data-l="fr">Un raccourci et tout est couvert, barre des menus, Dock et barre des tâches compris.</span></dd></div>
+        <div><dt><span data-l="en">Music video background</span><span data-l="fr">Clip en fond</span></dt><dd><span data-l="en">When the song has one, the official 30-second preview plays behind the lyrics, muted.</span><span data-l="fr">Quand le morceau en a un, l'extrait officiel de 30 secondes passe derrière les paroles, sans le son.</span></dd></div>
+        <div><dt><span data-l="en">Country flags</span><span data-l="fr">Drapeaux des pays</span></dt><dd><span data-l="en">A country, a city or a dialing code in the lyrics brings up its flag: Casablanca or 212 → 🇲🇦.</span><span data-l="fr">Un pays, une ville ou un indicatif dans les paroles fait surgir son drapeau : Casablanca ou 212 → 🇲🇦.</span></dd></div>
+        <div><dt><span data-l="en">Share this moment</span><span data-l="fr">Partager ce moment</span></dt><dd><span data-l="en">One click makes a story-sized image with the artwork and the current line.</span><span data-l="fr">Un clic crée une image au format story avec la pochette et la ligne en cours.</span></dd></div>
+        <div><dt><span data-l="en">Battery friendly</span><span data-l="fr">Économe en batterie</span></dt><dd><span data-l="en">Animations run on the GPU and pause when nobody can see them.</span><span data-l="fr">Animations sur le GPU, en pause quand personne ne les voit.</span></dd></div>
+      </dl>
     </div>
   </section>
 
@@ -234,7 +261,7 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
         <div class="chip">TIDAL <span data-l="en">web · Windows app</span><span data-l="fr">web · app Windows</span></div>
         <div class="chip">Amazon Music <span data-l="en">web · Windows app</span><span data-l="fr">web · app Windows</span></div>
         <div class="chip">SoundCloud <span>web</span></div>
-        <div class="chip"><span data-l="en">VLC &amp; other players</span><span data-l="fr">VLC et autres lecteurs</span> <span>Windows</span></div>
+        <div class="chip"><b data-l="en">VLC &amp; other players</b><b data-l="fr">VLC et autres lecteurs</b> <span>Windows</span></div>
       </div>
       <p class="services-note">
         <span data-l="en">Automatic mode follows whatever is playing, Spotify first. Search, queue and ❤️ need Spotify. On Mac, web players work in Safari, Chrome, Edge and Brave.</span>
@@ -249,17 +276,17 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
         <h2><span data-l="en">Install</span><span data-l="fr">Installer</span></h2>
       </div>
       <div class="install">
-        <div class="card">
+        <div class="card mac-card">
           <h3>macOS <span class="note" style="font-family:var(--sans);font-weight:500;text-transform:none">14 Sonoma+</span></h3>
-          <p class="note"><span data-l="en">Easiest: paste this in Terminal. No "unverified developer" warning, and it also updates.</span><span data-l="fr">Le plus simple : colle ceci dans le Terminal. Pas d'alerte « développeur non vérifié », et ça sert aussi aux mises à jour.</span></p>
+          <p class="note"><span data-l="en">Easiest: paste this in Terminal. No "unverified developer" warning, and it also updates.</span><span data-l="fr">Le plus simple : colle ceci dans le Terminal. Pas d'alerte « développeur non vérifié », et ça sert aussi aux mises à jour.</span></p>
           <div class="code"><code id="cmd">curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash</code><button class="copy" type="button" data-copy="cmd"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
           <ol>
             <li><span data-l="en">Or download the .dmg and drag Mixtape into Applications.</span><span data-l="fr">Ou télécharge le .dmg et glisse Mixtape dans Applications.</span></li>
             <li><span data-l="en">If macOS blocks it: System Settings › Privacy &amp; Security › Open Anyway (once).</span><span data-l="fr">Si macOS bloque : Réglages Système › Confidentialité et sécurité › Ouvrir quand même (une seule fois).</span></li>
           </ol>
           <p class="note"><span data-l="en">With Homebrew:</span><span data-l="fr">Avec Homebrew :</span></p>
-          <div class="code"><code id="brew">brew tap gryzzz/mixtape https://github.com/gryzzz/mixtape &amp;&amp; brew install --cask mixtape</code><button class="copy" type="button" data-copy="brew"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
-          <a class="btn ghost" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Mac.dmg"><span data-l="en">Download .dmg</span><span data-l="fr">Télécharger le .dmg</span></a>
+          <div class="code"><code id="brew">brew tap gryzzz/mixtape https://github.com/gryzzz/Mixtape &amp;&amp; brew install --cask mixtape</code><button class="copy" type="button" data-copy="brew"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
+          <a class="btn ghost" href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Mac.dmg"><span data-l="en">Download .dmg</span><span data-l="fr">Télécharger le .dmg</span></a>
         </div>
         <div class="card">
           <h3>Windows <span class="note" style="font-family:var(--sans);font-weight:500;text-transform:none">10 / 11 · <span data-l="en">beta, testers welcome</span><span data-l="fr">bêta, testeurs bienvenus</span></span></h3>
@@ -270,8 +297,8 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
           </ol>
           <p class="note"><span data-l="en">Windows may warn you: Mixtape has no digital signature yet, so its publisher is unknown. If the file comes from this page: … › Keep, then More info › Run anyway.</span><span data-l="fr">Windows peut t'avertir : Mixtape n'a pas encore de signature numérique, son éditeur est donc inconnu. Si le fichier vient bien de cette page : … › Conserver, puis Informations complémentaires › Exécuter quand même.</span></p>
           <p class="note"><span data-l="en">With Scoop:</span><span data-l="fr">Avec Scoop :</span></p>
-          <div class="code"><code id="scoop">scoop bucket add mixtape https://github.com/gryzzz/mixtape; scoop install mixtape</code><button class="copy" type="button" data-copy="scoop"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
-          <a class="btn ghost" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Windows-Setup.exe"><span data-l="en">Download .exe</span><span data-l="fr">Télécharger le .exe</span></a>
+          <div class="code"><code id="scoop">scoop bucket add mixtape https://github.com/gryzzz/Mixtape; scoop install mixtape</code><button class="copy" type="button" data-copy="scoop"><span data-l="en">Copy</span><span data-l="fr">Copier</span></button></div>
+          <a class="btn ghost" href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Windows-Setup.exe"><span data-l="en">Download .exe</span><span data-l="fr">Télécharger le .exe</span></a>
         </div>
       </div>
     </div>
@@ -287,6 +314,8 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
         <details><summary><span data-l="en">Does it record my screen or my audio?</span><span data-l="fr">Est-ce qu'il enregistre mon écran ou mon son ?</span></summary><p><span data-l="en">No. The beat comes from the song's tempo, not from listening to your audio.</span><span data-l="fr">Non. Le rythme vient du tempo du morceau, pas de l'écoute de ton son.</span></p></details>
         <details><summary><span data-l="en">Lyrics a bit early or late on one song?</span><span data-l="fr">Paroles un peu en avance ou en retard sur un morceau ?</span></summary><p><span data-l="en">Press ⌃⌥⌘ ← / → on Mac or Ctrl + Alt + Shift + ← / → on Windows while it plays. The shift is saved for that song.</span><span data-l="fr">Appuie sur ⌃⌥⌘ ← / → sur Mac ou Ctrl + Alt + Shift + ← / → sur Windows pendant la lecture. Le décalage est gardé pour ce morceau.</span></p></details>
         <details><summary><span data-l="en">Does it slow down my computer?</span><span data-l="fr">Ça ralentit mon ordinateur ?</span></summary><p><span data-l="en">Animations run on the GPU and pause automatically when the desktop is hidden, an app is full screen or the music has been paused for a while.</span><span data-l="fr">Les animations tournent sur le GPU et se mettent en pause quand le bureau est caché, qu'une app est en plein écran ou que la musique est en pause depuis un moment.</span></p></details>
+        <details><summary><span data-l="en">What does Mixtape know about me?</span><span data-l="fr">Que sait Mixtape sur moi ?</span></summary><p><span data-l="en">There is no account, no ads and no tracking. To find lyrics and covers, it sends the song title and artist to public services. Your recap stays on your computer. <a href="confidentialite.html">Read the privacy page</a>.</span><span data-l="fr">Pas de compte, pas de pub, pas de pistage. Pour trouver les paroles et les pochettes, l'app envoie le titre et l'artiste à des services publics. Ta rétro reste sur ton ordinateur. <a href="confidentialite.html">Lire la page confidentialité</a>.</span></p></details>
+        <details><summary><span data-l="en">Something is not working?</span><span data-l="fr">Quelque chose ne marche pas ?</span></summary><p><span data-l="en">Most problems have a quick fix on the <a href="aide.html">help page</a>.</span><span data-l="fr">La plupart des problèmes se règlent vite avec la <a href="aide.html">page d'aide</a>.</span></p></details>
       </div>
     </div>
   </section>
@@ -295,17 +324,20 @@ kbd{font:600 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
     <div class="wrap">
       <h2><span data-l="en">Put your music<br>on the wall</span><span data-l="fr">Mets ta musique<br>au mur</span></h2>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Mac.dmg"><span data-l="en">Download for Mac</span><span data-l="fr">Télécharger pour Mac</span></a>
-        <a class="btn ghost" href="https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Windows-Setup.exe"><span data-l="en">Download for Windows</span><span data-l="fr">Télécharger pour Windows</span></a>
+        <a class="btn primary mac" href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Mac.dmg"><span data-l="en">Download for Mac</span><span data-l="fr">Télécharger pour Mac</span></a>
+        <a class="btn primary win" href="https://github.com/gryzzz/Mixtape/releases/latest/download/Mixtape-Windows-Setup.exe"><span data-l="en">Download for Windows</span><span data-l="fr">Télécharger pour Windows</span></a>
+        <button class="btn primary send" type="button"><span><span data-l="en">Send the link to my computer</span><span data-l="fr">Envoyer le lien à mon ordinateur</span></span></button>
       </div>
-      <p class="note"><a href="https://github.com/gryzzz/mixtape"><span data-l="en">★ Star it on GitHub</span><span data-l="fr">★ Une étoile sur GitHub</span></a> · <a href="https://github.com/gryzzz/mixtape/releases"><span data-l="en">All releases</span><span data-l="fr">Toutes les versions</span></a></p>
+      <p class="note"><a href="https://github.com/gryzzz/Mixtape"><span data-l="en">★ Star it on GitHub</span><span data-l="fr">★ Une étoile sur GitHub</span></a> · <a href="https://github.com/gryzzz/Mixtape/releases"><span data-l="en">All releases</span><span data-l="fr">Toutes les versions</span></a></p>
+      <!-- Dons : mettre le vrai lien dans href, puis enlever « hidden ». -->
+      <p class="note" id="soutenir" hidden><a href="#"><span data-l="en">Support Mixtape</span><span data-l="fr">Soutenir Mixtape</span></a></p>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>© Mixtape · <a href="https://github.com/gryzzz/mixtape/blob/main/LICENSE"><span data-l="en">MIT License</span><span data-l="fr">Licence MIT</span></a> · <a href="https://github.com/gryzzz/mixtape">GitHub</a></span>
+    <span>© Mixtape · <a href="https://github.com/gryzzz/Mixtape/blob/main/LICENSE"><span data-l="en">MIT License</span><span data-l="fr">Licence MIT</span></a> · <a href="https://github.com/gryzzz/Mixtape">GitHub</a> · <a href="confidentialite.html"><span data-l="en">Privacy</span><span data-l="fr">Confidentialité</span></a> · <a href="aide.html"><span data-l="en">Help</span><span data-l="fr">Aide</span></a></span>
     <span><span data-l="en">Lyrics: LRCLIB · Not affiliated with Spotify or Apple. Spotify is a trademark of Spotify AB.</span><span data-l="fr">Paroles : LRCLIB · Non affilié à Spotify ni à Apple. Spotify est une marque de Spotify AB.</span></span>
   </div>
 </footer>
@@ -318,6 +350,21 @@ document.querySelectorAll('.lang button').forEach(function(b){
     try { localStorage.setItem('mixtape-lang', l); } catch(e) {}
   });
 });
+// Sur téléphone : partager le lien (ou le copier)
+document.querySelectorAll('.send').forEach(function(b){
+  b.addEventListener('click', function(){
+    var url = 'https://gryzzz.github.io/Mixtape/';
+    if (navigator.share) { navigator.share({ title: 'Mixtape', url: url }).catch(function(){}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function(){
+      var o = b.innerHTML; b.textContent = document.documentElement.lang === 'fr' ? 'Lien copié ✓' : 'Link copied ✓';
+      setTimeout(function(){ b.innerHTML = o; }, 1800);
+    }, function(){});
+  });
+});
+// Mouvement réduit : la vidéo attend un clic
+if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  var v = document.querySelector('.demo video'); v.removeAttribute('autoplay'); v.pause(); v.controls = true;
+}
 document.querySelectorAll('[data-copy]').forEach(function(b){
   b.addEventListener('click', function(){
     var t = document.getElementById(b.getAttribute('data-copy')).textContent;

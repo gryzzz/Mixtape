@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://gryzzz.github.io/Mixtape/sitemap.xml

@@ -3,7 +3,7 @@
 <h1 align="center">Mixtape</h1>
 
 <p align="center"><b>Turn your desktop into a live lyrics wallpaper.</b><br>
-Lyrics land word by word, emojis pop out, the glow pulses to the beat.<br>
+Play a song: the wallpaper takes the colors of the cover and the lyrics land word by word.<br>
 For Spotify, Apple Music and web players. Free and open source.</p>
 
 <p align="center">
@@ -19,6 +19,8 @@ For Spotify, Apple Music and web players. Free and open source.</p>
 <a href="#supported-music-services">Music services</a> ·
 <a href="#faq">FAQ</a> ·
 <a href="https://gryzzz.github.io/Mixtape/">Website</a> ·
+<a href="https://gryzzz.github.io/Mixtape/aide.html">Help</a> ·
+<a href="https://gryzzz.github.io/Mixtape/confidentialite.html">Privacy</a> ·
 <a href="README.fr.md">Français</a>
 </p>
 
@@ -160,7 +162,7 @@ No for the wallpaper, lyrics, glow, controls and screen saver. Search, playlists
 From [LRCLIB](https://lrclib.net), a free and open lyrics database. If a song has no synced lyrics, Mixtape shows the title in big letters instead.
 
 **Does it record my screen or my audio?**
-No. The beat comes from the song's tempo (public [Deezer](https://developers.deezer.com) API), not from listening to your audio.
+No. There is also no account, no ads and no tracking: the [privacy page](https://gryzzz.github.io/Mixtape/confidentialite.html) lists every service the app contacts. The beat comes from the song's tempo (public [Deezer](https://developers.deezer.com) API), not from listening to your audio.
 
 **The wallpaper doesn't show up on Windows?**
 Open Mixtape again (desktop or Start menu): the mini-player opens and the wallpaper is put back in place. If that's not enough, open an issue with the file `%APPDATA%\Mixtape\journal.txt` (nothing personal in it).

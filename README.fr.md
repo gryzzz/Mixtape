@@ -3,7 +3,7 @@
 <h1 align="center">Mixtape</h1>
 
 <p align="center"><b>Ton bureau affiche les paroles en direct.</b><br>
-Les mots tombent un par un, les emojis jaillissent, le halo suit le rythme.<br>
+Lance un son : le fond d'écran prend les couleurs de la pochette et les paroles tombent mot par mot.<br>
 Pour Spotify, Apple Music et les lecteurs web. Gratuit et open source.</p>
 
 <p align="center">
@@ -17,6 +17,8 @@ Pour Spotify, Apple Music et les lecteurs web. Gratuit et open source.</p>
 <a href="#installer">Installer</a> ·
 <a href="#ce-que-ça-fait">Ce que ça fait</a> ·
 <a href="https://gryzzz.github.io/Mixtape/">Site web</a> ·
+<a href="https://gryzzz.github.io/Mixtape/aide.html">Aide</a> ·
+<a href="https://gryzzz.github.io/Mixtape/confidentialite.html">Confidentialité</a> ·
 <a href="README.md">English</a>
 </p>
 

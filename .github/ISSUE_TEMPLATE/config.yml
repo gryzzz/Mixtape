@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Help / Aide
+    url: https://gryzzz.github.io/Mixtape/aide.html
+    about: Quick fixes for the most common problems / Les problèmes les plus fréquents
