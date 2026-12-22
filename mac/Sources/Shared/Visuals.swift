@@ -219,12 +219,14 @@ struct FloatingCover: NSViewRepresentable {
     func makeNSView(context: Context) -> FloatingCoverView {
         let view = FloatingCoverView(frame: .zero)
         view.set(image: image)
+        view.showsCard = image != nil
         driver?.cover = view
         return view
     }
 
     func updateNSView(_ view: FloatingCoverView, context: Context) {
         view.set(image: image)
+        view.showsCard = image != nil
         driver?.cover = view
     }
 }
@@ -235,6 +237,11 @@ final class FloatingCoverView: NSView {
     private let card = CALayer()
     private var currentImage: CGImage?
     private var lastSize: CGSize = .zero
+
+    /// Sans pochette, rien : ni cadre ni ombre (sinon un cadre vide se posait sur l'artiste).
+    var showsCard = true {
+        didSet { if showsCard != oldValue { bounce.isHidden = !showsCard } }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -570,7 +577,7 @@ struct StackedLyricsView: View, Equatable {
                 .foregroundStyle(.white.opacity(0.38))
                 .lineLimit(1)
                 .id("next-\(data.index)")
-                .transition(.opacity)
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
         }
         .multilineTextAlignment(.center)
         .compositingGroup()
@@ -878,7 +885,8 @@ struct MinimalLyricsView: View, Equatable {
             }
         }
         .id(index)
-        .transition(.opacity.combined(with: .offset(y: 10 * scale)))
+        // l'ancienne ligne part tout de suite : les deux ne se mélangent pas
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10 * scale)), removal: .opacity.animation(.easeOut(duration: 0.08))))
         .animation(.easeOut(duration: 0.3), value: index)
         .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
     }
@@ -1024,7 +1032,7 @@ struct TypewriterLyricsView: View, Equatable {
             .background(RoundedRectangle(cornerRadius: 14 * scale).fill(Color.black.opacity(0.28)))
             .shadow(color: .black.opacity(0.4), radius: 10, y: 3)
             .id(index)
-            .transition(.opacity)
+            .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
             .animation(.easeOut(duration: 0.25), value: index)
     }
 }
@@ -1068,7 +1076,7 @@ struct RapLyricsView: View, Equatable {
         .shadow(color: .black.opacity(0.75), radius: 0, x: 4 * scale, y: 6 * scale)
         .shadow(color: .black.opacity(0.35), radius: 16, y: 4)
         .id(key)
-        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+        .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.08))))
         .animation(.easeOut(duration: 0.12), value: key)
     }
 }
