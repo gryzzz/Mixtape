@@ -269,7 +269,12 @@ extension AppModel {
                                  accent: palette.first ?? .white,
                                  blurred: shownArt.blurred, sharp: shownArt.sharp ?? thumb)
 
-        let renderer = ImageRenderer(content: ShareCard(moment: moment))
+        publish(ShareCard(moment: moment), name: ShareFile.name(title: track.name, artist: track.primaryArtist))
+    }
+
+    /// Fabrique l'image d'une carte 1080 × 1920 : enregistrée, copiée, puis menu de partage.
+    func publish(_ card: some View, name: String) {
+        let renderer = ImageRenderer(content: card)
         renderer.scale = 1
         renderer.proposedSize = ProposedViewSize(ShareCard.size)
         guard let cg = renderer.cgImage,
@@ -285,7 +290,6 @@ extension AppModel {
         pb.writeObjects([image])
         pb.setData(png, forType: .png)
 
-        let name = ShareFile.name(title: track.name, artist: track.primaryArtist)
         let fm = FileManager.default
         let folders: [URL?] = [fm.urls(for: .picturesDirectory, in: .userDomainMask).first?.appendingPathComponent("Mixtape"),
                        fm.urls(for: .desktopDirectory, in: .userDomainMask).first,

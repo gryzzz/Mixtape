@@ -44,6 +44,7 @@ namespace Mixtape.Tests
             Section("Clip en fond", MusicVideo);
             Section("Signaler un bug : adresse du ticket", BugReportUrl);
             Section("Partager ce moment : nom du fichier et image", Share);
+            Section("Ta rétro", RetroTests);
             Console.WriteLine($"\n{_count - _failures}/{_count} tests réussis");
             return _failures == 0 ? 0 : 1;
         }
@@ -53,6 +54,79 @@ namespace Mixtape.Tests
             Console.WriteLine(name);
             try { run(); }
             catch (Exception e) { _count++; _failures++; Console.WriteLine("  ✗ plantage : " + e); }
+        }
+
+        private static void LyricsPanel()
+        {
+            var lines = LyricsService.Parse("[00:01.00]\n[00:05.00]Un\n[00:08.00]\n[00:09.00]Deux\n[00:12.00]\n[00:15.00]\n[00:30.00]Trois\n[00:40.00]");
+            var rows = LyricsFollow.Rows(lines);
+            Check(string.Join("|", rows.Select(r => r.Text)) == "Un|Deux||Trois", "vides du début, de la fin et pauses courtes retirés", string.Join("|", rows.Select(r => r.Text)));
+            Check(LyricsFollow.Rows(null).Count == 0 && LyricsFollow.Rows(LyricsService.Parse("[00:01.00]")).Count == 0, "aucune parole : aucune ligne");
+            Check(LyricsFollow.Current(rows, 0) == -1 && LyricsFollow.Current(new List<LyricLine>(), 9) == -1, "avant la première ligne : rien d'allumé");
+            Check(LyricsFollow.Current(rows, 5) == 0 && LyricsFollow.Current(rows, 29.9) == 2 && LyricsFollow.Current(rows, 999) == 3, "ligne chantée trouvée");
+            foreach (var shift in new[] { -0.2, 0, 1.5 })
+                Check(LyricsFollow.Current(rows, LyricsFollow.SeekTo(rows[3], shift) + LyricsClock.Lead + shift) == 3, "clic : la ligne s'allume (décalage " + shift + ")");
+            Check(LyricsFollow.SeekTo(new LyricLine { Time = 0.1, Text = "a" }, 1) == 0, "saut jamais avant le début");
+
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mixtape-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                LyricsDisk.Save(new LyricsResult { Kind = LyricsKind.Synced, Lines = lines }, "a", folder, start);
+                var back = LyricsDisk.Load("a", out var fresh, folder, start.AddDays(10));
+                Check(back?.Kind == LyricsKind.Synced && back.Lines.Count == lines.Count && back.Lines[1].Text == "Un" && back.Lines[1].Time == 5 && fresh, "paroles relues du disque");
+                Check(LyricsDisk.Load("a", out fresh, folder, start.AddDays(90)) != null && !fresh, "anciennes : à revérifier, mais affichées");
+                LyricsDisk.Save(new LyricsResult { Kind = LyricsKind.PlainOnly, Plain = "Texte" }, "b", folder, start);
+                Check(LyricsDisk.Load("b", out fresh, folder, start.AddDays(1))?.Plain == "Texte" && fresh, "paroles sans les heures gardées aussi");
+                Check(LyricsDisk.Load("b", out fresh, folder, start.AddDays(4)) != null && !fresh, "sans les heures : revérifiées plus vite");
+                LyricsDisk.Save(new LyricsResult { Kind = LyricsKind.NotFound }, "c", folder, start);
+                Check(LyricsDisk.Load("c", out _, folder) == null, "« introuvable » jamais gardé");
+                // a écoutée au jour 90, b au jour 4 : c'est b qui part
+                LyricsDisk.Clean(folder, 1);
+                Check(LyricsDisk.Load("a", out _, folder) != null && LyricsDisk.Load("b", out _, folder) == null, "ménage : la moins écoutée récemment part");
+            }
+            finally { try { System.IO.Directory.Delete(folder, true); } catch { } }
+        }
+
+        static void RetroTests()
+        {
+            // une écoute = 30 s, ou la moitié d'un titre court ; en boucle, elle recompte
+            var meter = new ListenMeter();
+            int plays = 0;
+            for (int s = 1; s <= 200; s++) if (meter.Add("a", s, 200, 1)) { plays++; Check(s == 30, "écoute comptée à 30 s", s.ToString()); }
+            for (int s = 0; s <= 60; s++) if (meter.Add("a", s, 200, 1)) plays++;
+            Check(plays == 2, "titre en boucle : deux écoutes", plays.ToString());
+            for (int s = 1; s <= 20; s++) if (meter.Add("b", s, 200, 1)) plays++;
+            Check(plays == 2, "titre sauté : pas compté");
+            for (int s = 1; s <= 20; s++) if (meter.Add("c", s, 40, 1)) plays++;
+            Check(plays == 3, "titre court : compté à la moitié", plays.ToString());
+
+            Check(ListenRules.MainArtist("Beyoncé feat. Jay-Z, X") == "Beyoncé" && ListenRules.MainArtist("Simon & Garfunkel") == "Simon & Garfunkel"
+                && ListenRules.MainArtist("Daft Punk") == "Daft Punk" && ListenRules.MainArtist(null) == "", "artiste principal sans les invités");
+            Check(ListenRules.IsSong("x", "Pearls", "Sade"), "une chanson compte");
+            Check(!ListenRules.IsSong("spotify:ad:1", "Pub", "Marque") && !ListenRules.IsSong("spotify:episode:1", "Épisode", "Émission")
+                && !ListenRules.IsSong(DemoSong.Id, "Démo", "Mixtape") && !ListenRules.IsSong("x", "Advertisement", "A")
+                && !ListenRules.IsSong(null, "Vidéo", " "), "pub, podcast, démo : jamais");
+            Check(ListenRules.Known("spotify", null) && !ListenRules.Known("browser", LyricsKind.NotFound) && !ListenRules.Known("browser", LyricsKind.Loading)
+                && ListenRules.Known("browser", LyricsKind.Synced), "navigateur : seulement une chanson connue");
+
+            var rows = new List<ListenRow>();
+            ListenRules.Add(rows, "2026-12-01", 9, "Vieux", "Ancien", "", 6000, 20);
+            ListenRules.Add(rows, "2026-12-20", 21, "Beyoncé", "Halo", "I", 120, 1);
+            ListenRules.Add(rows, "2026-12-20", 21, "Sade", "Pearls", "", 30, 0);
+            ListenRules.Add(rows, "2026-12-20", 21, "Beyoncé", "Halo", "I", 60, 1);
+            ListenRules.Add(rows, "2026-12-22", 22, "BEYONCE", "halo", "I", 180, 1);
+            ListenRules.Add(rows, "2026-12-22", 8, "Tiakola", "Meuda", "", 90, 2);
+            Check(rows.Count == 5 && rows[1].s == 180 && rows[1].n == 2, "même titre, même heure : une seule ligne");
+            var r = Retro.Make(rows, "2026-12-16");
+            Check(r.Minutes == 8 && r.SongCount == 2 && r.ArtistCount == 2, "minutes, titres et artistes de la semaine", r.Minutes + " " + r.SongCount + " " + r.ArtistCount);
+            Check(r.Songs[0].Title == "halo" && r.Songs[0].Plays == 3 && r.Artists[0].Minutes == 6, "accents et majuscules réunis");
+            Check(r.Moment == 2 && Near(r.Hours[21], 3.5) && Near(r.Hours[9], 0), "moment préféré : le soir");
+            Check(Retro.Make(rows, "2026-11-01").Songs[0].Title == "Ancien", "sur un mois : l'ancien titre passe devant");
+            Check(Retro.Make(new List<ListenRow>(), "2026-01-01").IsEmpty, "aucune écoute : bilan vide");
+            Check(Retro.Slot(4) == 3 && Retro.Slot(5) == 0 && Retro.Slot(12) == 1 && Retro.Slot(23) == 3, "heures rangées par moment");
+            var again = System.Text.Json.JsonSerializer.Deserialize<List<ListenRow>>(System.Text.Json.JsonSerializer.Serialize(rows));
+            Check(again.Count == rows.Count && again[1].t == "Halo" && again[1].s == 180, "journal relu à l'identique");
         }
 
         static void Lrc()
@@ -69,6 +143,7 @@ namespace Mixtape.Tests
             var early = LyricsService.Parse("[offset:+5000]\n[00:01.00]Jamais négatif");
             Check(early.Count == 1 && early[0].Time >= 0, "heure jamais négative");
             Check(LyricsService.Parse("").Count == 0, "texte vide → aucune ligne");
+            LyricsPanel();
             Check(LyricsService.Parse("pas de balise du tout").Count == 0, "texte sans heure → aucune ligne");
         }
 

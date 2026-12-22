@@ -29,6 +29,8 @@ enum MixtapeTests {
         rapChunks()
         print("Paroles : recherche du bon titre")
         matching()
+        print("Toutes les paroles : fenêtre et disque")
+        lyricsPanel()
         print("Mode démo")
         demo()
         print("Emojis")
@@ -45,8 +47,51 @@ enum MixtapeTests {
         bugReport()
         print("Partager ce moment : nom du fichier")
         shareFile()
+        print("Ta rétro")
+        retro()
         print("\n\(count - failures)/\(count) tests réussis")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func retro() {
+        // une écoute = 30 s, ou la moitié d'un titre court ; en boucle, elle recompte
+        var meter = ListenMeter()
+        var plays = 0
+        for s in 1...200 where meter.add("a", position: Double(s), duration: 200, seconds: 1) { plays += 1; check(s == 30, "écoute comptée à 30 s", "\(s)") }
+        for s in 0...60 where meter.add("a", position: Double(s), duration: 200, seconds: 1) { plays += 1 }
+        check(plays == 2, "titre en boucle : deux écoutes", "\(plays)")
+        for s in 1...20 where meter.add("b", position: Double(s), duration: 200, seconds: 1) { plays += 1 }
+        check(plays == 2, "titre sauté : pas compté")
+        for s in 1...20 where meter.add("c", position: Double(s), duration: 40, seconds: 1) { plays += 1 }
+        check(plays == 3, "titre court : compté à la moitié", "\(plays)")
+
+        check(ListenRules.mainArtist("Beyoncé feat. Jay-Z, X") == "Beyoncé" && ListenRules.mainArtist("Simon & Garfunkel") == "Simon & Garfunkel"
+              && ListenRules.mainArtist("Daft Punk") == "Daft Punk", "artiste principal sans les invités")
+        check(ListenRules.isSong(id: "spotify:track:1", title: "Pearls", artist: "Sade"), "une chanson compte")
+        check(!ListenRules.isSong(id: "spotify:ad:1", title: "Pub", artist: "Marque")
+              && !ListenRules.isSong(id: "spotify:episode:1", title: "Épisode", artist: "Émission")
+              && !ListenRules.isSong(id: DemoSong.id, title: "Démo", artist: "Mixtape")
+              && !ListenRules.isSong(id: "x", title: "Advertisement", artist: "A")
+              && !ListenRules.isSong(id: "x", title: "Vidéo", artist: " "), "pub, podcast, démo : jamais")
+
+        var rows: [ListenRow] = []
+        ListenRules.add(&rows, day: "2026-12-01", hour: 9, artist: "Vieux", title: "Ancien", album: "", seconds: 6000, plays: 20)
+        ListenRules.add(&rows, day: "2026-12-20", hour: 21, artist: "Beyoncé", title: "Halo", album: "I", seconds: 120, plays: 1)
+        ListenRules.add(&rows, day: "2026-12-20", hour: 21, artist: "Sade", title: "Pearls", album: "", seconds: 30, plays: 0)
+        ListenRules.add(&rows, day: "2026-12-20", hour: 21, artist: "Beyoncé", title: "Halo", album: "I", seconds: 60, plays: 1)
+        ListenRules.add(&rows, day: "2026-12-22", hour: 22, artist: "BEYONCE", title: "halo", album: "I", seconds: 180, plays: 1)
+        ListenRules.add(&rows, day: "2026-12-22", hour: 8, artist: "Tiakola", title: "Meuda", album: "", seconds: 90, plays: 2)
+        check(rows.count == 5 && rows[1].s == 180 && rows[1].n == 2, "même titre, même heure : une seule ligne", "\(rows)")
+        let r = Retro.make(rows, from: "2026-12-16")
+        check(r.minutes == 8 && r.songCount == 2 && r.artistCount == 2, "minutes, titres et artistes de la semaine", "\(r)")
+        check(r.songs.first == Retro.Song(title: "halo", artist: "BEYONCE", album: "I", plays: 3) && r.artists.first?.minutes == 6, "accents et majuscules réunis", "\(r.songs)")
+        check(r.moment == 2 && near(r.hours[21], 3.5) && near(r.hours[9], 0), "moment préféré : le soir", "\(r.hours)")
+        check(Retro.make(rows, from: "2026-11-01").songs.first?.title == "Ancien", "sur un mois : l'ancien titre passe devant")
+        check(Retro.make([], from: "2026-01-01").isEmpty, "aucune écoute : bilan vide")
+        check(Retro.slot(4) == 3 && Retro.slot(5) == 0 && Retro.slot(12) == 1 && Retro.slot(23) == 3, "heures rangées par moment")
+        check(ListeningLog.day(Date(timeIntervalSince1970: 1_766_400_000)).count == 10, "jour au format fixe")
+        let json = try? JSONEncoder().encode(rows)
+        check(json.flatMap { try? JSONDecoder().decode([ListenRow].self, from: $0) } == rows, "journal relu à l'identique")
     }
 
     static func lrc() {
@@ -84,6 +129,46 @@ enum MixtapeTests {
         check(plain == "juste du texte" && none == nil, "ligne sans balise inchangée")
         let line = LRCLib.parse("[00:10.00]<00:10.00>Un <00:10.40>deux <00:10.90>trois").first
         check(line?.wordTimes?.count == 3, "mots datés gardés dans la ligne")
+    }
+
+    static func lyricsPanel() {
+        let lines = LRCLib.parse("""
+        [00:01.00]
+        [00:05.00]Un
+        [00:08.00]
+        [00:09.00]Deux
+        [00:12.00]
+        [00:15.00]
+        [00:30.00]Trois
+        [00:40.00]
+        """)
+        let rows = LyricsFollow.rows(lines)
+        check(rows.map(\.text) == ["Un", "Deux", "", "Trois"], "vides du début, de la fin et pauses courtes retirés", "\(rows.map(\.text))")
+        check(LyricsFollow.rows([]).isEmpty && LyricsFollow.rows(LRCLib.parse("[00:01.00]")).isEmpty, "aucune parole : aucune ligne")
+        check(LyricsFollow.current(rows, position: 0) == nil && LyricsFollow.current([], position: 9) == nil, "avant la première ligne : rien d'allumé")
+        check(LyricsFollow.current(rows, position: 5) == 0 && LyricsFollow.current(rows, position: 29.9) == 2
+              && LyricsFollow.current(rows, position: 999) == 3, "ligne chantée trouvée")
+        for shift in [-0.2, 0, 1.5] {
+            let target = LyricsFollow.seek(to: rows[3], shift: shift)
+            check(LyricsFollow.current(rows, position: target + LyricsClock.lead + shift) == 3, "clic : la ligne s'allume (décalage \(shift))")
+        }
+        check(LyricsFollow.seek(to: LyricLine(id: 0, time: 0.1, text: "a"), shift: 1) == 0, "saut jamais avant le début")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mixtape-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let day = 86_400.0, start = Date(timeIntervalSince1970: 1_700_000_000)
+        LyricsDisk.save(.synced(lines), id: "a", in: folder, now: start)
+        let back = LyricsDisk.load("a", in: folder, now: start + 10 * day)
+        check(back?.state == .synced(lines) && back?.fresh == true, "paroles relues du disque")
+        check(LyricsDisk.load("a", in: folder, now: start + 90 * day)?.fresh == false, "anciennes : à revérifier, mais affichées")
+        LyricsDisk.save(.plainOnly("Texte"), id: "b", in: folder, now: start)
+        check(LyricsDisk.load("b", in: folder, now: start + day)?.state == .plainOnly("Texte"), "paroles sans les heures gardées aussi")
+        check(LyricsDisk.load("b", in: folder, now: start + 4 * day)?.fresh == false, "sans les heures : revérifiées plus vite")
+        LyricsDisk.save(.notFound, id: "c", in: folder, now: start)
+        check(LyricsDisk.load("c", in: folder) == nil, "« introuvable » jamais gardé")
+        // a écoutée au jour 90, b au jour 4 : c'est b qui part
+        LyricsDisk.clean(in: folder, keeping: 1)
+        check(LyricsDisk.load("a", in: folder) != nil && LyricsDisk.load("b", in: folder) == nil, "ménage : la moins écoutée récemment part")
     }
 
     static func frames() {

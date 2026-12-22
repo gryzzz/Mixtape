@@ -62,6 +62,12 @@ namespace Mixtape.Core
         public Dictionary<string, bool> PendingLikes { get; set; } = new Dictionary<string, bool>();
         /// <summary>Décalage général des paroles en secondes (positif = plus tôt)</summary>
         public double LyricsOffset { get; set; }
+        /// <summary>Fenêtre « Toutes les paroles » : par-dessus les autres, et sa dernière place (gauche, haut, largeur, hauteur)</summary>
+        public bool LyricsPinned { get; set; } = true;
+        public double[] LyricsWindow { get; set; }
+        /// <summary>« Ta rétro » : noter les écoutes sur ce PC, et le message de la première fois déjà montré</summary>
+        public bool RetroEnabled { get; set; } = true;
+        public bool RetroTold { get; set; }
         /// <summary>Compenser le retard de la sortie audio (casque Bluetooth…)</summary>
         public bool LyricsAutoLatency { get; set; } = true;
         /// <summary>Décalage mémorisé par titre (raccourcis clavier)</summary>

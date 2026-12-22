@@ -69,6 +69,13 @@ namespace Mixtape.Core
             Api = api;
             Media.TrackChanged += OnTrackChanged;
             Media.StateChanged += () => StateChanged?.Invoke();
+            LyricsService.Improved += (id, better) =>
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_currentId != id) return;
+                    Lyrics = better;
+                    LyricsChanged?.Invoke();
+                }));
             _poll.Tick += async (s, e) => await Tick();
         }
 

@@ -18,7 +18,9 @@ struct AppActions {
     var uninstall: () -> Void = {}
     var relaunch: () -> Void = {}
     var openSearch: () -> Void = {}
+    var openRetro: () -> Void = {}
     var closeSearch: () -> Void = {}
+    var toggleLyrics: () -> Void = {}
     var toggleWallpaper: () -> Void = {}
     var toggleFullScreen: () -> Void = {}
     var openSaverSettings: () -> Void = {}
@@ -36,6 +38,8 @@ final class AppModel {
     let sync = LyricsSync()
     /// Extrait du clip en fond (catalogue Apple), voir MusicVideo.swift
     let clips = MusicVideoStore()
+    /// Ce qui a été écouté, gardé sur ce Mac (« Ta rétro », voir Retro.swift)
+    let listening = ListeningLog()
 
     // Pochette du morceau en cours
     var thumbnail: NSImage?
@@ -207,6 +211,7 @@ final class AppModel {
 
     private func tick() {
         player.poll()
+        tickRetro()
         if player.isPlaying { pausedSince = nil } else if pausedSince == nil { pausedSince = Date() }
         updateEconomy()
         ticks += 1

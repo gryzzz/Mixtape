@@ -87,8 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popover: NSPopover?
     private var wallpaper: WallpaperWindow?
     private var searchWindow: SearchWindow?
+    private var lyricsWindow: LyricsPanelWindow?
     private var settingsWindow: NSWindow?
     private var preferencesWindow: NSWindow?
+    private var retroWindow: NSWindow?
     private var hotKey: HotKey?
     /// ⌃⌥⌘ ← / → : paroles du titre en cours 0,1 s plus tard / plus tôt
     private var nudgeKeys: [HotKey] = []
@@ -106,7 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             uninstall: { [weak self] in self?.uninstall() },
             relaunch: { [weak self] in self?.relaunch() },
             openSearch: { [weak self] in self?.showSearch() },
+            openRetro: { [weak self] in self?.showRetro() },
             closeSearch: { [weak self] in self?.hideSearch() },
+            toggleLyrics: { [weak self] in self?.toggleLyricsPanel() },
             toggleWallpaper: { [weak self] in self?.toggleWallpaper() },
             toggleFullScreen: { [weak self] in self?.toggleFullScreen() },
             openSaverSettings: {
@@ -129,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             HotKey.lyricsNudge(forward: true) { [weak self] in self?.model.nudgeLyrics(0.1) },
             HotKey.lyricsNudge(forward: false) { [weak self] in self?.model.nudgeLyrics(-0.1) },
             HotKey.fullScreen { [weak self] in self?.toggleFullScreen() },
+            HotKey.lyricsPanel { [weak self] in self?.toggleLyricsPanel() },
         ]
 
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
@@ -360,6 +365,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return window
     }
 
+    // MARK: Toutes les paroles
+
+    private func toggleLyricsPanel() {
+        popover?.performClose(nil)
+        if let open = lyricsWindow { open.close(); return }
+        // en plein écran Mixtape passe par-dessus tout : la fenêtre resterait cachée derrière
+        if model.fullScreen { exitFullScreen() }
+        let window = LyricsPanelWindow()
+        window.contentView = FirstMouseHostingView(rootView: AnyView(
+            LyricsPanelView(state: window.state).environment(model)))
+        lyricsWindow = window
+        releaseOnClose(window)
+        // sans activer Mixtape : on continue à taper dans son app
+        window.orderFrontRegardless()
+    }
+
     // MARK: Barre des menus (mini-lecteur)
 
     private func setupStatusItem() {
@@ -437,6 +458,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: window)
         if preferencesWindow === window { preferencesWindow = nil }
         if settingsWindow === window { settingsWindow = nil }
+        if retroWindow === window { retroWindow = nil }
+        if lyricsWindow === window { lyricsWindow = nil }
         // après la fermeture : le bouton « Fermer » est peut-être encore en train de répondre
         DispatchQueue.main.async { window.contentView = nil }
     }
@@ -455,6 +478,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: PreferencesView(tab: tab).environment(model))
         window.center()
         preferencesWindow = window
+        releaseOnClose(window)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Ta rétro
+
+    private func showRetro() {
+        popover?.performClose(nil)
+        if model.fullScreen { exitFullScreen() }
+        retroWindow?.close()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 670),
+                              styleMask: [.titled, .closable],
+                              backing: .buffered, defer: false)
+        window.title = T("Ta rétro") + " — Mixtape"
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        let host = NSHostingView(rootView: RetroView().environment(model))
+        window.contentView = host
+        window.setContentSize(host.fittingSize)
+        window.center()
+        retroWindow = window
         releaseOnClose(window)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -526,6 +571,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .appendingPathComponent("Library/Screen Savers/Mixtape.saver")
         var trash: [URL] = [Bundle.main.bundleURL]
         if FileManager.default.fileExists(atPath: saver.path) { trash.append(saver) }
+        // l'historique de la rétro part aussi (dans la corbeille)
+        model.listening.stop()
+        if FileManager.default.fileExists(atPath: ListeningLog.folder.path) { trash.append(ListeningLog.folder) }
+        if FileManager.default.fileExists(atPath: LyricsDisk.folder.path) { trash.append(LyricsDisk.folder) }
         if let domain = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: domain)
         }

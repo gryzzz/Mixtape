@@ -40,6 +40,7 @@ Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API n
 - 🕒 **Horloge derrière l'artiste**, détouré depuis la pochette.
 - 💓 **Halo et pochette 3D au rythme**, sans enregistrer ton écran ni ton son.
 - 📜 **Toutes les paroles** dans une petite fenêtre qui reste par-dessus les autres pendant que tu travailles : clique sur une ligne, la chanson y saute.
+- 📊 **Ta rétro** : ta semaine, ton mois ou ton année en musique (minutes, artistes et titres préférés, le moment où tu écoutes), en image story à partager. Tout reste sur ton ordinateur.
 - 🔎 **Recherche par-dessus tout** : <kbd>⌥ Espace</kbd> sur Mac, <kbd>Alt Espace</kbd> sur Windows (demande Spotify Premium).
 - 📸 **Partager ce moment** : une image format story avec la ligne en cours.
 - 🌙 **Économiseur d'écran et mini-lecteur** dans le même style.
@@ -80,6 +81,7 @@ Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API n
 | Horloge derrière l'artiste (détourage) | ✅ | ✅ |
 | Plein écran par-dessus tout (barre des menus, Dock, barre des tâches) | ⌃⌥⌘ F | Ctrl + Alt + Maj + F |
 | Toutes les paroles dans une fenêtre, clic sur une ligne pour y sauter | ⌃⌥⌘ L | Ctrl + Alt + Maj + L |
+| Ta rétro : semaine, mois, année, en image à partager (gardée seulement sur ton ordinateur) | ✅ | ✅ |
 | Paroles déjà vues gardées sur l'ordinateur (marche sans Internet) | ✅ | ✅ |
 | Recaler les paroles d'un titre (−1,5 à +1,5 s, gardé par titre) | ⌃⌥⌘ ← / → | Ctrl + Alt + Maj + ← / → |
 | Retirer un emoji qui n'a rien à voir (clic droit) | ✅ | ✅ |

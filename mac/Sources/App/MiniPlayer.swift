@@ -87,6 +87,20 @@ struct MiniPlayerView: View {
             .buttonStyle(.plain)
             }
 
+            Button { model.actions.toggleLyrics() } label: {
+                HStack {
+                    Image(systemName: "text.alignleft")
+                    Text(T("Toutes les paroles"))
+                    Spacer()
+                    Text(verbatim: "⌃⌥⌘ L").font(.system(size: 11, weight: .semibold)).opacity(0.5)
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.09)))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
             if model.availableUpdate != nil {
                 UpdateBox()
             }
@@ -112,6 +126,9 @@ struct MiniPlayerView: View {
                         Label(T("Partager ce moment"), systemImage: "square.and.arrow.up")
                     }
                 }
+                Button { model.actions.openRetro() } label: { Image(systemName: "chart.bar.fill") }
+                    .help(T("Ta rétro"))
+                    .accessibilityLabel(T("Ta rétro"))
                 Spacer()
                 Button(T("Quitter")) { model.actions.quit() }
             }

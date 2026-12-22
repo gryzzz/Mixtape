@@ -221,8 +221,11 @@ struct DesktopMenu: View {
 
         Divider()
 
+        Button(T("Toutes les paroles")) { model.actions.toggleLyrics() }
+            .keyboardShortcut("l", modifiers: [.control, .option, .command])
         Button(T("Partager ce moment")) { model.shareMoment() }
             .disabled(model.player.track == nil)
+        Button(T("Ta rétro…")) { model.actions.openRetro() }
         Menu(T("Signaler un bug")) {
             Button(T("Signaler un bug…")) { model.reportBug(.bug) }
             if model.player.track != nil, model.lyrics.state.isSynced {

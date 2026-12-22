@@ -162,6 +162,14 @@ namespace Mixtape.UI
             searchButton.Margin = new Thickness(0, 14, 0, 0);
             _searchButton = searchButton;
             root.Children.Add(searchButton);
+            var lyricsRow = new StackPanel { Orientation = Orientation.Horizontal };
+            lyricsRow.Children.Add(Ui.Icon("\uE8E4", 14));
+            var lyricsText = Ui.Text(L.T("Toutes les paroles"), 13, FontWeights.SemiBold);
+            lyricsText.Margin = new Thickness(10, 0, 0, 0);
+            lyricsRow.Children.Add(lyricsText);
+            var lyricsButton = Ui.Clickable(lyricsRow, () => { Hide(); _host.ToggleLyrics(); }, 10, Ui.White(0.09), Ui.White(0.15), new Thickness(12, 9, 12, 9));
+            lyricsButton.Margin = new Thickness(0, 8, 0, 0);
+            root.Children.Add(lyricsButton);
             root.Children.Add(_queueBox);
 
             // Mise à jour disponible
@@ -202,6 +210,9 @@ namespace Mixtape.UI
             var footerLeft = new StackPanel { Orientation = Orientation.Horizontal };
             footerLeft.Children.Add(settingsLink);
             footerLeft.Children.Add(shareLink);
+            var retroLink = Ui.Clickable(Ui.Icon("\uE9D2", 13, Ui.White(0.6)), () => { Hide(); _host.ShowRetro(); }, 6, null, Ui.White(0.08), new Thickness(8, 5, 8, 5));
+            retroLink.ToolTip = L.T("Ta rétro");
+            footerLeft.Children.Add(retroLink);
             footer.Children.Add(footerLeft);
             var quit = FooterLink(L.T("Quitter"), () => _host.Quit());
             Grid.SetColumn(quit, 1);

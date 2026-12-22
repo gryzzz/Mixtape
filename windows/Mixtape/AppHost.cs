@@ -31,6 +31,10 @@ namespace Mixtape
         private bool _installing;
         private HwndSource _hotkeyWindow;
         private string _availableUpdate;
+        /// <summary>Ce qui a été écouté, gardé sur ce PC (« Ta rétro »)</summary>
+        public ListeningLog Listening { get; } = new ListeningLog();
+        private readonly DispatcherTimer _retroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private RetroWindow _retro;
         private readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
         private Action _balloonAction;
         private TrayMenu _menu;
@@ -73,6 +77,8 @@ namespace Mixtape
                 _onboarding.Closed += (s, e) => ShowTrayHint();
             }
 
+            _retroTimer.Tick += (s, e) => CountListening();
+            _retroTimer.Start();
             _economyTimer.Tick += (s, e) => CheckEconomy();
             _economyTimer.Start();
 
@@ -177,6 +183,8 @@ namespace Mixtape
         // Ctrl + Alt + Maj + → / ← : paroles du titre en cours 0,1 s plus tôt / plus tard
         private const int LyricsLaterId = 0x4D59, LyricsSoonerId = 0x4D5A;
         private const int FullScreenId = 0x4D5B;
+        private const int LyricsWindowId = 0x4D5C;   // Ctrl + Alt + Maj + L
+        private LyricsWindow _lyrics;
         private SaverWindow _full;
 
         private void SetupHotKey()
@@ -199,6 +207,18 @@ namespace Mixtape
             Native.RegisterHotKey(_hotkeyWindow.Handle, LyricsLaterId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_LEFT);
             const uint VK_F = 0x46;
             Native.RegisterHotKey(_hotkeyWindow.Handle, FullScreenId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_F);
+            const uint VK_L = 0x4C;
+            Native.RegisterHotKey(_hotkeyWindow.Handle, LyricsWindowId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_L);
+        }
+
+        /// <summary>Fenêtre « Toutes les paroles » : l'ouvre, ou la ferme si elle est ouverte.</summary>
+        public void ToggleLyrics()
+        {
+            if (_lyrics != null) { _lyrics.Close(); return; }
+            if (_full != null) ToggleFullScreen();   // sinon la fenêtre resterait cachée derrière
+            _lyrics = new LyricsWindow(Player);
+            _lyrics.Closed += (s, e) => _lyrics = null;
+            _lyrics.Show();
         }
 
         /// <summary>Plein écran : Mixtape par-dessus tout, barre des tâches comprise. Échap pour sortir.</summary>
@@ -228,6 +248,11 @@ namespace Mixtape
             if (msg == WM_HOTKEY && wParam.ToInt32() == FullScreenId)
             {
                 ToggleFullScreen();
+                handled = true;
+            }
+            else if (msg == WM_HOTKEY && wParam.ToInt32() == LyricsWindowId)
+            {
+                ToggleLyrics();
                 handled = true;
             }
             else if (msg == WM_HOTKEY && (wParam.ToInt32() == LyricsSoonerId || wParam.ToInt32() == LyricsLaterId))
@@ -387,7 +412,9 @@ namespace Mixtape
             if (m.IsSpotify) menu.Add(MenuEntry.Do("\uE721", L.T("Rechercher un son"), ShowSearch, HotKeyLabel));
             menu.Add(MenuEntry.Do(_full != null ? "\uE73F" : "\uE740", _full != null ? L.T("Quitter le plein écran") : L.T("Plein écran"),
                 ToggleFullScreen, "Ctrl+Alt+Maj+F"));
+            menu.Add(MenuEntry.Do("\uE8E4", L.T("Toutes les paroles"), ToggleLyrics, "Ctrl+Alt+Maj+L"));
             menu.Add(MenuEntry.Do("\uE72D", L.T("Partager ce moment"), ShareMomentNow, enabled: m.Track != null));
+            menu.Add(MenuEntry.Do("\uE9D2", L.T("Ta rétro…"), ShowRetro));
             menu.Add(MenuEntry.Line());
 
             menu.Add(MenuEntry.Title(L.T("Apparence")));
@@ -599,10 +626,23 @@ namespace Mixtape
             {
                 var moment = ShareMoment.Capture(Player);
                 if (moment == null) { SyncToast.Flash(L.T("Lance un morceau pour partager ce moment")); return; }
-                var image = ShareMoment.Render(moment);
-                bool copied = ShareMoment.Copy(image);
                 var t = Player.Media.Track;
-                var path = ShareMoment.Save(image, ShareFile.Name(t?.Title, t?.PrimaryArtist, DateTime.Now));
+                PublishImage(ShareMoment.Render(moment), ShareFile.Name(t?.Title, t?.PrimaryArtist, DateTime.Now), L.T("Partager ce moment"));
+            }
+            catch (Exception e)
+            {
+                Log.Error("partage", e);
+                SyncToast.Flash(L.T("Impossible de créer l'image"));
+            }
+        }
+
+        /// <summary>Copie l'image et l'enregistre dans Images\Mixtape, puis propose d'ouvrir le dossier.</summary>
+        public void PublishImage(System.Windows.Media.Imaging.BitmapSource image, string fileName, string title)
+        {
+            try
+            {
+                bool copied = ShareMoment.Copy(image);
+                var path = ShareMoment.Save(image, fileName);
                 if (path == null)
                 {
                     SyncToast.Flash(copied ? L.T("Image copiée") : L.T("Impossible de créer l'image"));
@@ -610,7 +650,7 @@ namespace Mixtape
                 }
                 SyncToast.Flash(copied ? L.T("Image copiée et enregistrée dans Images › Mixtape") : L.T("Image enregistrée dans Images › Mixtape"));
                 _balloonAction = () => RevealFile(path);
-                _tray.ShowBalloonTip(4000, L.T("Partager ce moment"),
+                _tray.ShowBalloonTip(4000, title,
                     L.T("Image prête à coller dans une story. Clique ici pour ouvrir le dossier."), Forms.ToolTipIcon.Info);
             }
             catch (Exception e)
@@ -618,6 +658,24 @@ namespace Mixtape
                 Log.Error("partage", e);
                 SyncToast.Flash(L.T("Impossible de créer l'image"));
             }
+        }
+
+        // ── Ta rétro ──────────────────────────────────────────────
+
+        private void CountListening()
+        {
+            var m = Player.Media;
+            if (Listening.Tick(m.Demo ? null : m.Track, m.IsPlaying, Player.Position, ListenRules.Known(m.SourceKey, Player.Lyrics?.Kind)))
+                SyncToast.Flash(L.T("Ta rétro commence. Tout reste sur cet ordinateur."));
+        }
+
+        public void ShowRetro()
+        {
+            if (_retro != null) { _retro.Activate(); return; }
+            _retro = new RetroWindow(this);
+            _retro.Closed += (s, e) => _retro = null;
+            _retro.Show();
+            _retro.Activate();
         }
 
         private static void RevealFile(string path)
@@ -742,6 +800,8 @@ namespace Mixtape
         public void Quit()
         {
             Player.Stop();
+            _retroTimer.Stop();
+            Listening.Save();
             _wallpaper?.Close();
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
             if (_hotkeyWindow != null)
