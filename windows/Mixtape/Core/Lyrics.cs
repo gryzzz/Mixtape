@@ -185,15 +185,8 @@ namespace Mixtape.Core
         }
 
         /// <summary>Plus c'est bas, mieux c'est. null = ce n'est pas ce titre.</summary>
-        private static double? Score(Item item, List<string> titles, List<string> artists, double duration)
-        {
-            if (!LyricsMatch.SameTitle(item.Track, titles)) return null;
-            bool artistOk = LyricsMatch.SameArtist(item.Artist, artists);
-            double gap = duration > 0 && item.Duration > 0 ? Math.Abs(item.Duration - duration) : 0;
-            // une durée trop différente = autre version (live, remix…) : paroles décalées
-            if (gap > 10) return null;
-            return gap + (artistOk ? 0 : 4);
-        }
+        private static double? Score(Item item, List<string> titles, List<string> artists, double duration) =>
+            LyricsMatch.Score(item.Track, item.Artist, item.Duration, titles, artists, duration);
 
         private static LyricsResult FromItem(Item e)
         {
@@ -348,6 +341,31 @@ namespace Mixtape.Core
             var output = new List<string> { artist.Split(',')[0].Trim() };
             foreach (var p in parts) if (!output.Contains(p)) output.Add(p);
             return output.Where(a => a.Length > 0).ToList();
+        }
+
+        /// <summary>
+        /// Note d'un résultat : plus c'est bas, mieux c'est. null = ce n'est pas ce titre.
+        /// L'artiste doit toujours correspondre : « Today » existe chez des dizaines d'artistes, et
+        /// mieux vaut aucune parole que celles d'une autre chanson (issue #2).
+        /// </summary>
+        public static double? Score(string title, string artist, double length,
+            List<string> titles, List<string> artists, double duration)
+        {
+            if (!SameTitle(title, titles) || !SameArtist(artist, artists)) return null;
+            double gap = duration > 0 && length > 0 ? Math.Abs(length - duration) : 0;
+            // une durée trop différente = autre version (live, remix…) : paroles décalées
+            if (gap > 10) return null;
+            if (ExactTitle(title, titles)) return gap;
+            // titre seulement proche (« Love » / « Love You ») : la durée doit vraiment coller
+            return gap <= 2 ? gap + 4 : (double?)null;
+        }
+
+        /// <summary>Le même titre, sans tolérer un début commun.</summary>
+        public static bool ExactTitle(string found, List<string> variants)
+        {
+            var fv = TitleVariants(found);
+            var names = new[] { Key(found), Key(fv[fv.Count - 1]) }.Where(n => n.Length > 0).ToList();
+            return variants.Any(v => names.Contains(Key(v)));
         }
 
         public static bool SameTitle(string found, List<string> variants)

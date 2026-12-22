@@ -170,6 +170,18 @@ enum MixtapeTests {
         check(!LyricsMatch.sameTitle("Halo", ["Hello"]), "titres différents refusés")
         check(LyricsMatch.sameArtist("Werenoi", ["Werenoi"]), "même artiste")
         check(!LyricsMatch.sameArtist("Drake", ["Ninho"]), "artiste différent refusé")
+        // issue #2 : « Today » de Guy2Bezbar affichait les paroles d'un autre artiste
+        func score(_ t: String, _ a: String, _ d: Double, _ want: String = "Today") -> Double? {
+            LyricsMatch.score(title: t, artist: a, length: d, titles: LyricsMatch.titleVariants(want),
+                              artists: LyricsMatch.artists("Guy2Bezbar"), duration: 180)
+        }
+        check(score("Today", "Jack Stauber", 180) == nil, "même titre, autre artiste : refusé")
+        check(score("Today", "", 180) == nil, "artiste inconnu : refusé")
+        check(score("Today", "Guy2Bezbar", 181) == 1, "bon titre, bon artiste : accepté")
+        check(score("Today", "Guy2Bezbar, Autre", 180) == 0, "artiste parmi plusieurs : accepté")
+        check(score("Today", "Guy2Bezbar", 195) == nil, "durée trop différente : refusé")
+        check(score("Today Again", "Guy2Bezbar", 186) == nil, "titre proche, autre durée : refusé")
+        check((score("Today Again", "Guy2Bezbar", 180) ?? 0) > 3, "titre proche : seulement en dernier recours")
     }
 
     static func demo() {

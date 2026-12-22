@@ -39,7 +39,6 @@ final class BrowserSource: PlaybackSource {
 
     /// Onglet suivi : navigateur + adresse (pour lui envoyer les commandes).
     private var current: (browser: Browser, url: String)?
-    private var scripts: [String: NSAppleScript] = [:]
     private var lastID = ""
     private var lastDuration: Double = 0
 
@@ -106,23 +105,20 @@ final class BrowserSource: PlaybackSource {
         let d: Double
     }
 
-    func poll() -> SourceSnapshot {
+    func poll() async -> SourceSnapshot {
         var paused: SourceSnapshot?
         var problem: PlaybackStatus?
         for b in Self.browsers where AppleScriptRunner.isRunning(b.bundleID) {
-            if scripts[b.name] == nil { scripts[b.name] = AppleScriptRunner.compile(Self.readScript(b)) }
-            let started = Date()
-            let (output, code, message) = AppleScriptRunner.run(scripts[b.name])
-            let measuredAt = started.addingTimeInterval(Date().timeIntervalSince(started) / 2)
-            guard let output else {
-                if code == -1743 {
+            let out = await AppleScriptRunner.run(Self.readScript(b))
+            guard out.ok else {
+                if out.code == -1743 {
                     problem = problem ?? .notAuthorized
-                } else if message.localizedCaseInsensitiveContains("javascript") {
+                } else if out.message.localizedCaseInsensitiveContains("javascript") {
                     problem = .needsSetup(b.name)
                 }
                 continue
             }
-            guard let snap = parse(output.stringValue ?? "", browser: b, at: measuredAt) else { continue }
+            guard let snap = parse(out.text, browser: b, at: out.measuredAt) else { continue }
             if snap.playing { return snap }
             if paused == nil { paused = snap }
         }
@@ -195,8 +191,7 @@ final class BrowserSource: PlaybackSource {
             end repeat
         end tell
         """
-        var err: NSDictionary?
-        NSAppleScript(source: AppleScriptRunner.timed(source))?.executeAndReturnError(&err)
+        AppleScriptRunner.send(source)
     }
 
     func playPause() { send("toggle") }

@@ -100,7 +100,8 @@ protocol PlaybackSource: AnyObject {
     var isRunning: Bool { get }
     /// Prévient quand le morceau ou l'état change (si l'app sait le faire).
     func startListening(_ onChange: @escaping () -> Void)
-    func poll() -> SourceSnapshot
+    /// Lit l'état sans bloquer l'affichage.
+    func poll() async -> SourceSnapshot
     func playPause()
     func next()
     func previous()
@@ -112,28 +113,79 @@ protocol PlaybackSource: AnyObject {
     func open()
 }
 
+/// Résultat d'un script (déjà converti : rien d'AppleScript ne sort de sa file).
+struct ScriptOutput: Sendable {
+    /// Le script a répondu ; sinon voir `code` et `message`
+    var ok = false
+    var text = ""
+    var data: Data?
+    var code = 0
+    var message = ""
+    /// Milieu de l'appel : la position lue date de cet instant (paroles mieux synchronisées)
+    var measuredAt = Date()
+}
+
 /// Outils AppleScript communs aux sources.
+///
+/// Tout passe par une seule file en arrière-plan : une app de musique met parfois des dizaines de
+/// millisecondes à répondre, et l'affichage se figeait à chaque lecture (une par seconde).
+/// AppleScript accepte d'autres fils que le principal depuis macOS 10.6, tant qu'un script
+/// n'est utilisé que par un fil à la fois : c'est ce que garantit la file.
 enum AppleScriptRunner {
-    /// Exécute un script ; renvoie le résultat, ou le code et le message d'erreur.
-    static func run(_ script: NSAppleScript?) -> (NSAppleEventDescriptor?, Int, String) {
+    private static let queue = DispatchQueue(label: "mixtape.applescript", qos: .userInitiated)
+
+    /// Scripts compilés, gardés pour être relancés. Touchés seulement depuis `queue`.
+    private final class Compiled: @unchecked Sendable {
+        var scripts: [String: NSAppleScript] = [:]
+    }
+    private static let compiled = Compiled()
+
+    /// Lance un script (compilé une seule fois) et attend sa réponse sans bloquer l'affichage.
+    static func run(_ source: String) async -> ScriptOutput {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                continuation.resume(returning: autoreleasepool { execute(source) })
+            }
+        }
+    }
+
+    /// Envoie une commande, dans l'ordre, sans attendre.
+    static func send(_ source: String) {
+        queue.async {
+            autoreleasepool {
+                var err: NSDictionary?
+                NSAppleScript(source: timed(source))?.executeAndReturnError(&err)
+            }
+        }
+    }
+
+    private static func execute(_ source: String) -> ScriptOutput {
+        var out = ScriptOutput()
         var err: NSDictionary?
-        let out = script?.executeAndReturnError(&err)
-        let code = err?[NSAppleScript.errorNumber] as? Int ?? 0
-        let message = err?[NSAppleScript.errorMessage] as? String ?? ""
-        return (out, code, message)
+        func failed() -> ScriptOutput {
+            out.code = err?[NSAppleScript.errorNumber] as? Int ?? 0
+            out.message = err?[NSAppleScript.errorMessage] as? String ?? ""
+            return out
+        }
+        if compiled.scripts[source] == nil {
+            guard let script = NSAppleScript(source: timed(source)), script.compileAndReturnError(&err)
+            else { return failed() }
+            compiled.scripts[source] = script
+        }
+        let started = Date()
+        let result = compiled.scripts[source]?.executeAndReturnError(&err)
+        out.measuredAt = started.addingTimeInterval(Date().timeIntervalSince(started) / 2)
+        guard err == nil, let result else { return failed() }
+        out.ok = true
+        out.text = result.stringValue ?? ""
+        out.data = result.data
+        return out
     }
 
     /// Toute commande vers une app de musique abandonne au bout de 3 s : si l'app est bloquée,
     /// Mixtape ne se fige pas (sans ça, macOS attend jusqu'à 2 minutes).
     static func timed(_ source: String) -> String {
         "with timeout of 3 seconds\n\(source)\nend timeout"
-    }
-
-    static func compile(_ source: String) -> NSAppleScript? {
-        let script = NSAppleScript(source: timed(source))
-        var err: NSDictionary?
-        script?.compileAndReturnError(&err)
-        return err == nil ? script : nil
     }
 
     /// Les nombres AppleScript utilisent parfois une virgule (réglages belges).
@@ -225,6 +277,7 @@ final class Player {
     private(set) var demo = false
 
     func startDemo() {
+        changes += 1
         demo = true
         status = .ok
         track = DemoSong.track
@@ -235,6 +288,7 @@ final class Player {
 
     func stopDemo() {
         guard demo else { return }
+        changes += 1
         demo = false
         track = nil
         isPlaying = false
@@ -256,6 +310,10 @@ final class Player {
     @ObservationIgnored private var lastSentVolume = -1
     @ObservationIgnored private var lastScan = Date.distantPast
     @ObservationIgnored private var forceChange = false
+    @ObservationIgnored private var polling = false
+    @ObservationIgnored private var pollAgain = false
+    /// Compte les commandes : une lecture commencée avant l'une d'elles est jetée
+    @ObservationIgnored private var changes = 0
     /// Le navigateur n'est surveillé en « Automatique » qu'après avoir été choisi une fois
     /// (sinon macOS demanderait l'autorisation de piloter Safari/Chrome à tout le monde).
     @ObservationIgnored private var browserEnabled = UserDefaults.standard.bool(forKey: "browserSourceEnabled")
@@ -284,6 +342,7 @@ final class Player {
 
     func setChoice(_ new: SourceChoice) {
         stopDemo()
+        changes += 1
         choice = new
         UserDefaults.standard.set(new.key, forKey: "playbackSource")
         if case .fixed(let k) = new {
@@ -299,6 +358,7 @@ final class Player {
 
     private func switchTo(_ kind: SourceKind) {
         guard kind != activeKind else { return }
+        changes += 1
         activeKind = kind
         forceChange = true
         lastSentVolume = -1
@@ -328,44 +388,62 @@ final class Player {
             if currentPosition(at: Date()) >= DemoSong.duration { restartDemo() }
             return
         }
-        let (kind, snapshot) = pick()
-        if kind != activeKind { switchTo(kind) }
-        apply(snapshot)
+        // une seule lecture à la fois ; une demande arrivée entre-temps relance une lecture après
+        guard !polling else { pollAgain = true; return }
+        polling = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let started = self.changes
+            let (kind, snapshot) = await self.pick()
+            self.polling = false
+            // une commande (pause, saut, autre source…) est passée pendant la lecture : elle est périmée
+            if started == self.changes, !self.demo {
+                if kind != self.activeKind { self.switchTo(kind) }
+                self.apply(snapshot)
+            }
+            if self.pollAgain {
+                self.pollAgain = false
+                self.poll()
+            }
+        }
     }
 
-    private func read(_ kind: SourceKind) -> SourceSnapshot {
+    private func read(_ kind: SourceKind) async -> SourceSnapshot {
         let s = source(kind)
         // une app fermée n'est jamais interrogée (pas d'Apple Event, pas de lancement)
-        return s.isRunning ? s.poll() : SourceSnapshot(status: .notRunning)
+        guard s.isRunning else { return SourceSnapshot(status: .notRunning) }
+        return await s.poll()
     }
 
-    private func pick() -> (SourceKind, SourceSnapshot) {
-        if case .fixed(let k) = choice { return (k, read(k)) }
+    private func pick() async -> (SourceKind, SourceSnapshot) {
+        if case .fixed(let k) = choice { return (k, await read(k)) }
 
-        let current = read(activeKind)
-        if current.status == .ok, current.playing { return (activeKind, current) }
+        let active = activeKind
+        let current = await read(active)
+        if current.status == .ok, current.playing { return (active, current) }
 
         // La source actuelle ne joue pas : une autre joue-t-elle ? (vérifié toutes les 1,5 s)
         var others: [(SourceKind, SourceSnapshot)] = []
         if Date().timeIntervalSince(lastScan) > 1.5 {
             lastScan = Date()
-            for k in autoCandidates where k != activeKind {
-                let snap = read(k)
+            for k in autoCandidates where k != active {
+                let snap = await read(k)
                 if snap.status == .ok, snap.playing { return (k, snap) }
                 others.append((k, snap))
             }
         }
         // Personne ne joue : on garde la source actuelle si elle a un titre…
-        if current.status == .ok || current.status == .notAuthorized { return (activeKind, current) }
+        if current.status == .ok || current.status == .notAuthorized { return (active, current) }
         // … sinon une source qui a un titre en pause, Spotify d'abord
         for k in autoCandidates {
             if let snap = others.first(where: { $0.0 == k })?.1, snap.status == .ok { return (k, snap) }
         }
-        if activeKind != .spotify, current.status == .notRunning || current.status == .stopped {
-            if others.isEmpty { return (activeKind, current) }   // pas encore rescanné
-            return (.spotify, others.first(where: { $0.0 == .spotify })?.1 ?? read(.spotify))
+        if active != .spotify, current.status == .notRunning || current.status == .stopped {
+            if others.isEmpty { return (active, current) }   // pas encore rescanné
+            if let known = others.first(where: { $0.0 == .spotify })?.1 { return (.spotify, known) }
+            return (.spotify, await read(.spotify))
         }
-        return (activeKind, current)
+        return (active, current)
     }
 
     private func apply(_ snap: SourceSnapshot) {
@@ -417,6 +495,7 @@ final class Player {
     private var active: PlaybackSource { source(activeKind) }
 
     func playPause() {
+        changes += 1
         position = currentPosition(at: Date())
         positionDate = Date()
         isPlaying.toggle()
@@ -425,12 +504,13 @@ final class Player {
         pollSoon()
     }
 
-    func next() { if demo { restartDemo(); return }; active.next(); pollSoon() }
-    func previous() { if demo { restartDemo(); return }; active.previous(); pollSoon() }
+    func next() { if demo { restartDemo(); return }; changes += 1; active.next(); pollSoon() }
+    func previous() { if demo { restartDemo(); return }; changes += 1; active.previous(); pollSoon() }
 
     func seek(to seconds: Double) {
         guard capabilities.contains(.seek) else { return }
         let s = max(0, seconds)
+        changes += 1
         position = s
         positionDate = Date()
         if demo { return }
@@ -450,12 +530,14 @@ final class Player {
 
     func toggleShuffle() {
         guard capabilities.contains(.shuffle) else { return }
+        changes += 1
         shuffling.toggle()
         active.setShuffle(shuffling)
     }
 
     func toggleRepeat() {
         guard capabilities.contains(.repeatMode) else { return }
+        changes += 1
         repeating.toggle()
         active.setRepeat(repeating)
     }
@@ -470,6 +552,7 @@ final class Player {
     /// Lancer un titre trouvé dans la recherche passe Mixtape sur Spotify (en automatique).
     private func useSpotify() {
         stopDemo()
+        changes += 1
         if choice == .auto { switchTo(.spotify) }
     }
 
@@ -487,6 +570,7 @@ final class Player {
     /// Avance de plusieurs titres d'un coup (file d'attente Spotify).
     func skip(count: Int) {
         guard isSpotify else { return }
+        changes += 1
         spotify.skip(count: count)
         pollSoon()
     }
