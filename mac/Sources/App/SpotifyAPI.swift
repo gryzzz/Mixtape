@@ -145,15 +145,33 @@ extension SImage {
 enum APIError: LocalizedError {
     case notConnected
     case http(Int, String)
+    /// Spotify demande d'attendre (secondes restantes)
+    case tooMany(Int)
 
     var errorDescription: String? {
         switch self {
         case .notConnected: return T("Spotify n'est pas connecté.")
+        case .tooMany(let seconds): return T("Spotify limite les demandes, réessaie dans ") + RateLimit.label(seconds)
         case .http(let code, let body):
             if code == 403 { return T("Spotify refuse l'accès (403). Ton compte doit être Premium et autorisé.") }
-            if code == 429 { return T("Trop de requêtes, réessaie dans un instant.") }
             return "Erreur Spotify \(code) \(body.prefix(120))"
         }
+    }
+}
+
+// MARK: - Limite de Spotify
+
+/// Réponse 429 : Spotify indique combien de temps attendre (en-tête Retry-After, en secondes).
+enum RateLimit {
+    static func seconds(_ header: String?) -> Int {
+        guard let header, let n = Int(header.trimmingCharacters(in: .whitespaces)) else { return 30 }
+        return min(max(n, 1), 24 * 3600)
+    }
+
+    static func label(_ seconds: Int) -> String {
+        if seconds < 60 { return "\(max(1, seconds)) s" }
+        if seconds < 3600 { return "\((seconds + 59) / 60) min" }
+        return "\((seconds + 3599) / 3600) h"
     }
 }
 
@@ -188,6 +206,23 @@ final class SpotifyAPI {
     @ObservationIgnored private var verifier = ""
     @ObservationIgnored private var expectedState = ""
     @ObservationIgnored private var refreshTask: Task<String, Error>?
+
+    /// Spotify a dit stop : plus aucune demande avant cette heure (gardée si l'app redémarre).
+    @ObservationIgnored private var pausedUntil = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "spotifyPausedUntil"))
+
+    /// Secondes à attendre avant la prochaine demande (0 = la voie est libre).
+    var waitSeconds: Int { max(0, Int(pausedUntil.timeIntervalSinceNow.rounded(.up))) }
+
+    private func checkLimit() throws {
+        if waitSeconds > 0 { throw APIError.tooMany(waitSeconds) }
+    }
+
+    private func limited(_ resp: URLResponse) -> APIError {
+        let n = RateLimit.seconds((resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After"))
+        pausedUntil = Date().addingTimeInterval(Double(n))
+        UserDefaults.standard.set(pausedUntil.timeIntervalSince1970, forKey: "spotifyPausedUntil")
+        return .tooMany(n)
+    }
 
     private var refreshToken: String? {
         get { UserDefaults.standard.string(forKey: Self.refreshKey) }
@@ -337,6 +372,7 @@ final class SpotifyAPI {
         }
         guard let url = comps.url else { return }
         for attempt in 0..<2 {
+            try checkLimit()
             let token = try await validToken()
             var req = URLRequest(url: url)
             req.httpMethod = method
@@ -348,6 +384,7 @@ final class SpotifyAPI {
                 accessToken = nil
                 continue
             }
+            if code == 429 { throw limited(resp) }
             guard (200..<300).contains(code) else {
                 throw APIError.http(code, String(data: data, encoding: .utf8) ?? "")
             }
@@ -363,6 +400,7 @@ final class SpotifyAPI {
         guard let url = comps.url else { return nil }
 
         for attempt in 0..<2 {
+            try checkLimit()
             let token = try await validToken()
             var req = URLRequest(url: url)
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -372,6 +410,7 @@ final class SpotifyAPI {
                 accessToken = nil
                 continue
             }
+            if code == 429 { throw limited(resp) }
             if code == 204 || data.isEmpty { return nil }
             guard (200..<300).contains(code) else {
                 throw APIError.http(code, String(data: data, encoding: .utf8) ?? "")
@@ -453,6 +492,7 @@ final class SpotifyAPI {
         guard let url = comps.url else { return }
         let payload = try JSONSerialization.data(withJSONObject: body)
         for attempt in 0..<2 {
+            try checkLimit()
             let token = try await validToken()
             var req = URLRequest(url: url)
             req.httpMethod = method
@@ -465,6 +505,7 @@ final class SpotifyAPI {
                 accessToken = nil
                 continue
             }
+            if code == 429 { throw limited(resp) }
             guard (200..<300).contains(code) else {
                 throw APIError.http(code, String(data: data, encoding: .utf8) ?? "")
             }

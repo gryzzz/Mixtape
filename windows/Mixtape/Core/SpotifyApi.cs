@@ -45,6 +45,18 @@ namespace Mixtape.Core
         public List<SAlbum> Albums = new List<SAlbum>();
     }
 
+    /// <summary>Réponse 429 : Spotify indique combien de temps attendre (en-tête Retry-After, en secondes).</summary>
+    public static class RateLimit
+    {
+        public static int Seconds(string header) =>
+            int.TryParse((header ?? "").Trim(), out var n) ? Math.Min(Math.Max(n, 1), 24 * 3600) : 30;
+
+        public static string Label(int seconds) =>
+            seconds < 60 ? Math.Max(1, seconds) + " s"
+            : seconds < 3600 ? (seconds + 59) / 60 + " min"
+            : (seconds + 3599) / 3600 + " h";
+    }
+
     public sealed class SpotifyException : Exception
     {
         public int Status;
@@ -63,6 +75,10 @@ namespace Mixtape.Core
 
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         private string _accessToken;
+        private DateTime _pausedUntil = DateTime.MinValue;
+
+        /// <summary>Secondes à attendre avant la prochaine demande (0 = la voie est libre).</summary>
+        public int WaitSeconds => Math.Max(0, (int)Math.Ceiling((_pausedUntil - DateTime.UtcNow).TotalSeconds));
         private DateTime _expiry = DateTime.MinValue;
         private TcpListener _listener;
         // Un seul renouvellement du jeton à la fois : deux demandes simultanées avec le même
@@ -278,6 +294,9 @@ namespace Mixtape.Core
         {
             for (int attempt = 0; attempt < 2; attempt++)
             {
+                // Spotify a dit stop : plus aucune demande avant la fin de l'attente
+                if (WaitSeconds > 0)
+                    throw new SpotifyException(429, L.T("Spotify limite les demandes, réessaie dans ") + RateLimit.Label(WaitSeconds));
                 var token = await ValidToken();
                 using var req = new HttpRequestMessage(method, "https://api.spotify.com/v1" + path);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -286,12 +305,17 @@ namespace Mixtape.Core
                 using var resp = await Http.SendAsync(req);
                 int code = (int)resp.StatusCode;
                 if (code == 401 && attempt == 0) { _accessToken = null; continue; }
+                if (code == 429)
+                {
+                    int wait = RateLimit.Seconds(resp.Headers.TryGetValues("Retry-After", out var h) ? h.FirstOrDefault() : null);
+                    _pausedUntil = DateTime.UtcNow.AddSeconds(wait);
+                    throw new SpotifyException(429, L.T("Spotify limite les demandes, réessaie dans ") + RateLimit.Label(wait));
+                }
                 var text = await resp.Content.ReadAsStringAsync();
                 if (code < 200 || code >= 300)
                 {
                     var msg = code == 403 ? L.T("Spotify refuse l'accès (403). Ton compte doit être Premium et autorisé.")
                             : code == 404 && path.StartsWith("/me/player") ? L.T("Ouvre Spotify sur ce PC, puis réessaie.")
-                            : code == 429 ? L.T("Trop de requêtes, réessaie dans un instant.")
                             : "Spotify " + code;
                     throw new SpotifyException(code, msg);
                 }

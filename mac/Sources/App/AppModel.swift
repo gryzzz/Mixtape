@@ -75,6 +75,7 @@ final class AppModel {
     var playlists: [SPlaylist] = []
     var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
     var toast: String?
+    private(set) var toastWarning = false
 
     // Réglages (enregistrés)
     private(set) var depthEnabled: Bool = UserDefaults.standard.object(forKey: "depthEnabled") as? Bool ?? true
@@ -192,11 +193,13 @@ final class AppModel {
         if player.isPlaying { pausedSince = nil } else if pausedSince == nil { pausedSince = Date() }
         updateEconomy()
         ticks += 1
-        if ticks % 8 == 0, showQueue, controlsVisible { refreshQueue() }
+        // peu de demandes à Spotify : au-delà d'une limite il refuse tout, même les « J'aime »
+        if ticks % 60 == 0, showQueue, controlsVisible { refreshQueue() }
         // Spotify donne parfois l'adresse de la pochette après le changement de titre
         if let track = player.track, (track.artworkURL?.absoluteString ?? "track:" + track.id) != artworkKey { loadArtwork(track) }
         // le titre a pu être liké depuis l'app Spotify
-        if ticks % 15 == 0 { refreshLiked() }
+        if ticks % 300 == 0, player.isPlaying { refreshLiked() }
+        if ticks % 3 == 0 { sendPendingLikes() }
     }
 
     private func trackChanged(_ track: TrackInfo) {
@@ -299,6 +302,31 @@ final class AppModel {
 
     // MARK: J'aime
 
+    /// « J'aime » refusés par la limite de Spotify, à renvoyer (gardés si l'app redémarre)
+    @ObservationIgnored private var pendingLikes: [String: Bool] =
+        UserDefaults.standard.dictionary(forKey: "pendingLikes") as? [String: Bool] ?? [:] {
+        didSet { UserDefaults.standard.set(pendingLikes, forKey: "pendingLikes") }
+    }
+    @ObservationIgnored private var sendingLikes = false
+
+    /// Envoie un « J'aime » en attente dès que Spotify l'accepte (un seul à la fois).
+    private func sendPendingLikes() {
+        guard !sendingLikes, api.isConnected, api.waitSeconds == 0, let next = pendingLikes.first else { return }
+        sendingLikes = true
+        Task {
+            defer { sendingLikes = false }
+            do {
+                try await api.setSaved(uri: next.key, saved: next.value)
+            } catch APIError.http(let code, _) where code != 401 && code < 500 {
+                // refus définitif : inutile d'insister
+            } catch {
+                return
+            }
+            // changé d'avis pendant l'envoi : la nouvelle demande reste à envoyer
+            if pendingLikes[next.key] == next.value { pendingLikes[next.key] = nil }
+        }
+    }
+
     /// Compte les clics sur le cœur : une vérification plus ancienne est ignorée
     @ObservationIgnored private var likeEdits = 0
 
@@ -306,9 +334,14 @@ final class AppModel {
     func refreshLiked() {
         guard let id = player.track?.id, id.hasPrefix("spotify:track:") else { liked = nil; return }
         if id != likedTrackID { liked = nil; likedTrackID = id }
+        // un « J'aime » en attente d'envoi : c'est lui qui compte
+        if let waiting = pendingLikes[id] { liked = waiting; return }
         guard api.isConnected, api.hasAllPermissions else { return }
         let edit = likeEdits
         Task {
+            // on laisse passer les titres sautés à la suite
+            try? await Task.sleep(for: .seconds(1))
+            guard player.track?.id == id else { return }
             // une erreur passagère ne vide pas le cœur ; un clic fait entre-temps a priorité
             guard let saved = try? await api.isSaved(uri: id) else { return }
             guard player.track?.id == id, edit == likeEdits else { return }
@@ -331,17 +364,24 @@ final class AppModel {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { liked = newValue }
         Task {
             do {
+                pendingLikes[track.id] = nil
                 try await api.setSaved(uri: track.id, saved: newValue)
                 showToast(newValue ? T("Ajouté à tes Titres likés") : T("Retiré de tes Titres likés"))
             } catch {
                 likeEdits += 1
+                if case APIError.tooMany(let seconds) = error {
+                    // Spotify fait patienter : le cœur reste comme demandé, l'envoi se fera tout seul
+                    pendingLikes[track.id] = newValue
+                    showToast(T("J'aime noté, envoyé à Spotify dans ") + RateLimit.label(seconds))
+                    return
+                }
                 if player.track?.id == track.id { liked = !newValue }
                 if case APIError.notConnected = error {
                     // session expirée (Spotify la coupe au bout de 6 mois) : on ouvre la reconnexion
                     askSpotify(T("Reconnecte Spotify dans les réglages pour liker des titres"))
                 } else {
                     // la vraie raison, sinon impossible de savoir quoi faire
-                    showToast(T("Impossible de modifier tes Titres likés") + " · " + error.localizedDescription)
+                    showToast(T("Impossible de modifier tes Titres likés") + " · " + error.localizedDescription, warning: true)
                 }
                 return
             }
@@ -352,7 +392,7 @@ final class AppModel {
 
     /// Le message s'affiche sur le bureau, souvent caché par les fenêtres : on ouvre aussi les réglages.
     private func askSpotify(_ message: String) {
-        showToast(message)
+        showToast(message, warning: true)
         actions.openPreferences()
     }
 
@@ -505,7 +545,7 @@ final class AppModel {
             } catch APIError.http(let code, _) where code == 401 || code == 403 {
                 showToast(T("Reconnecte Spotify dans les réglages pour ajouter à la file"))
             } catch {
-                showToast(error.localizedDescription)
+                showToast(error.localizedDescription, warning: true)
             }
         }
     }
@@ -524,11 +564,12 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: "recentSearches")
     }
 
-    func showToast(_ text: String) {
+    func showToast(_ text: String, warning: Bool = false) {
+        toastWarning = warning
         toastTask?.cancel()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { toast = text }
         toastTask = Task {
-            try? await Task.sleep(for: .seconds(2.2))
+            try? await Task.sleep(for: .seconds(warning ? 5 : 2.2))
             if Task.isCancelled { return }
             withAnimation(.easeOut(duration: 0.3)) { toast = nil }
         }

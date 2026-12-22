@@ -264,7 +264,8 @@ struct ToastView: View {
     var body: some View {
         if let toast = model.toast {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(model.palette[0])
+                Image(systemName: model.toastWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(model.toastWarning ? Color.orange : model.palette[0])
                 Text(verbatim: toast).font(.system(size: 12, weight: .semibold)).lineLimit(1)
             }
             .padding(.horizontal, 16).padding(.vertical, 10)

@@ -463,6 +463,9 @@ namespace Mixtape.Tests
             Check(name == "Mixtape – Ninho – A B C – 2026-12-21 21.30.05.png", "nom lisible", name);
             Check(ShareFile.Name(null, null, date) == "Mixtape – 2026-12-21 21.30.05.png", "sans titre", ShareFile.Name(null, null, date));
             Check(ShareFile.Clean(new string('a', 200)).Length == 60, "nom coupé à 60 caractères");
+            Check(RateLimit.Seconds("42") == 42 && RateLimit.Seconds(null) == 30 && RateLimit.Seconds("abc") == 30, "limite Spotify : attente lue");
+            Check(RateLimit.Seconds("0") == 1 && RateLimit.Seconds("999999") == 86400, "limite Spotify : attente bornée");
+            Check(RateLimit.Label(42) == "42 s" && RateLimit.Label(61) == "2 min" && RateLimit.Label(7000) == "2 h", "limite Spotify : durée lisible");
 
             var img = ShareMoment.Render(new ShareMoment.Moment
             {

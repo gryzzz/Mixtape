@@ -426,5 +426,8 @@ enum MixtapeTests {
         check(!name.contains("/") && !name.contains(":") && !name.contains("?"), "aucun caractère interdit", name)
         check(ShareFile.name(title: nil, artist: nil, date: date).hasPrefix("Mixtape – 19"), "sans titre", ShareFile.name(title: nil, artist: nil, date: date))
         check(ShareFile.clean(String(repeating: "a", count: 200)).count == 60, "nom coupé à 60 caractères")
+        check(RateLimit.seconds("42") == 42 && RateLimit.seconds(nil) == 30 && RateLimit.seconds("abc") == 30, "limite Spotify : attente lue")
+        check(RateLimit.seconds("0") == 1 && RateLimit.seconds("999999") == 86400, "limite Spotify : attente bornée")
+        check(RateLimit.label(42) == "42 s" && RateLimit.label(61) == "2 min" && RateLimit.label(7000) == "2 h", "limite Spotify : durée lisible")
     }
 }

@@ -70,9 +70,10 @@ namespace Mixtape.Core
             await Media.PollAsync();
             _ticks++;
             // le titre a pu être liké depuis l'app Spotify
-            if (_ticks % 30 == 0) await RefreshLikedAsync();
+            // (peu de demandes : au-delà d'une limite Spotify refuse tout, même les « J'aime »)
+            if (_ticks % 300 == 0) await RefreshLikedAsync();
             // Avec l'API Spotify connectée, la position est plus précise
-            if (_ticks % 3 == 0) await SyncFromApiAsync();
+            if (_ticks % 15 == 0) await SyncFromApiAsync();
             // casque Bluetooth branché ou débranché : retard de la sortie audio
             if (_ticks % 10 == 0) await LyricsSync.RefreshOutputAsync();
         }
@@ -292,9 +293,10 @@ namespace Mixtape.Core
                 }
                 return newValue ? L.T("Ajouté à tes Titres likés") : L.T("Retiré de tes Titres likés");
             }
-            catch
+            catch (Exception e)
             {
-                return L.T("Impossible de modifier tes Titres likés");
+                // la vraie raison, sinon impossible de savoir quoi faire
+                return L.T("Impossible de modifier tes Titres likés") + " · " + e.Message;
             }
         }
     }
