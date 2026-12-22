@@ -569,7 +569,7 @@ struct StackedLyricsView: View, Equatable {
                 .id(data.index)
                 .transition(.asymmetric(
                     insertion: .opacity,
-                    removal: .opacity.combined(with: .scale(scale: 1.06)).combined(with: .offset(y: -fontSize * 0.3))
+                    removal: .opacity.animation(.easeOut(duration: 0.08))
                 ))
 
             Text(verbatim: data.next.isEmpty ? " " : data.next)
