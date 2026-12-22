@@ -47,7 +47,11 @@ final class AppModel {
     /// Couleurs tirées de la pochette
     var artColors: [NSColor]
     /// Couleurs utilisées partout (halo, accents), selon le thème choisi
-    var colors: [NSColor] { colorTheme.colors(art: artColors, custom: customColor) }
+    /// (avec un clip à l'écran, « pochette » veut dire les couleurs de la vidéo)
+    var colors: [NSColor] {
+        let source = clipShown != nil && !clips.colors.isEmpty ? clips.colors : artColors
+        return colorTheme.colors(art: source, custom: customColor)
+    }
     var palette: [Color] { colors.map { Color(nsColor: $0) } }
 
     // Thème de couleur
@@ -591,6 +595,15 @@ final class AppModel {
 
     // MARK: Pochette (calculée une seule fois par morceau, en arrière-plan)
 
+    private static func hiResURL(_ track: TrackInfo) async -> URL? {
+        if !track.album.isEmpty, let url = await HighResArtwork.url(artist: track.primaryArtist, album: track.album) { return url }
+        let artists = LyricsMatch.artists(track.artist), titles = LyricsMatch.titleVariants(track.name)
+        guard let artist = artists.first, let title = titles.last, !title.isEmpty else { return nil }
+        return await HighResArtwork.url(artist: artist, title: title) {
+            LyricsMatch.exactTitle($0, titles) && LyricsMatch.sameArtist($1, artists)
+        }
+    }
+
     private func loadArtwork(_ track: TrackInfo) {
         // Clé : l'adresse de la pochette, ou le titre si la source n'en donne pas
         let key = track.artworkURL?.absoluteString ?? "track:" + track.id
@@ -619,14 +632,14 @@ final class AppModel {
             }
 
             // 2. Même pochette en haute définition (3000 px), remplacée en fondu
-            guard !track.album.isEmpty,
-                  let hiURL = await HighResArtwork.url(artist: track.primaryArtist, album: track.album),
+            // (Apple Music en streaming et les lecteurs web ne donnent pas toujours l'album : on cherche alors par le titre)
+            guard let hiURL = await Self.hiResURL(track),
                   let (hiData, _) = try? await URLSession.shared.data(from: hiURL) else {
                 // aucune pochette trouvée : on n'affiche pas celle du titre précédent
                 if !shown, self.artworkKey == key {
                     self.thumbnail = nil
                     withAnimation(.easeInOut(duration: 0.8)) { self.art = .empty }
-                    self.artColors = Palette.defaultColors
+                    self.artColors = Palette.silver
                 }
                 return
             }
@@ -637,8 +650,8 @@ final class AppModel {
             self.hiResURL = hiURL
             if !shown {
                 self.thumbnail = NSImage(data: hiData)
-                if !sharp.colors.isEmpty { self.artColors = sharp.colors }
             }
+            if !sharp.colors.isEmpty { self.artColors = sharp.colors }
             withAnimation(.easeInOut(duration: 0.8)) { self.art = sharp }
         }
     }

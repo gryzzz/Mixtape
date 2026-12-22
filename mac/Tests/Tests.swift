@@ -170,6 +170,17 @@ enum MixtapeTests {
         check(!LyricsMatch.sameTitle("Halo", ["Hello"]), "titres différents refusés")
         check(LyricsMatch.sameArtist("Werenoi", ["Werenoi"]), "même artiste")
         check(!LyricsMatch.sameArtist("Drake", ["Ninho"]), "artiste différent refusé")
+        for (t, a, video, wantT, wantA) in [
+            ("Sade - Pearls (Official Video)", "SadeVEVO", true, "Pearls", "Sade"),
+            ("Pearls", "Sade - Topic", false, "Pearls", "Sade"),
+            ("Pearls", "Sade", false, "Pearls", "Sade"),
+            ("Bohemian Rhapsody - Remastered 2011", "Queen", false, "Bohemian Rhapsody - Remastered 2011", "Queen"),
+            ("Werenoi – Pyramide [Clip officiel]", "Label Music", true, "Pyramide", "Werenoi"),
+            ("Pearls - Sade", "Sade", true, "Pearls", "Sade"),
+        ] {
+            let r = LyricsMatch.web(title: t, artist: a, video: video)
+            check(r.title == wantT && r.artist == wantA, "titre web « \(t) »", "\(r)")
+        }
         // issue #2 : « Today » de Guy2Bezbar affichait les paroles d'un autre artiste
         func score(_ t: String, _ a: String, _ d: Double, _ want: String = "Today") -> Double? {
             LyricsMatch.score(title: t, artist: a, length: d, titles: LyricsMatch.titleVariants(want),
@@ -257,7 +268,7 @@ enum MixtapeTests {
             check(first.saturationComponent >= 0.84 && first.brightnessComponent >= 0.99, "couleur poussée à fond")
         }
         let gray = ArtworkProcessing.colorsOnly(image { _, _ in (128, 128, 128) })
-        check(gray.isEmpty, "pochette grise : couleurs par défaut")
+        check(gray == Palette.silver, "pochette grise : blanc et argent", "\(gray)")
         check(ArtworkProcessing.colorsOnly(Data([1, 2, 3])).isEmpty, "image illisible : pas de plantage")
     }
 
@@ -439,6 +450,19 @@ enum MixtapeTests {
         check(!UpdateNotifier.shouldNotify(version: "3.16.0", last: "3.16.0", enabled: true), "même version : pas deux fois")
         check(UpdateNotifier.shouldNotify(version: "3.16.1", last: "3.16.0", enabled: true), "version suivante : notification")
         check(!UpdateNotifier.shouldNotify(version: "3.16.0", last: nil, enabled: false), "notifications coupées : rien")
+        func flat(_ list: [(UInt8, UInt8, UInt8)]) -> [UInt8] {
+            var out: [UInt8] = []
+            for c in list { for _ in 0..<200 { out += [c.0, c.1, c.2, 255] } }
+            return out
+        }
+        func rgb(_ c: NSColor) -> [Int] { [c.redComponent, c.greenComponent, c.blueComponent].map { Int(($0 * 255).rounded()) } }
+        let grey = Palette.colors(rgba: flat([(20, 20, 20), (240, 240, 240)])).map(rgb)
+        check(grey == [[242, 242, 247], [168, 171, 181]], "pochette grise : néons argent", "\(grey)")
+        check(Palette.colors(rgba: flat([(130, 122, 112)])).map(rgb) == grey, "sépia très léger : argent aussi")
+        let red = Palette.colors(rgba: flat([(160, 10, 10)])).map(rgb)
+        check(red.count == 2 && red.allSatisfy { $0[0] == 255 && $0[1] < 160 && abs($0[1] - $0[2]) < 4 }, "pochette rouge : deux rouges", "\(red)")
+        let duo = Palette.colors(rgba: flat([(20, 60, 230), (240, 130, 20)])).map(rgb)
+        check(duo.contains { $0[2] == 255 } && duo.contains { $0[0] == 255 }, "bleu et orange : les deux", "\(duo)")
         check(RateLimit.seconds("42") == 42 && RateLimit.seconds(nil) == 30 && RateLimit.seconds("abc") == 30, "limite Spotify : attente lue")
         check(RateLimit.seconds("0") == 1 && RateLimit.seconds("999999") == 86400, "limite Spotify : attente bornée")
         check(RateLimit.label(42) == "42 s" && RateLimit.label(61) == "2 min" && RateLimit.label(7000) == "2 h", "limite Spotify : durée lisible")

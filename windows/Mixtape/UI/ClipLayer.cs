@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Mixtape.Core;
@@ -36,6 +38,71 @@ namespace Mixtape.UI
 
         /// <summary>La vidéo arrive ou part : la scène montre ou cache l'artiste et la pochette 3D.</summary>
         public event Action ActiveChanged;
+
+        // ── Couleurs du clip (halo et accents) ──
+        /// <summary>Secondes après l'ouverture où l'on regarde l'image du clip.</summary>
+        private static readonly double[] SampleTimes = { 0.5, 4, 9 };
+        private const int SampleWidth = 48, SampleHeight = 27;
+        private readonly DispatcherTimer _sampler = new DispatcherTimer();
+        private readonly List<byte> _samples = new List<byte>();
+        private int _sampleIndex;
+
+        /// <summary>Couleurs de la vidéo à l'écran (null : pas encore connues).</summary>
+        public Color[] ClipColors { get; private set; }
+
+        /// <summary>Les couleurs de la vidéo sont connues ou plus précises.</summary>
+        public event Action ColorsChanged;
+
+        private void ResetColors()
+        {
+            _sampler.Stop();
+            _samples.Clear();
+            _sampleIndex = 0;
+            ClipColors = null;
+        }
+
+        private void StartSampling()
+        {
+            ResetColors();
+            _sampler.Interval = TimeSpan.FromSeconds(SampleTimes[0]);
+            _sampler.Start();
+        }
+
+        private void Sample()
+        {
+            _sampler.Stop();
+            if (_detached || !_ready) return;
+            if (_shown) TakeSample();
+            _sampleIndex++;
+            if (_sampleIndex >= SampleTimes.Length) return;
+            _sampler.Interval = TimeSpan.FromSeconds(SampleTimes[_sampleIndex] - SampleTimes[_sampleIndex - 1]);
+            _sampler.Start();
+        }
+
+        /// <summary>Petite copie de l'image en cours (sans le voile sombre), ajoutée aux précédentes.</summary>
+        private void TakeSample()
+        {
+            try
+            {
+                var visual = new DrawingVisual();
+                using (var dc = visual.RenderOpen())
+                    dc.DrawRectangle(new VisualBrush(_video) { Stretch = Stretch.Fill }, null, new Rect(0, 0, SampleWidth, SampleHeight));
+                var shot = new RenderTargetBitmap(SampleWidth, SampleHeight, 96, 96, PixelFormats.Pbgra32);
+                shot.Render(visual);
+                var pixels = new byte[SampleWidth * SampleHeight * 4];
+                shot.CopyPixels(pixels, SampleWidth * 4, 0);
+
+                bool black = true;
+                for (int i = 0; i < pixels.Length && black; i += 4)
+                    if (pixels[i] > 12 || pixels[i + 1] > 12 || pixels[i + 2] > 12) black = false;
+                if (black) return;   // image pas encore décodée (ou fondu au noir)
+
+                _samples.AddRange(pixels);
+                ClipColors = ArtworkService.ColorsOf(_samples.ToArray());
+                ColorsChanged?.Invoke();
+            }
+            catch (Exception ex) { Log.Write("couleurs du clip : " + ex.Message); }
+        }
 
         private void Notify()
         {
@@ -79,6 +146,7 @@ namespace Mixtape.UI
                 if (_file == null) return;
                 _ready = true;
                 if (_shown) Ui.FadeTo(this, 1, 1.0);
+                StartSampling();
                 Notify();
             };
             // en boucle
@@ -105,6 +173,7 @@ namespace Mixtape.UI
             MusicVideoService.Changed += Refresh;
             _timer.Tick += (s, e) => Refresh();
             _timer.Start();
+            _sampler.Tick += (s, e) => Sample();
             OnTrack();
         }
 
@@ -166,6 +235,7 @@ namespace Mixtape.UI
                     Opacity = 0;
                     _file = file;
                     _ready = false;
+                    ResetColors();
                     _video.Source = new Uri(file);
                     _playing = false;
                     _video.Play();          // ouvre la vidéo (fondu dans MediaOpened)
@@ -195,6 +265,7 @@ namespace Mixtape.UI
                 _video.Source = null;
                 _file = null;
                 _ready = false;
+                ResetColors();
                 _playing = false;
                 Visibility = Visibility.Collapsed;
             }
@@ -211,6 +282,7 @@ namespace Mixtape.UI
             _np.StateChanged -= Refresh;
             MusicVideoService.Changed -= Refresh;
             _timer.Stop();
+            _sampler.Stop();
             _video.Stop();
             _video.Source = null;
         }

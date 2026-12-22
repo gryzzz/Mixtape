@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import Observation
 import IOKit.ps
+import AVFoundation
 
 // Clip en fond : l'extrait officiel de 30 s du clip, trouvé dans le catalogue public d'Apple
 // (iTunes Search API, documentée, gratuite, sans compte ni clé). Aucune API privée.
@@ -158,6 +159,8 @@ final class MusicVideoStore {
     /// Extrait du morceau en cours, quand la vidéo est prête sur le disque
     private(set) var clip: MusicVideoClip?
     private(set) var fileURL: URL?
+    /// Couleurs du clip affiché (vide tant qu'elles ne sont pas calculées)
+    private(set) var colors: [NSColor] = []
     /// Sur batterie (avec le mode économie) ou en mode économie d'énergie de macOS : pas de clip
     private(set) var powerSaving = false
 
@@ -259,9 +262,12 @@ final class MusicVideoStore {
     private func find(key k: String, artist: String, title: String, immediately: Bool) async {
         // la vidéo choisie par l'utilisateur passe avant tout
         if let own = OwnClips.file(for: k) {
+            let palette = await Self.palette(of: own)
+            if Task.isCancelled || key != k { return }
             withAnimation(.easeInOut(duration: 0.8)) {
                 clip = MusicVideoClip(previewURL: "", pageURL: nil, trackName: title, artistName: artist)
                 fileURL = own
+                colors = palette
             }
             return
         }
@@ -283,10 +289,13 @@ final class MusicVideoStore {
             }
             found = result
         }
-        guard let clip = found, let file = await download(clip), !Task.isCancelled, key == k else { return }
+        guard let clip = found, let file = await download(clip) else { return }
+        let palette = await Self.palette(of: file)
+        guard !Task.isCancelled, key == k else { return }
         withAnimation(.easeInOut(duration: 0.8)) {
             self.clip = clip
             self.fileURL = file
+            self.colors = palette
         }
     }
 
@@ -366,6 +375,23 @@ final class MusicVideoStore {
 
     private static func fresh(_ e: Entry) -> Bool {
         Date().timeIntervalSince(e.date) < (e.clip == nil ? keepMissDays : keepDays) * 86400
+    }
+
+    /// Couleurs de la vidéo : 5 images réparties dans l'extrait, mélangées.
+    nonisolated private static func palette(of file: URL) async -> [NSColor] {
+        let asset = AVURLAsset(url: file)
+        guard let duration = try? await asset.load(.duration).seconds, duration.isFinite, duration > 0 else { return [] }
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.maximumSize = CGSize(width: 160, height: 160)
+        generator.appliesPreferredTrackTransform = true
+        var pixels: [UInt8] = []
+        // une longue vidéo choisie à la main : les 2 premières minutes suffisent
+        let length = min(duration, 120)
+        for part in [0.1, 0.3, 0.5, 0.7, 0.9] {
+            let time = CMTime(seconds: length * part, preferredTimescale: 600)
+            if let frame = try? await generator.image(at: time).image, let p = Palette.pixels(frame) { pixels += p }
+        }
+        return pixels.isEmpty ? [] : Palette.colors(rgba: pixels)
     }
 
     // MARK: Vidéo choisie par l'utilisateur

@@ -305,6 +305,37 @@ namespace Mixtape.Core
     /// <summary>Nettoyage des titres et comparaison souple (accents, apostrophes, « feat. », « Remastered »…).</summary>
     public static class LyricsMatch
     {
+        private static readonly Regex WebNoise = new Regex(
+            @"\s*[\(\[][^\)\]]*\b(official|officiel|officielle|video|vidéo|clip|audio|lyrics?|paroles|visuali[sz]er|hd|hq|4k)\b[^\)\]]*[\)\]]",
+            RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Titres des vidéos web : « Sade - Pearls (Official Video) » de la chaîne « SadeVEVO » → Pearls, Sade.
+        /// Windows ne dit pas quel site joue : on ne coupe au tiret que si l'artiste ou une mention
+        /// « Official Video » le confirme.
+        /// </summary>
+        public static (string Title, string Artist) Web(string title, string artist)
+        {
+            var channel = (artist ?? "").Trim();
+            var bare = Regex.Replace(title ?? "", @"\s+", " ").Trim();
+            if (channel.EndsWith(" - Topic", StringComparison.Ordinal)) return (bare, channel.Substring(0, channel.Length - 8));
+            if (channel.EndsWith("VEVO", StringComparison.Ordinal) && channel.Length > 4) channel = channel.Substring(0, channel.Length - 4).Trim();
+
+            var cleaned = WebNoise.Replace(bare, "").Trim();
+            bool noisy = cleaned != bare && cleaned.Length > 0;
+            if (noisy) bare = cleaned;
+
+            var normal = bare.Replace('–', '-').Replace('—', '-');
+            int dash = normal.IndexOf(" - ", StringComparison.Ordinal);
+            if (dash <= 0) return (bare, channel);
+            string left = normal.Substring(0, dash).Trim(), right = normal.Substring(dash + 3).Trim();
+            if (left.Length == 0 || right.Length == 0) return (bare, channel);
+            var own = new List<string> { channel };
+            if (SameArtist(left, own)) return (right, left);
+            if (SameArtist(right, own)) return (left, right);
+            return noisy ? (right, left) : (bare, channel);
+        }
+
         /// <summary>Mots qui signalent une mention de version à enlever : « (Remastered 2011) », « - Live at… »</summary>
         private const string VersionWords = "remaster|live|version|edit|mix|mono|stereo|deluxe|bonus|acoustic|acoustique|explicit|clean|sped|slowed|reverb|from|bande originale|soundtrack|anniversary|demo|session";
         private const RegexOptions I = RegexOptions.IgnoreCase;

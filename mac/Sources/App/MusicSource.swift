@@ -11,6 +11,7 @@ final class MusicSource: PlaybackSource {
     private static let musicID = "com.apple.Music"
     private var artworkTrackID = ""
     private var artworkURL: URL?
+    private var artworkTries = 0
 
     var isRunning: Bool { AppleScriptRunner.isRunning(Self.musicID) }
 
@@ -98,6 +99,12 @@ final class MusicSource: PlaybackSource {
         // La pochette n'a pas d'adresse web : on la lit une fois par morceau
         if id != artworkTrackID {
             artworkTrackID = id
+            artworkTries = 0
+            artworkURL = nil
+        }
+        // un titre en streaming n'a pas toujours sa pochette tout de suite : quelques essais
+        if artworkURL == nil, artworkTries < 5 {
+            artworkTries += 1
             artworkURL = await loadArtwork(key: id)
         }
 

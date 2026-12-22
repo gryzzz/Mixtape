@@ -7,6 +7,7 @@ enum HighResArtwork {
         struct Item: Decodable {
             let artistName: String?
             let collectionName: String?
+            let trackName: String?
             let artworkUrl100: String?
         }
         let results: [Item]
@@ -33,23 +34,41 @@ enum HighResArtwork {
         return nil
     }
 
-    private static func search(artist: String, album: String, country: String) async -> URL? {
+    /// La pochette d'un titre dont on ne connaît pas l'album. `matches` : (titre trouvé, artiste trouvé).
+    static func url(artist: String, title: String, matches: (String, String) -> Bool) async -> URL? {
+        let key = "\(artist)|titre|\(title)".lowercased()
+        if let known = lock.withLock({ cache[key] }) { return known }
+        for country in ["BE", "US"] {
+            let found = await items(term: "\(artist) \(title)", entity: "song", country: country)
+            guard let small = found.first(where: { matches($0.trackName ?? "", $0.artistName ?? "") })?.artworkUrl100,
+                  let url = URL(string: small.replacingOccurrences(of: "100x100bb", with: "3000x3000bb")) else { continue }
+            lock.withLock { cache[key] = url }
+            return url
+        }
+        return nil
+    }
+
+    private static func items(term: String, entity: String, country: String) async -> [Response.Item] {
         var comps = URLComponents(string: "https://itunes.apple.com/search")!
         comps.queryItems = [
-            URLQueryItem(name: "term", value: "\(artist) \(clean(album))"),
-            URLQueryItem(name: "entity", value: "album"),
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "entity", value: entity),
             URLQueryItem(name: "limit", value: "15"),
             URLQueryItem(name: "country", value: country),
         ]
-        guard let url = comps.url else { return nil }
+        guard let url = comps.url else { return [] }
         var req = URLRequest(url: url)
         req.timeoutInterval = 8
         guard let (data, _) = try? await URLSession.shared.data(for: req),
-              let res = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
+              let res = try? JSONDecoder().decode(Response.self, from: data) else { return [] }
+        return res.results
+    }
 
+    private static func search(artist: String, album: String, country: String) async -> URL? {
+        let results = await items(term: "\(artist) \(clean(album))", entity: "album", country: country)
         let wantedAlbum = normalize(clean(album))
         let wantedArtist = normalize(artist)
-        let match = res.results.first { item in
+        let match = results.first { item in
             let a = normalize(clean(item.collectionName ?? ""))
             let ar = normalize(item.artistName ?? "")
             let albumOK = !a.isEmpty && (a == wantedAlbum || a.contains(wantedAlbum) || wantedAlbum.contains(a))

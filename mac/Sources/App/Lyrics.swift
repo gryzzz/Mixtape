@@ -265,6 +265,30 @@ enum LyricsMatch {
         return out.isEmpty ? [title] : out
     }
 
+    /// Titres des vidéos web : « Sade - Pearls (Official Video) » de la chaîne « SadeVEVO » → Sade, Pearls.
+    /// `video` : la page est YouTube (pas YouTube Music), où « Artiste - Titre » est la règle.
+    static func web(title: String, artist: String, video: Bool) -> (title: String, artist: String) {
+        var channel = artist.trimmingCharacters(in: .whitespaces)
+        var bare = squash(title)
+        // chaîne « Artiste - Topic » : le titre est déjà propre
+        if channel.hasSuffix(" - Topic") { return (bare, String(channel.dropLast(8))) }
+        if channel.hasSuffix("VEVO"), channel.count > 4 { channel = String(channel.dropLast(4)).trimmingCharacters(in: .whitespaces) }
+
+        let noise = #"\s*[\(\[][^\)\]]*\b(official|officiel|officielle|video|vidéo|clip|audio|lyrics?|paroles|visuali[sz]er|hd|hq|4k)\b[^\)\]]*[\)\]]"#
+        let cleaned = squash(bare.replacingOccurrences(of: noise, with: "", options: [.regularExpression, .caseInsensitive]))
+        let noisy = cleaned != bare && !cleaned.isEmpty
+        if noisy { bare = cleaned }
+
+        let normal = bare.replacingOccurrences(of: "–", with: "-").replacingOccurrences(of: "—", with: "-")
+        guard let dash = normal.range(of: " - ") else { return (bare, channel) }
+        let left = normal[..<dash.lowerBound].trimmingCharacters(in: .whitespaces)
+        let right = normal[dash.upperBound...].trimmingCharacters(in: .whitespaces)
+        guard !left.isEmpty, !right.isEmpty else { return (bare, channel) }
+        if sameArtist(left, [channel]) { return (right, left) }
+        if sameArtist(right, [channel]) { return (left, right) }
+        return video || noisy ? (right, left) : (bare, channel)
+    }
+
     /// Les artistes séparés (« A, B & C feat. D » → [A, B, C, D]).
     static func artists(_ artist: String) -> [String] {
         let parts = artist.replacingOccurrences(of: #"\s+(feat\.?|ft\.?|featuring|&|x|et|and|with)\s+"#, with: ",",

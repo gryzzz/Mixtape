@@ -185,15 +185,6 @@ namespace Mixtape.Core
             await PollAsync();
         }
 
-        /// <summary>Chaînes YouTube « Artiste - Topic » / « ArtisteVEVO » → « Artiste ».</summary>
-        private static string CleanArtist(string artist)
-        {
-            artist = (artist ?? "").Trim();
-            if (artist.EndsWith(" - Topic", StringComparison.Ordinal)) artist = artist.Substring(0, artist.Length - 8);
-            if (artist.EndsWith("VEVO", StringComparison.Ordinal) && artist.Length > 4) artist = artist.Substring(0, artist.Length - 4);
-            return artist;
-        }
-
         /// <summary>Mode démo : la chanson inventée tourne en boucle, sans app de musique.</summary>
         public bool Demo { get; private set; }
 
@@ -296,7 +287,10 @@ namespace Mixtape.Core
 
                 var props = await session.TryGetMediaPropertiesAsync();
                 if (props == null || Demo) return;
-                var artist = CleanArtist(props.Artist);
+                // les navigateurs donnent le titre de la vidéo et le nom de la chaîne
+                var (title, artist) = SourceKey == "browser" || SourceKey == "youtubemusic"
+                    ? LyricsMatch.Web(props.Title, props.Artist)
+                    : (props.Title ?? "", (props.Artist ?? "").Trim());
                 // le service fait partie de l'identifiant : changer de source recharge tout
                 string id = (session.SourceAppUserModelId ?? "") + "|" + artist + "|" + (props.Title ?? "");
                 bool changed = Track == null || Track.Id != id;
@@ -323,7 +317,7 @@ namespace Mixtape.Core
                     Track = new TrackInfo
                     {
                         Id = id,
-                        Title = props.Title ?? "",
+                        Title = title,
                         Artist = artist,
                         Album = props.AlbumTitle ?? "",
                         Duration = duration,

@@ -89,6 +89,79 @@ enum Palette {
         NSColor(srgbRed: 1.0, green: 0.12, blue: 0.28, alpha: 1),
         NSColor(srgbRed: 1.0, green: 0.25, blue: 0.62, alpha: 1),
     ]
+
+    /// Image en noir et blanc : blanc et argent, jamais une couleur inventée.
+    static let silver: [NSColor] = [
+        NSColor(srgbRed: 242 / 255, green: 242 / 255, blue: 247 / 255, alpha: 1),
+        NSColor(srgbRed: 168 / 255, green: 171 / 255, blue: 181 / 255, alpha: 1),
+    ]
+
+    /// L'image réduite à 48 × 48, en RGBA.
+    static func pixels(_ cg: CGImage) -> [UInt8]? {
+        let w = 48, h = 48
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h,
+                                      bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return drawn ? pixels : nil
+    }
+
+    /// Deux couleurs fidèles à l'image — fonction pure, testée, la même que `ArtworkService.ColorsOf` sur Windows.
+    ///
+    /// Chaque pixel coloré vote pour sa teinte (12 cases), d'autant plus qu'il est franc. La saturation
+    /// reste celle de l'image (à peine relevée pour se voir sur du sombre). La deuxième couleur est une
+    /// autre teinte vraiment présente, sinon un ton plus clair de la première. Image grise : `silver`.
+    static func colors(rgba pixels: [UInt8]) -> [NSColor] {
+        var weight = [Double](repeating: 0, count: 12)
+        var sumH = [Double](repeating: 0, count: 12)
+        var sumS = [Double](repeating: 0, count: 12)
+        var colored = 0
+        let total = pixels.count / 4
+        guard total > 0 else { return silver }
+
+        for i in 0..<total {
+            let r = Double(pixels[i * 4]) / 255, g = Double(pixels[i * 4 + 1]) / 255, b = Double(pixels[i * 4 + 2]) / 255
+            let maxC = max(r, g, b), chroma = maxC - min(r, g, b)
+            guard chroma > 0.10, chroma / maxC > 0.22 else { continue }
+            var hue: Double
+            if maxC == r { hue = (g - b) / chroma } else if maxC == g { hue = 2 + (b - r) / chroma } else { hue = 4 + (r - g) / chroma }
+            hue /= 6
+            if hue < 0 { hue += 1 }
+            let bin = min(11, Int(hue * 12))
+            let w = pow(chroma, 1.5)
+            weight[bin] += w
+            sumH[bin] += hue * w
+            sumS[bin] += chroma / maxC * w
+            colored += 1
+        }
+        let sum = weight.reduce(0, +)
+        guard Double(colored) >= Double(total) * 0.04, sum >= Double(total) * 0.004 else { return silver }
+
+        func color(_ bin: Int, lighter: Double = 1) -> NSColor {
+            let sat = min(1, max(0.4, sumS[bin] / weight[bin] * 1.1)) * lighter
+            // `hue:` de NSColor serait dans un autre espace de couleurs : on reste en sRGB
+            let h = sumH[bin] / weight[bin] * 6
+            func channel(_ n: Double) -> CGFloat {
+                let k = (n + h).truncatingRemainder(dividingBy: 6)
+                return CGFloat(1 - sat * max(0, min(k, 4 - k, 1)))
+            }
+            return NSColor(srgbRed: channel(5), green: channel(3), blue: channel(1), alpha: 1)
+        }
+        let ranked = weight.indices.sorted { weight[$0] > weight[$1] }
+        let first = ranked[0]
+        let second = ranked.dropFirst().first { bin in
+            let d = abs(bin - first)
+            return min(d, 12 - d) >= 2 && weight[bin] > weight[first] * 0.2
+        }
+        return [color(first), second.map { color($0) } ?? color(first, lighter: 0.55)]
+    }
 }
 
 struct ProcessedArtwork: @unchecked Sendable {
@@ -518,75 +591,10 @@ enum ArtworkProcessing {
         return context.createCGImage(output, from: extent)
     }
 
-    /// Deux couleurs vives tirées de la pochette.
+    /// Deux couleurs tirées de la pochette (voir `Palette.colors(rgba:)`).
     private static func colors(_ cg: CGImage) -> [NSColor] {
-        let w = 32, h = 32
-        var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
-            guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h,
-                                      bitsPerComponent: 8, bytesPerRow: w * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return false }
-            ctx.interpolationQuality = .medium
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard drawn else { return [] }
-
-        // Couleur la plus VIVE de la pochette (pas la plus présente) : chaque pixel compte
-        // d'autant plus qu'il est saturé et lumineux (puissance 3), puis on pousse la couleur à fond.
-        var weight = [Double](repeating: 0, count: 12)
-        var sumH = [Double](repeating: 0, count: 12)
-        var sumS = [Double](repeating: 0, count: 12)
-        var count = [Int](repeating: 0, count: 12)
-        var total = 0
-
-        for i in stride(from: 0, to: pixels.count, by: 4) {
-            let r = Double(pixels[i]) / 255, g = Double(pixels[i + 1]) / 255, b = Double(pixels[i + 2]) / 255
-            let maxC = max(r, g, b), minC = min(r, g, b)
-            let delta = maxC - minC
-            let s = maxC == 0 ? 0 : delta / maxC
-            total += 1
-            guard s > 0.2, maxC > 0.18, delta > 0 else { continue }
-            var hue: Double
-            if maxC == r { hue = (g - b) / delta }
-            else if maxC == g { hue = 2 + (b - r) / delta }
-            else { hue = 4 + (r - g) / delta }
-            hue = (hue / 6).truncatingRemainder(dividingBy: 1)
-            if hue < 0 { hue += 1 }
-            let bin = min(11, Int(hue * 12))
-            let v = s * maxC
-            let wgt = v * v * v
-            weight[bin] += wgt
-            sumH[bin] += hue * wgt
-            sumS[bin] += s * wgt
-            count[bin] += 1
-        }
-
-        // une couleur doit couvrir au moins ~0,6 % de la pochette (pas un pixel isolé)
-        let minCount = max(3, total / 160)
-        let ranked = weight.indices.filter { count[$0] >= minCount }.sorted { weight[$0] > weight[$1] }
-        guard let first = ranked.first, weight[first] > 0.05 else { return [] }
-
-        func color(_ bin: Int) -> NSColor {
-            let hue = sumH[bin] / weight[bin]
-            let sat = max(0.85, min(1, sumS[bin] / weight[bin] + 0.25))
-            return NSColor(hue: CGFloat(hue), saturation: CGFloat(sat), brightness: 1, alpha: 1)
-        }
-
-        let c1 = color(first)
-        let second = ranked.dropFirst().first(where: { bin in
-            let d = abs(bin - first)
-            return min(d, 12 - d) >= 2 && weight[bin] > weight[first] * 0.15
-        })
-        if let second { return [c1, color(second)] }
-
-        var hue: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, a: CGFloat = 0
-        (c1.usingColorSpace(.sRGB) ?? c1).getHue(&hue, saturation: &sat, brightness: &bri, alpha: &a)
-        let c2 = NSColor(hue: (hue + 0.08).truncatingRemainder(dividingBy: 1),
-                         saturation: sat, brightness: 1, alpha: 1)
-        return [c1, c2]
+        guard let pixels = Palette.pixels(cg) else { return [] }
+        return Palette.colors(rgba: pixels)
     }
 }
 

@@ -370,6 +370,8 @@ namespace Mixtape.UI
             _np.ArtworkChanged += OnArtwork;
             _np.DepthChanged += UpdateDepth;
             _clip.ActiveChanged += UpdateDepth;
+            _clip.ActiveChanged += UpdateColors;
+            _clip.ColorsChanged += UpdateColors;
             _np.LyricsChanged += OnLyrics;
             SizeChanged += (s, e) => { LayoutDepth(); ApplyLayout(); };
             _lyricsTimer.Tick += (s, e) => UpdateLyrics();
@@ -471,6 +473,8 @@ namespace Mixtape.UI
             _np.ArtworkChanged -= OnArtwork;
             _np.DepthChanged -= UpdateDepth;
             _clip.ActiveChanged -= UpdateDepth;
+            _clip.ActiveChanged -= UpdateColors;
+            _clip.ColorsChanged -= UpdateColors;
             _np.LyricsChanged -= OnLyrics;
             _clip.Detach();
             _lyricsTimer.Stop();
@@ -804,14 +808,13 @@ namespace Mixtape.UI
 
                 if (art.Sharp != null)
                     _cover.Background = new ImageBrush(Themes.Mono ? Gray(art.Sharp) : art.Sharp) { Stretch = Stretch.UniformToFill };
-                SetColors(Themes.Current(art.Colors));
             }
             else
             {
                 Ui.FadeTo(_bgA, 0, 1.0);
                 Ui.FadeTo(_bgB, 0, 1.0);
-                SetColors(Themes.Current(null));
             }
+            UpdateColors();
             UpdateDepth();   // s'occupe aussi de la pochette 3D et de la mise en page
         }
 
@@ -829,6 +832,13 @@ namespace Mixtape.UI
                 return g;
             }
             catch { return src; }
+        }
+
+        /// <summary>Thème « Pochette » : couleurs du clip quand il est à l'écran, sinon celles de la pochette.</summary>
+        private void UpdateColors()
+        {
+            var clip = _clip.Active ? _clip.ClipColors : null;
+            SetColors(Themes.Current(clip ?? _np.Art?.Colors));
         }
 
         private void SetColors(Color[] colors)

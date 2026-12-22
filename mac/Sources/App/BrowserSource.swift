@@ -136,15 +136,13 @@ final class BrowserSource: PlaybackSource {
         current = (browser, url)
 
         let host = URL(string: url)?.host ?? "web"
-        var artist = info.a
-        // YouTube : chaînes « Artiste - Topic » / « ArtisteVEVO »
-        if artist.hasSuffix(" - Topic") { artist = String(artist.dropLast(8)) }
-        if artist.hasSuffix("VEVO"), artist.count > 4 { artist = String(artist.dropLast(4)) }
+        let (title, artist) = LyricsMatch.web(title: info.t, artist: info.a,
+                                              video: host.contains("youtube.com") && !host.contains("music."))
         let id = "web:\(host)|\(artist)|\(info.t)"
         if id != lastID { lastID = id; lastDuration = 0 }
         if info.d > 0 { lastDuration = info.d }
 
-        let track = TrackInfo(id: id, name: info.t, artist: artist, album: info.al,
+        let track = TrackInfo(id: id, name: title, artist: artist, album: info.al,
                               artworkURL: URL(string: info.art).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil },
                               duration: lastDuration)
         return SourceSnapshot(status: .ok, track: track, playing: flag == "1",

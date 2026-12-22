@@ -167,6 +167,17 @@ namespace Mixtape.Tests
             Check(LyricsMatch.SameTitle("Beyoncé – Halo", new List<string> { "beyonce - halo" }), "accents et tirets ignorés");
             Check(LyricsMatch.SameTitle("Paris c'est magique", new List<string> { "Paris c’est magique" }), "apostrophes ignorées");
             Check(!LyricsMatch.SameTitle("Halo", new List<string> { "Hello" }), "titres différents refusés");
+            foreach (var (t, ch, wantT, wantA) in new[]
+            {
+                ("Sade - Pearls (Official Video)", "SadeVEVO", "Pearls", "Sade"),
+                ("Pearls", "Sade - Topic", "Pearls", "Sade"),
+                ("Bohemian Rhapsody - Remastered 2011", "Queen", "Bohemian Rhapsody - Remastered 2011", "Queen"),
+                ("Werenoi – Pyramide [Clip officiel]", "Label Music", "Pyramide", "Werenoi"),
+            })
+            {
+                var web = LyricsMatch.Web(t, ch);
+                Check(web.Title == wantT && web.Artist == wantA, "titre web « " + t + " »", web.ToString());
+            }
             Check(!LyricsMatch.SameArtist("Drake", new List<string> { "Ninho" }), "artiste différent refusé");
             // issue #2 : « Today » de Guy2Bezbar affichait les paroles d'un autre artiste
             double? Sc(string t, string ar, double d) =>
@@ -267,7 +278,28 @@ namespace Mixtape.Tests
                 var col = c[0];
                 Check(col.R > 200 && col.G < 90 && col.B < 90, "la couleur la plus vive (rouge) gagne sur la plus présente", col.ToString());
             }
-            Check(Extract(Image((x, y) => ((byte)128, (byte)128, (byte)128))).Length == 0, "pochette grise : couleurs par défaut");
+            bool Silver(Color[] s) => s.Length == 2 && s[0] == Color.FromRgb(242, 242, 247) && s[1] == Color.FromRgb(168, 171, 181);
+            Check(Silver(Extract(Image((x, y) => ((byte)128, (byte)128, (byte)128)))), "pochette grise : blanc et argent");
+
+            // pixels BGRA d'une image 32 × 32
+            byte[] Pixels(Func<int, (int r, int g, int b)> at)
+            {
+                var px = new byte[32 * 32 * 4];
+                for (int i = 0; i < 32 * 32; i++)
+                {
+                    var (r, g, b) = at(i);
+                    px[i * 4] = (byte)b; px[i * 4 + 1] = (byte)g; px[i * 4 + 2] = (byte)r; px[i * 4 + 3] = 255;
+                }
+                return px;
+            }
+            Check(Silver(ArtworkService.ColorsOf(Pixels(i => (i % 256, i % 256, i % 256)))), "dégradé de gris : blanc et argent");
+            Check(Silver(ArtworkService.ColorsOf(Pixels(i => (150, 142, 130)))), "sépia très léger : blanc et argent");
+            var red = ArtworkService.ColorsOf(Pixels(i => (220, 30, 30)));
+            Check(red.Length == 2 && red.All(k => k.R > 240 && k.G < 150 && k.G == k.B) && red[1].G > red[0].G,
+                "rouge uni : deux rouges, pas de teinte inventée", string.Join(" ", red));
+            var two = ArtworkService.ColorsOf(Pixels(i => i < 512 ? (30, 70, 220) : (240, 140, 30)));
+            Check(two.Length == 2 && two.Any(k => k.B > 240 && k.R < 100) && two.Any(k => k.R > 240 && k.B < 100),
+                "moitié bleue, moitié orange : les deux", string.Join(" ", two));
         }
 
         static void Layout()
