@@ -183,6 +183,7 @@ namespace Mixtape.UI
         private UIElement BuildHome()
         {
             var root = new StackPanel();
+            root.Children.Add(LikedCard());
             if (!_api.IsConnected)
             {
                 root.Children.Add(Ui.Text(L.T("La recherche utilise ton compte Spotify. Connecte-le une seule fois."), 13, FontWeights.Normal, Ui.White(0.7)));
@@ -253,6 +254,7 @@ namespace Mixtape.UI
         private UIElement BuildResults(SearchResults r, string query)
         {
             var root = new StackPanel();
+            if (LikedSongs.Matches(query)) root.Children.Add(LikedCard());
             var top = r.Artists.FirstOrDefault();
             if (top != null)
             {
@@ -307,6 +309,114 @@ namespace Mixtape.UI
             var card = Ui.Clickable(grid, () => { Settings.Current.RememberSearch(query); OpenArtist(a); }, 18, grad, grad, new Thickness(14));
             card.Margin = new Thickness(0, 0, 0, 6);
             return card;
+        }
+
+        // ── Titres likés ───────────────────────────────────────────
+
+        private UIElement LikedCard()
+        {
+            var grad = LikedBrush();
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.Children.Add(HeartTile(96));
+            var info = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(Ui.Text(L.T("Titres likés"), 30, FontWeights.Black, Ui.White(), Ui.Condensed));
+            if (_api.IsConnected) info.Children.Add(LikedButtons());
+            else if (LikedSongs.PageUrl(SourceKey) != null)
+                info.Children.Add(Ui.Text(L.T("Ouvrir dans ") + MediaSources.Name(SourceKey), 12, FontWeights.Medium, Ui.White(0.85)));
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
+            var card = Ui.Clickable(grid, OpenLiked, 18, grad, grad, new Thickness(14));
+            card.Margin = new Thickness(0, 0, 0, 10);
+            return card;
+        }
+
+        private string SourceKey => _host.Player?.Media?.SourceKey ?? "";
+
+        private static Brush LikedBrush() =>
+            new LinearGradientBrush(Color.FromRgb(92, 60, 210), Color.FromRgb(196, 72, 140), 45);
+
+        private static Border HeartTile(double size)
+        {
+            return new Border
+            {
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(14),
+                Background = Ui.White(0.16),
+                Child = Ui.Icon("\uEB52", size * 0.42),
+            };
+        }
+
+        private StackPanel LikedButtons()
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            row.Children.Add(Ui.Pill(L.T("Lecture"), () => PlayLiked(), true, "\uE768"));
+            var shuffle = Ui.Pill(L.T("Aléatoire"), () => PlayLiked(shuffle: true), false, "\uE8B1");
+            shuffle.Margin = new Thickness(8, 0, 0, 0);
+            row.Children.Add(shuffle);
+            return row;
+        }
+
+        private async void OpenLiked()
+        {
+            if (!_api.IsConnected)
+            {
+                var url = LikedSongs.PageUrl(SourceKey);
+                if (url != null) { Hide(); SpotifyApi.OpenUrl(url); }
+                else if (SourceKey == "applemusic" || SourceKey == "itunes" || SourceKey == "deezer")
+                    Toast(L.T("Sur Windows, seul Spotify permet de lancer tes titres likés d'ici."));
+                else Toast(L.T("Spotify n'est pas connecté."));
+                return;
+            }
+            List<STrack> tracks = null;
+            string error = null;
+            Func<UIElement> page = () => BuildLiked(tracks, error);
+            ShowPage(page, reset: false);
+            try { tracks = await _api.LikedTracks(); }
+            catch (Exception e) { error = e.Message; }
+            if (_pages.Count > 0 && _pages.Peek() == page) _scroll.Content = page();
+        }
+
+        private UIElement BuildLiked(List<STrack> tracks, string error)
+        {
+            var root = new StackPanel();
+            root.Children.Add(BackButton());
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.Children.Add(HeartTile(150));
+            var info = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
+            info.Children.Add(Ui.Text(L.T("Titres likés"), 40, FontWeights.Black, Ui.White(), Ui.Condensed));
+            info.Children.Add(LikedButtons());
+            Grid.SetColumn(info, 1);
+            head.Children.Add(info);
+            root.Children.Add(new Border
+            {
+                Background = LikedBrush(), CornerRadius = new CornerRadius(18), Padding = new Thickness(18),
+                Child = head, Margin = new Thickness(0, 0, 0, 10),
+            });
+            var note = error ?? (tracks == null ? L.T("Chargement…") : tracks.Count == 0 ? L.T("Tu n'as pas encore de titres likés.") : null);
+            if (note != null)
+            {
+                root.Children.Add(Ui.Text(note, 12, FontWeights.Normal, Ui.White(0.6)));
+                return root;
+            }
+            int i = 1;
+            foreach (var t in tracks) root.Children.Add(TrackRow(t, i++, null, play: () => PlayLiked(t.Uri)));
+            return root;
+        }
+
+        private async void PlayLiked(string from = null, bool shuffle = false)
+        {
+            try { await _api.PlayLiked(from, shuffle); }
+            catch (Exception e)
+            {
+                Toast(e.Message);
+                // aucun appareil prêt : on ouvre les titres likés dans l'app Spotify
+                if (e is SpotifyException s && s.Status == 404) SpotifyApi.OpenUrl("spotify:collection:tracks");
+            }
         }
 
         // ── Pages artiste et album ─────────────────────────────────
@@ -443,7 +553,7 @@ namespace Mixtape.UI
             return b;
         }
 
-        private UIElement TrackRow(STrack t, int? number, Action before, bool showImage = true)
+        private UIElement TrackRow(STrack t, int? number, Action before, bool showImage = true, Action play = null)
         {
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -481,10 +591,11 @@ namespace Mixtape.UI
             Grid.SetColumn(add, 4);
             grid.Children.Add(add);
 
-            var row = Ui.Clickable(grid, () => { before?.Invoke(); Play(t.Uri, context: t.AlbumUri); }, 9, null, Ui.White(0.08), new Thickness(6));
+            play ??= () => Play(t.Uri, context: t.AlbumUri);
+            var row = Ui.Clickable(grid, () => { before?.Invoke(); play(); }, 9, null, Ui.White(0.08), new Thickness(6));
             var menu = new ContextMenu();
             var playItem = new MenuItem { Header = L.T("Lire") };
-            playItem.Click += (s, e) => Play(t.Uri, context: t.AlbumUri);
+            playItem.Click += (s, e) => play();
             var queueItem = new MenuItem { Header = L.T("Ajouter à la file d'attente") };
             queueItem.Click += (s, e) => AddToQueue(t);
             menu.Items.Add(playItem);

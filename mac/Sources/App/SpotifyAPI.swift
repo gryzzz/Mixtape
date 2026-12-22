@@ -181,6 +181,8 @@ enum RateLimit {
 @Observable
 final class SpotifyAPI {
     static let port: UInt16 = 8898
+    /// Identifiant du compte (pour lancer ses titres likés)
+    @ObservationIgnored private var userID: String?
     static let redirectURI = "http://127.0.0.1:8898/callback"
     static let scopes = "user-read-playback-state user-read-currently-playing user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read user-library-modify"
 
@@ -236,6 +238,7 @@ final class SpotifyAPI {
     // MARK: Connexion
 
     func connect() {
+        userID = nil
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !id.isEmpty else {
             status = T("Colle d'abord ton Client ID.")
@@ -514,6 +517,28 @@ final class SpotifyAPI {
     }
 
     // MARK: Titres likés (endpoint « bibliothèque » de 2026)
+
+    private struct LikedResponse: Decodable {
+        struct Item: Decodable { let track: STrack? }
+        let items: [Lenient<Item>]
+        let next: String?
+    }
+    private struct Me: Decodable { let id: String }
+
+    /// Titres likés, du plus récent au plus ancien, par 50.
+    func likedTracks(offset: Int) async throws -> (tracks: [STrack], more: Bool) {
+        let page: LikedResponse? = try await get("/me/tracks", ["limit": "50", "offset": "\(offset)"])
+        return (page?.items.compactMap { $0.value?.track } ?? [], page?.next != nil)
+    }
+
+    /// Adresse Spotify de la playlist « Titres likés » du compte connecté.
+    func likedContext() async throws -> String {
+        if let userID { return "spotify:user:\(userID):collection" }
+        let me: Me? = try await get("/me")
+        guard let id = me?.id else { throw APIError.notConnected }
+        userID = id
+        return "spotify:user:\(id):collection"
+    }
 
     func isSaved(uri: String) async throws -> Bool {
         let res: [Bool]? = try await get("/me/library/contains", ["uris": uri])

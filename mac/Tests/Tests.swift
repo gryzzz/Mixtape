@@ -450,6 +450,16 @@ enum MixtapeTests {
         check(!UpdateNotifier.shouldNotify(version: "3.16.0", last: "3.16.0", enabled: true), "même version : pas deux fois")
         check(UpdateNotifier.shouldNotify(version: "3.16.1", last: "3.16.0", enabled: true), "version suivante : notification")
         check(!UpdateNotifier.shouldNotify(version: "3.16.0", last: nil, enabled: false), "notifications coupées : rien")
+        for q in ["titres likés", "Titres likes", "liked songs", "mes favoris", "coups de cœur", "like"] {
+            check(LikedSongs.matches(q), "titres likés reconnus : « \(q) »")
+        }
+        for q in ["", "li", "Like a Prayer", "Lil Baby", "Likke Li"] {
+            check(!LikedSongs.matches(q), "recherche normale : « \(q) »")
+        }
+        check(LikedSongs.webPage(host: "music.youtube.com") != nil && LikedSongs.webPage(host: "www.deezer.com") == nil, "page des likes du lecteur web")
+        let songs = MusicLibrary.parse("A1B2|~|Pearls|~|Sade|~|Love Deluxe|~|273,5\nligne cassée\n")
+        check(songs.count == 1 && songs[0].name == "Pearls" && songs[0].duration == 273.5, "réponse de Musique lue", "\(songs)")
+        check(MusicLibrary.quoted("a\"b\\c\nd") == "\"a\\\"b\\\\c d\"", "texte protégé pour AppleScript", MusicLibrary.quoted("a\"b\\c\nd"))
         func flat(_ list: [(UInt8, UInt8, UInt8)]) -> [UInt8] {
             var out: [UInt8] = []
             for c in list { for _ in 0..<200 { out += [c.0, c.1, c.2, 255] } }

@@ -57,6 +57,27 @@ namespace Mixtape.Core
             : (seconds + 3599) / 3600 + " h";
     }
 
+    /// <summary>« Titres likés » : mots qui les appellent dans la recherche, et page des likes des services web.</summary>
+    public static class LikedSongs
+    {
+        private static readonly string[] Words = { "like", "favori", "coup de c", "cœur", "coeur" };
+
+        public static bool Matches(string query)
+        {
+            var q = (query ?? "").Trim();
+            return Words.Any(w => q.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        /// <summary>Page des likes du service en cours (null : pas de page connue).</summary>
+        public static string PageUrl(string sourceKey) => sourceKey switch
+        {
+            "youtubemusic" => "https://music.youtube.com/playlist?list=LM",
+            "soundcloud" => "https://soundcloud.com/you/likes",
+            "tidal" => "https://listen.tidal.com/my-collection/tracks",
+            _ => null,
+        };
+    }
+
     public sealed class SpotifyException : Exception
     {
         public int Status;
@@ -194,6 +215,7 @@ namespace Mixtape.Core
             S.SpotifyScopes = "";
             S.Save();
             _accessToken = null;
+            _userId = null;
             SetStatus(L.T("Déconnecté."));
         }
 
@@ -402,6 +424,8 @@ namespace Mixtape.Core
             string body;
             if (uri.StartsWith("spotify:track:") && contextUri != null)
                 body = JsonSerializer.Serialize(new { context_uri = contextUri, offset = new { uri } });
+            else if (uri.Length == 0 && contextUri != null)
+                body = JsonSerializer.Serialize(new { context_uri = contextUri });
             else if (uri.StartsWith("spotify:track:"))
                 body = JsonSerializer.Serialize(new { uris = new[] { uri } });
             else
@@ -428,6 +452,56 @@ namespace Mixtape.Core
             using var doc = await Send(HttpMethod.Get, "/me/library/contains?uris=" + Uri.EscapeDataString(uri));
             if (doc == null || doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0) return false;
             return doc.RootElement[0].ValueKind == JsonValueKind.True;
+        }
+
+        /// <summary>Les titres likés, du plus récent au plus ancien (50 par demande).</summary>
+        public async Task<List<STrack>> LikedTracks(int offset = 0)
+        {
+            using var doc = await Send(HttpMethod.Get, "/me/tracks?limit=50&offset=" + offset);
+            if (doc == null) return new List<STrack>();
+            return Items(doc.RootElement)
+                .Select(e => e.TryGetProperty("track", out var t) && t.ValueKind == JsonValueKind.Object ? ParseTrack(t) : null)
+                .Where(x => x != null).ToList();
+        }
+
+        private string _userId;
+
+        private async Task<string> UserId()
+        {
+            if (_userId != null) return _userId;
+            using var doc = await Send(HttpMethod.Get, "/me");
+            if (doc != null && doc.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+                _userId = id.GetString();
+            return _userId;
+        }
+
+        /// <summary>
+        /// Lance les titres likés, à partir de `fromUri` si donné. Si Spotify refuse la collection
+        /// entière, on envoie les 100 derniers titres.
+        /// </summary>
+        public async Task PlayLiked(string fromUri = null, bool shuffle = false)
+        {
+            if (shuffle) await SetShuffle(true);
+            try
+            {
+                var id = await UserId();
+                if (!string.IsNullOrEmpty(id))
+                {
+                    await Play(fromUri ?? "", "spotify:user:" + Uri.EscapeDataString(id) + ":collection");
+                    return;
+                }
+            }
+            catch (SpotifyException e) when (e.Status == 400 || e.Status == 403 || e.Status == 404) { }
+
+            var uris = (await LikedTracks()).Select(t => t.Uri).ToList();
+            if (uris.Count >= 40) uris.AddRange((await LikedTracks(50)).Select(t => t.Uri));
+            if (fromUri != null)
+            {
+                int start = uris.IndexOf(fromUri);
+                uris = start >= 0 ? uris.Skip(start).ToList() : new List<string> { fromUri };
+            }
+            if (uris.Count == 0) throw new SpotifyException(0, L.T("Tu n'as pas encore de titres likés."));
+            await Send(HttpMethod.Put, "/me/player/play", JsonSerializer.Serialize(new { uris }));
         }
 
         public Task SetSaved(string uri, bool saved) =>

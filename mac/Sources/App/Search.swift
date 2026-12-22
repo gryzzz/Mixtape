@@ -6,11 +6,13 @@ struct SearchView: View {
     enum Route: Hashable {
         case artist(SArtist)
         case album(SAlbum)
+        case liked
     }
 
     @Environment(AppModel.self) var model
     @State var query = ""
     @State var results: SearchResponse?
+    @State var songs: [MusicLibrary.Song]?
     @State var loading = false
     @State var errorText: String?
     @State var path: [Route] = []
@@ -32,13 +34,15 @@ struct SearchView: View {
                         ArtistPage(artist: artist) { album in push(.album(album)) }
                     case .album(let album):
                         AlbumPage(album: album)
+                    case .liked:
+                        LikedPage()
                     }
                 }
                 .id(route)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
                 searchField
-                if model.api.isConnected && !model.api.hasAllPermissions {
+                if !model.searchesAppleMusic && model.api.isConnected && !model.api.hasAllPermissions {
                     reconnectBanner
                 }
                 content
@@ -73,7 +77,7 @@ struct SearchView: View {
             if loading {
                 ProgressView().controlSize(.small)
             } else if !query.isEmpty {
-                Button { query = ""; results = nil } label: {
+                Button { query = ""; results = nil; songs = nil } label: {
                     Image(systemName: "xmark.circle.fill").opacity(0.5)
                 }.buttonStyle(.plain)
             }
@@ -97,7 +101,10 @@ struct SearchView: View {
 
     @ViewBuilder
     private var content: some View {
-        if !model.api.isConnected {
+        if model.searchesAppleMusic {
+            musicView
+        } else if !model.api.isConnected {
+            if model.player.activeKind == .browser { LikedCard(open: nil) }
             ConnectPrompt(text: T("La recherche utilise ton compte Spotify. Connecte-le une seule fois."))
         } else if let errorText {
             Text(errorText).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -108,11 +115,42 @@ struct SearchView: View {
         }
     }
 
+    // MARK: Apple Music (bibliothèque de l'app Musique)
+
+    private var musicView: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 14) {
+                if query.isEmpty || LikedSongs.matches(query) { LikedCard(open: nil) }
+                if let errorText {
+                    Text(verbatim: errorText).font(.system(size: 12)).foregroundStyle(.secondary)
+                } else if let songs, !query.isEmpty {
+                    SectionTitle(T("Dans ta bibliothèque Apple Music"))
+                    if songs.isEmpty {
+                        Text(T("Rien trouvé dans ta bibliothèque.")).font(.system(size: 13)).foregroundStyle(.secondary)
+                    }
+                    VStack(spacing: 2) {
+                        ForEach(songs) { song in
+                            MusicSongRow(song: song) {
+                                model.rememberSearch(query)
+                                MusicLibrary.play(song)
+                            }
+                        }
+                    }
+                } else {
+                    Text(T("Cherche un titre, un artiste ou un album de ta bibliothèque Apple Music."))
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.bottom, 10)
+        }
+    }
+
     // MARK: Accueil : récents + playlists
 
     private var homeView: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
+                LikedCard { push(.liked) }
                 if !model.recentSearches.isEmpty {
                     HStack {
                         SectionTitle(T("Recherches récentes"))
@@ -153,6 +191,7 @@ struct SearchView: View {
     private func resultsView(_ results: SearchResponse) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
+                if LikedSongs.matches(query) { LikedCard { push(.liked) } }
                 if let top = results.artistList.first {
                     SectionTitle(T("Meilleur résultat"))
                     TopArtistCard(artist: top, accent: model.palette[0]) {
@@ -210,6 +249,7 @@ struct SearchView: View {
         let text = query.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else {
             results = nil
+            songs = nil
             errorText = nil
             loading = false
             return
@@ -219,6 +259,13 @@ struct SearchView: View {
             if Task.isCancelled { return }
             loading = true
             defer { loading = false }
+            if model.searchesAppleMusic {
+                let found = await MusicLibrary.search(text)
+                if Task.isCancelled { return }
+                songs = found ?? []
+                errorText = found == nil ? T("L'app Musique n'a pas répondu. Vérifie qu'elle est ouverte.") : nil
+                return
+            }
             do {
                 let r = try await model.api.search(text)
                 if Task.isCancelled { return }

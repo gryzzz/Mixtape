@@ -9,7 +9,8 @@ APP="Mixtape Mac.app"
 SAVER="Mixtape.saver"
 TARGET="$ARCH-apple-macos14.0"
 
-echo "🎧 Construction de Mixtape Mac 3.1 ($ARCH)…"
+VERSION="$(cat ../VERSION 2>/dev/null || echo 0)"
+echo "🎧 Construction de Mixtape Mac $VERSION ($ARCH)…"
 
 if ! command -v swiftc >/dev/null 2>&1; then
   echo "❌ Le compilateur Swift est introuvable."
@@ -44,6 +45,10 @@ swiftc -O -swift-version 5 -parse-as-library -target "$TARGET" -sdk "$SDK" \
   Sources/Shared/*.swift Sources/Saver/*.swift \
   -o "build/$SAVER/Contents/MacOS/MixtapeSaver"
 cp SaverInfo.plist "build/$SAVER/Contents/Info.plist"
+
+for PLIST in "build/$APP/Contents/Info.plist" "build/$SAVER/Contents/Info.plist"; do
+  [ "$VERSION" = 0 ] || /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+done
 
 xattr -cr build
 codesign --force --deep --sign - "build/$APP"

@@ -506,6 +506,9 @@ namespace Mixtape.Tests
             Check(ShareFile.Name(null, null, date) == "Mixtape – 2026-12-21 21.30.05.png", "sans titre", ShareFile.Name(null, null, date));
             Check(ShareFile.Clean(new string('a', 200)).Length == 60, "nom coupé à 60 caractères");
             Check(RateLimit.Seconds("42") == 42 && RateLimit.Seconds(null) == 30 && RateLimit.Seconds("abc") == 30, "limite Spotify : attente lue");
+            Check(new[] { "like", "Titres LIKÉS", "mes favoris", "Coup de cœur", "coeur" }.All(LikedSongs.Matches), "recherche : titres likés reconnus");
+            Check(!LikedSongs.Matches("Ninho") && !LikedSongs.Matches("") && !LikedSongs.Matches(null), "recherche : pas de carte pour le reste");
+            Check(LikedSongs.PageUrl("youtubemusic") != null && LikedSongs.PageUrl("applemusic") == null, "page des likes selon le service");
             Check(RateLimit.Seconds("0") == 1 && RateLimit.Seconds("999999") == 86400, "limite Spotify : attente bornée");
             Check(RateLimit.Label(42) == "42 s" && RateLimit.Label(61) == "2 min" && RateLimit.Label(7000) == "2 h", "limite Spotify : durée lisible");
 

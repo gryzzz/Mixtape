@@ -1,6 +1,16 @@
 # Traductions communes Mac + Windows : français → (anglais, néerlandais)
 # Lancer :  python3 tools/translations.py   (régénère les fichiers Strings des deux apps)
 T = {
+"Ouvrir dans ": ("Open in ", "Openen in "),
+"Tu n'as pas encore de titres likés.": ("You don't have any liked songs yet.", "Je hebt nog geen gelikete nummers."),
+"Titres likés": ("Liked songs", "Gelikete nummers"),
+"Dans ta bibliothèque Apple Music": ("In your Apple Music library", "In je Apple Music-bibliotheek"),
+"Rien trouvé dans ta bibliothèque.": ("Nothing found in your library.", "Niets gevonden in je bibliotheek."),
+"Cherche un titre, un artiste ou un album de ta bibliothèque Apple Music.": ("Search for a song, artist or album in your Apple Music library.", "Zoek een nummer, artiest of album in je Apple Music-bibliotheek."),
+"L'app Musique n'a pas répondu. Vérifie qu'elle est ouverte.": ("The Music app didn't respond. Check that it's open.", "De Muziek-app reageerde niet. Controleer of die open is."),
+"Playlist des favoris introuvable dans Musique : mets une étoile à un titre, puis réessaie.": ("Favorites playlist not found in Music: add a star to a song, then try again.", "Favorietenlijst niet gevonden in Muziek: geef een nummer een ster en probeer opnieuw."),
+"Connecte Spotify dans les réglages pour lancer tes titres likés.": ("Connect Spotify in settings to play your liked songs.", "Verbind Spotify in de instellingen om je gelikete nummers af te spelen."),
+"Sur Windows, seul Spotify permet de lancer tes titres likés d'ici.": ("On Windows, only Spotify lets you play your liked songs from here.", "Op Windows kun je alleen met Spotify je gelikete nummers vanaf hier afspelen."),
 "Activer": ("Turn on", "Inschakelen"),
 "Annuler": ("Cancel", "Annuleren"),
 "Autorisation nécessaire": ("Permission needed", "Toestemming nodig"),
