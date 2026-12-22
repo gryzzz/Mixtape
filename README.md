@@ -130,7 +130,7 @@ winget (`winget install gryzzz.Mixtape`) is coming soon.
 
 **Why does Windows show a warning?** Mixtape is young and doesn't have a digital signature yet, so Windows doesn't know its publisher and says so. The code is public and every version is built by GitHub from that code. Only go on if the file comes from this project's page: in Edge, **…** › **Keep**; then **More info** › **Run anyway**.
 
-**Uninstall**: click the Mixtape icon › **…** menu › **Uninstall Mixtape**, or Windows Settings › Apps.
+**Uninstall**: right-click the Mixtape icon › **More** › **Uninstall Mixtape**, or Windows Settings › Apps.
 
 <p align="center">Like it? A ⭐ helps other people find it.</p>
 

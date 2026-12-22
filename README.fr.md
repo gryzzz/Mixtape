@@ -137,7 +137,7 @@ winget (`winget install gryzzz.Mixtape`) arrive bientôt.
 
 **Désinstaller** : clic droit sur l'icône Mixtape › **Plus** › **Désinstaller Mixtape**, ou Paramètres Windows › Applications.
 
-**Le fond d'écran ne s'affiche pas sur Windows ?** Double-clique sur l'icône Mixtape : les réglages s'ouvrent et le fond d'écran est remis en place. Si ça ne suffit pas, ouvre un ticket avec le fichier `%APPDATA%\Mixtape\journal.txt` (il ne contient rien de personnel).
+**Le fond d'écran ne s'affiche pas sur Windows ?** Rouvre Mixtape (Bureau ou menu Démarrer) : le mini-lecteur s'ouvre et le fond d'écran est remis en place. Si ça ne suffit pas, ouvre un ticket avec le fichier `%APPDATA%\Mixtape\journal.txt` (il ne contient rien de personnel).
 
 **D'où viennent les clips ?** De l'[iTunes Search API](https://performance-partners.apple.com/search-api), publique et documentée par Apple : quand un titre a un clip officiel dans le catalogue Apple Music, Mixtape montre son extrait officiel de 30 s, muet et en boucle, à la place de la pochette floue (avec la mention « Extrait du clip · Apple Music », et clic droit › *Ouvrir le clip dans Apple Music*). Seulement un clip du même artiste et du même titre : l'officiel d'abord, une version live s'il n'y a rien d'autre, jamais une lyric video. Pas de clip ? Mets le tien dans le dossier « Mes clips » (Réglages), nommé « Artiste - Titre », ou choisis une vidéo pour ce titre. Les Canvas de Spotify et les pochettes animées d'Apple Music ne sont pas accessibles aux autres apps : Mixtape ne les utilise pas. Les vidéos sont gardées en cache (300 Mo au plus). Pour le couper : *Clip en fond* ; il est coupé sur batterie avec le mode économie, et avec *Horloge derrière l'artiste*.
 

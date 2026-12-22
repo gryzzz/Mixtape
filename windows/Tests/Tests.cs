@@ -571,6 +571,15 @@ namespace Mixtape.Tests
             Check(new[] { "like", "Titres LIKÉS", "mes favoris", "Coup de cœur", "coups de coeur" }.All(LikedSongs.Matches), "recherche : titres likés reconnus");
             Check(!LikedSongs.Matches("Ninho") && !LikedSongs.Matches("Like a Prayer") && !LikedSongs.Matches("") && !LikedSongs.Matches(null), "recherche : pas de carte pour le reste");
             {
+                // logo de Spotify (fond transparent) : pas une pochette ; coins à peine arrondis : si
+                var cover = Enumerable.Repeat((byte)255, 32 * 32 * 4).ToArray();
+                Check(!ArtworkService.IsLogo(cover), "pochette pleine acceptée");
+                for (int i = 0; i < 20; i++) cover[i * 4 + 3] = 0;
+                Check(!ArtworkService.IsLogo(cover), "pochette aux coins arrondis acceptée");
+                for (int i = 0; i < 220; i++) cover[i * 4 + 3] = 0;
+                Check(ArtworkService.IsLogo(cover), "logo sur fond transparent refusé");
+            }
+            {
                 // flou du fond : un bord franc devient un dégradé lisse, sans marche d'escalier
                 int w = 240;
                 var px = new byte[w * w * 4];
