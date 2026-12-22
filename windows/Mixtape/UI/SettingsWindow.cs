@@ -22,7 +22,7 @@ namespace Mixtape.UI
             _host = host;
             Title = L.T("Réglages") + " — Mixtape";
             Width = 840;
-            Height = 680;
+            Height = Math.Min(680, ScreenPlace.MouseArea.Height - 16);
             ResizeMode = ResizeMode.CanMinimize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Ui.Solid(Color.FromRgb(14, 14, 18));
@@ -65,6 +65,7 @@ namespace Mixtape.UI
             _sidebar.Children.Clear();
             for (int i = 0; i < TabNames.Length; i++)
             {
+                if (i == 2 && !Native.ScreensaverAvailable) continue;
                 int index = i;
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 var icon = Ui.Icon(Glyphs[i], 14);
@@ -434,7 +435,7 @@ namespace Mixtape.UI
             var root = new StackPanel();
             root.Children.Add(Title2(L.T("Économiseur d'écran")));
             root.Children.Add(Note(L.T("Quand ton PC est inactif, Mixtape peut s'afficher en grand : pochette, halo, horloge et paroles. Windows ouvrira ses réglages pour que tu confirmes.")));
-            var install = Ui.Pill(L.T("Installer l'économiseur"), () => Native.InstallScreensaver(), true, "\uE7F4");
+            var install = Ui.Pill(L.T("Installer l'économiseur"), Native.AskScreensaver, true, "\uE7F4");
             install.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(Card(install));
             return root;
@@ -467,7 +468,9 @@ namespace Mixtape.UI
             // Mises à jour
             var updateStack = new StackPanel();
             updateStack.Children.Add(Ui.Text(L.T("Mises à jour"), 13, FontWeights.SemiBold));
-            if (_host.AvailableUpdate != null)
+            if (Distribution.IsStore)
+                updateStack.Children.Add(Note(L.T("Le Microsoft Store met Mixtape à jour tout seul.") + " (" + Updater.CurrentText + ")"));
+            else if (_host.AvailableUpdate != null)
             {
                 updateStack.Children.Add(Ui.Text(L.T("Nouvelle version disponible : ") + _host.AvailableUpdate, 12, FontWeights.SemiBold, Ui.Solid(Color.FromRgb(48, 209, 88))));
                 var progress = Ui.Text("", 12, FontWeights.Normal, Ui.White(0.7));
@@ -484,8 +487,8 @@ namespace Mixtape.UI
                 check.HorizontalAlignment = HorizontalAlignment.Left;
                 updateStack.Children.Add(check);
             }
-            updateStack.Children.Add(new Border { Height = 10 });
-            updateStack.Children.Add(Ui.Switch(L.T("Notification à chaque nouvelle version"), () => s.UpdateNotifications, _host.SetUpdateNotifications));
+            if (!Distribution.IsStore) updateStack.Children.Add(new Border { Height = 10 });
+            if (!Distribution.IsStore) updateStack.Children.Add(Ui.Switch(L.T("Notification à chaque nouvelle version"), () => s.UpdateNotifications, _host.SetUpdateNotifications));
             root.Children.Add(Card(updateStack));
 
             // Un souci ? Ticket GitHub pré-rempli, relu dans le navigateur avant envoi

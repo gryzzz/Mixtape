@@ -264,6 +264,10 @@ namespace Mixtape.Core
         public static void MoveTo(IntPtr hwnd, int x, int y) =>
             SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, 0x0001 | SWP_NOZORDER | SWP_NOACTIVATE);
 
+        /// <summary>Couvre exactement cet écran, en pixels, quel que soit son agrandissement.</summary>
+        public static void Cover(IntPtr hwnd, System.Drawing.Rectangle screen) =>
+            SetWindowPos(hwnd, IntPtr.Zero, screen.Left, screen.Top, screen.Width, screen.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+
         /// <summary>Redessine le vrai fond d'écran (à la fermeture).</summary>
         public static void RefreshWallpaper()
         {
@@ -284,11 +288,13 @@ namespace Mixtape.Core
         {
             get
             {
+                if (Distribution.IsStore) return Distribution.StartupEnabled;
                 using var key = Registry.CurrentUser.OpenSubKey(RunKey);
                 return key?.GetValue("Mixtape") != null;
             }
             set
             {
+                if (Distribution.IsStore) { Distribution.StartupEnabled = value; return; }
                 using var key = Registry.CurrentUser.CreateSubKey(RunKey);
                 if (value) key.SetValue("Mixtape", "\"" + Environment.ProcessPath + "\"");
                 else key.DeleteValue("Mixtape", false);
@@ -296,6 +302,18 @@ namespace Mixtape.Core
         }
 
         // ── Économiseur d'écran ─────────────────────────────────────
+
+        /// <summary>
+        /// Pas dans la version du Microsoft Store : Windows y garde pour l'app seule les fichiers et réglages
+        /// qu'elle crée, il ne trouverait donc jamais l'économiseur.
+        /// </summary>
+        public static bool ScreensaverAvailable => !Distribution.IsStore;
+
+        /// <summary>Bouton « Installer l'économiseur » : un échec se voit.</summary>
+        public static void AskScreensaver()
+        {
+            if (!InstallScreensaver()) Mixtape.UI.SyncToast.Flash(L.T("L'économiseur n'a pas pu être installé."));
+        }
 
         public static string ScreensaverPath =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -317,7 +335,7 @@ namespace Mixtape.Core
                 Process.Start(new ProcessStartInfo("control.exe", "desk.cpl,,@screensaver") { UseShellExecute = true });
                 return true;
             }
-            catch { return false; }
+            catch (Exception e) { Log.Error("économiseur", e); return false; }
         }
 
         /// <summary>
@@ -328,6 +346,7 @@ namespace Mixtape.Core
         {
             try
             {
+                if (!ScreensaverAvailable) return;
                 var exe = Environment.ProcessPath;
                 if (!File.Exists(ScreensaverPath) || string.Equals(exe, ScreensaverPath, StringComparison.OrdinalIgnoreCase)) return;
                 if (FileVersionInfo.GetVersionInfo(ScreensaverPath).FileVersion == FileVersionInfo.GetVersionInfo(exe).FileVersion
@@ -336,21 +355,6 @@ namespace Mixtape.Core
                 Log.Write("économiseur mis à jour");
             }
             catch (Exception e) { Log.Error("mise à jour de l'économiseur", e); }
-        }
-
-        public static void RemoveScreensaver()
-        {
-            try
-            {
-                using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop"))
-                {
-                    var current = key.GetValue("SCRNSAVE.EXE") as string;
-                    if (current != null && current.EndsWith("Mixtape.scr", StringComparison.OrdinalIgnoreCase))
-                        key.DeleteValue("SCRNSAVE.EXE", false);
-                }
-                if (File.Exists(ScreensaverPath)) File.Delete(ScreensaverPath);
-            }
-            catch { }
         }
     }
 }

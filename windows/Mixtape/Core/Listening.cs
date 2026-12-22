@@ -57,9 +57,15 @@ namespace Mixtape.Core
         private static readonly HashSet<string> Music = new HashSet<string>
             { "spotify", "applemusic", "itunes", "deezer", "tidal", "amazonmusic", "soundcloud", "youtubemusic" };
 
-        /// <summary>Un navigateur peut lire n'importe quelle vidéo : elle ne compte que si des paroles existent.</summary>
-        public static bool Known(string source, LyricsKind? lyrics) =>
-            Music.Contains(source ?? "") || lyrics == LyricsKind.Synced || lyrics == LyricsKind.PlainOnly || lyrics == LyricsKind.Instrumental;
+        /// <summary>Plus long que ça et sans paroles : un podcast ou une émission (Windows ne dit pas si Spotify joue un podcast).</summary>
+        public const double LongestSong = 15 * 60;
+
+        /// <summary>
+        /// Une chanson, à coup sûr ? Des paroles existent, ou un service de musique joue un titre d'une durée normale.
+        /// Un navigateur peut lire n'importe quelle vidéo : sans paroles, elle ne compte pas.
+        /// </summary>
+        public static bool Known(string source, LyricsKind? lyrics, double duration = 0) =>
+            (Music.Contains(source ?? "") && duration <= LongestSong) || lyrics == LyricsKind.Synced || lyrics == LyricsKind.PlainOnly || lyrics == LyricsKind.Instrumental;
 
         /// <summary>Pubs, podcasts, démo : jamais dans la rétro.</summary>
         public static bool IsSong(string id, string title, string artist)
@@ -212,7 +218,7 @@ namespace Mixtape.Core
             bool play = _meter.Add(track.Id + "\n" + track.Title, position, track.Duration, step);
             var local = DateTime.Now;
             var today = Day(local);
-            OpenMonth(today.Substring(0, 7));
+            if (!OpenMonth(today.Substring(0, 7))) return false;
             ListenRules.Add(_rows, today, local.Hour, ListenRules.MainArtist(track.Artist),
                 track.Title, track.Album, step, play ? 1 : 0);
             _dirty = true;
@@ -222,15 +228,20 @@ namespace Mixtape.Core
             return true;
         }
 
-        private void OpenMonth(string month)
+        /// <summary>Faux si le fichier existe mais qu'on ne peut pas le lire tout de suite : on n'écrit alors rien par-dessus.</summary>
+        private bool OpenMonth(string month)
         {
-            if (_month == month) return;
+            if (_month == month) return true;
             Save();
+            var rows = Read(FileOf(month));
+            if (rows == null) return false;
             _month = month;
-            _rows = Read(FileOf(month));
+            _rows = rows;
+            _dirty = false;
+            return true;
         }
 
-        /// <summary>Un fichier abîmé est mis de côté, jamais écrasé.</summary>
+        /// <summary>Un fichier abîmé est mis de côté, jamais écrasé. Null : occupé par un autre programme (antivirus, sauvegarde).</summary>
         private static List<ListenRow> Read(string path)
         {
             if (!File.Exists(path)) return new List<ListenRow>();
@@ -244,7 +255,7 @@ namespace Mixtape.Core
                 Log.Error("rétro : fichier illisible", e);
                 try { File.Move(path, Path.ChangeExtension(path, ".abime"), true); } catch { }
             }
-            catch (Exception e) { Log.Error("rétro : lecture", e); }
+            catch (Exception) { return null; }
             return new List<ListenRow>();
         }
 
@@ -274,7 +285,7 @@ namespace Mixtape.Core
                 var rows = new List<ListenRow>();
                 if (Directory.Exists(Folder))
                     foreach (var path in Directory.GetFiles(Folder, "*.json").OrderBy(p => p, StringComparer.Ordinal))
-                        if (string.CompareOrdinal(Path.GetFileNameWithoutExtension(path), from.Substring(0, 7)) >= 0) rows.AddRange(Read(path));
+                        if (string.CompareOrdinal(Path.GetFileNameWithoutExtension(path), from.Substring(0, 7)) >= 0) rows.AddRange(Read(path) ?? new List<ListenRow>());
                 return Retro.Make(rows, from);
             });
         }

@@ -387,12 +387,13 @@ namespace Mixtape
                 menu.Add(MenuEntry.Line());
             }
 
-            // Lecture
-            menu.Add(MenuEntry.Title(m.Track != null ? m.Track.Title + "  ·  " + m.Track.Artist : L.T("Rien en lecture")));
+            // Lecture (rien d'ouvert : les boutons sont grisés, ils ne feraient rien)
+            bool ready = m.SourceFound || m.Demo;
+            menu.Add(MenuEntry.Title(m.Track != null ? m.Track.Title + (string.IsNullOrWhiteSpace(m.Track.Artist) ? "" : "  ·  " + m.Track.Artist) : L.T("Rien en lecture")));
             var play = MenuEntry.Row(
-                Button("\uE892", L.T("Titre précédent"), m.Previous),
-                Button(m.IsPlaying ? "\uE769" : "\uE768", m.IsPlaying ? L.T("Pause") : L.T("Lecture"), m.PlayPause),
-                Button("\uE893", L.T("Titre suivant"), m.Next));
+                Button("\uE892", L.T("Titre précédent"), m.Previous, ready),
+                Button(m.IsPlaying ? "\uE769" : "\uE768", m.IsPlaying ? L.T("Pause") : L.T("Lecture"), m.PlayPause, ready),
+                Button("\uE893", L.T("Titre suivant"), m.Next, ready));
             if (m.Track != null && m.IsSpotify)
                 play.Children.Add(new MenuEntry
                 {
@@ -411,8 +412,8 @@ namespace Mixtape
             menu.Add(MenuEntry.Do("\uE8D6", L.T("Mini-lecteur"), ShowMini));
             if (m.IsSpotify) menu.Add(MenuEntry.Do("\uE721", L.T("Rechercher un son"), ShowSearch, HotKeyLabel));
             menu.Add(MenuEntry.Do(_full != null ? "\uE73F" : "\uE740", _full != null ? L.T("Quitter le plein écran") : L.T("Plein écran"),
-                ToggleFullScreen, "Ctrl+Alt+Maj+F"));
-            menu.Add(MenuEntry.Do("\uE8E4", L.T("Toutes les paroles"), ToggleLyrics, "Ctrl+Alt+Maj+L"));
+                ToggleFullScreen, "Ctrl+Alt+" + ShiftKey + "+F"));
+            menu.Add(MenuEntry.Do("\uE8E4", L.T("Toutes les paroles"), ToggleLyrics, "Ctrl+Alt+" + ShiftKey + "+L"));
             menu.Add(MenuEntry.Do("\uE72D", L.T("Partager ce moment"), ShareMomentNow, enabled: m.Track != null));
             menu.Add(MenuEntry.Do("\uE9D2", L.T("Ta rétro…"), ShowRetro));
             menu.Add(MenuEntry.Line());
@@ -446,8 +447,11 @@ namespace Mixtape
         }
 
         /// <summary>Un bouton de lecture : le menu reste ouvert.</summary>
-        private static MenuEntry Button(string glyph, string text, Action run) =>
-            new MenuEntry { Glyph = glyph, Text = text, KeepOpen = true, Run = () => { run(); return Task.CompletedTask; } };
+        private static MenuEntry Button(string glyph, string text, Action run, bool enabled = true) =>
+            new MenuEntry { Glyph = glyph, Text = text, Enabled = enabled, KeepOpen = true, Run = () => { run(); return Task.CompletedTask; } };
+
+        /// <summary>La touche s'appelle « Maj » en français, « Shift » ailleurs.</summary>
+        private static string ShiftKey => L.Lang == "fr" ? "Maj" : "Shift";
 
         /// <summary>Source de la musique : automatique, ou un des services ouverts.</summary>
         private MenuEntry SourceMenu()
@@ -665,7 +669,7 @@ namespace Mixtape
         private void CountListening()
         {
             var m = Player.Media;
-            if (Listening.Tick(m.Demo ? null : m.Track, m.IsPlaying, Player.Position, ListenRules.Known(m.SourceKey, Player.Lyrics?.Kind)))
+            if (Listening.Tick(m.Demo ? null : m.Track, m.IsPlaying, Player.Position, ListenRules.Known(m.SourceKey, Player.Lyrics?.Kind, m.Track?.Duration ?? 0)))
                 SyncToast.Flash(L.T("Ta rétro commence. Tout reste sur cet ordinateur."));
         }
 
@@ -680,7 +684,7 @@ namespace Mixtape
 
         private static void RevealFile(string path)
         {
-            try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true }); }
+            try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + Distribution.Visible(path) + "\"") { UseShellExecute = true }); }
             catch (Exception e) { Log.Error("ouvrir le dossier", e); }
         }
 
@@ -720,7 +724,8 @@ namespace Mixtape
                 LyricsStyle = styleName + " (" + style + ")",
                 LyricsState = state,
                 TrackId = t?.Id != null && t.Id.StartsWith("spotify:track:") ? t.Id : null,
-                Extra = L.T("Journal (à glisser ici si tu veux) : ") + @"%APPDATA%\Mixtape\journal.txt",
+                Extra = L.T("Journal (à glisser ici si tu veux) : ")
+                    + (Distribution.IsStore ? @"%LOCALAPPDATA%\Packages\" + Distribution.PackageFamily + @"\LocalCache\Roaming" : "%APPDATA%") + @"\Mixtape\journal.txt",
             };
         }
 
@@ -741,7 +746,7 @@ namespace Mixtape
             try
             {
                 System.IO.Directory.CreateDirectory(Settings.Folder);
-                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Settings.Folder + "\"") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Distribution.Visible(Settings.Folder) + "\"") { UseShellExecute = true });
             }
             catch (Exception e) { Log.Error("ouvrir le journal", e); }
         }
@@ -756,6 +761,13 @@ namespace Mixtape
         public async void InstallUpdate(Action<string> status)
         {
             if (_installing) return;
+            if (Uninstaller.IsScoop(Environment.ProcessPath))
+            {
+                // sinon Mixtape serait installée deux fois
+                MessageBox.Show(L.T("Mixtape a été installée avec Scoop. Pour la mettre à jour, ouvre PowerShell et tape :") + "\n\nscoop update mixtape",
+                    "Mixtape", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             _installing = true;
             status?.Invoke(L.T("Téléchargement…"));
             var progress = new Progress<double>(p => status?.Invoke(L.T("Téléchargement…") + $" {(int)(p * 100)} %"));

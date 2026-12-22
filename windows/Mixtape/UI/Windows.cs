@@ -162,6 +162,8 @@ namespace Mixtape.UI
                 Content = _scene;
             }
 
+            // avant l'agrandissement : sinon un deuxième écran à une autre échelle pourrait rester vide
+            SourceInitialized += (s, e) => Native.Cover(new WindowInteropHelper(this).Handle, screen.Bounds);
             Loaded += (s, e) => WindowState = WindowState.Maximized;
             if (immersive)
             {

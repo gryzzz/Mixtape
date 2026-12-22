@@ -109,6 +109,9 @@ namespace Mixtape.Tests
                 && !ListenRules.IsSong(null, "Vidéo", " "), "pub, podcast, démo : jamais");
             Check(ListenRules.Known("spotify", null) && !ListenRules.Known("browser", LyricsKind.NotFound) && !ListenRules.Known("browser", LyricsKind.Loading)
                 && ListenRules.Known("browser", LyricsKind.Synced), "navigateur : seulement une chanson connue");
+            Check(!ListenRules.Known("spotify", LyricsKind.NotFound, 70 * 60) && !ListenRules.Known("spotify", null, 40 * 60)
+                && ListenRules.Known("spotify", LyricsKind.Synced, 20 * 60) && ListenRules.Known("spotify", null, 9 * 60) && ListenRules.Known("deezer", LyricsKind.NotFound, 0),
+                "podcast ou émission : pas dans la rétro ; long titre avec paroles : oui");
 
             var rows = new List<ListenRow>();
             ListenRules.Add(rows, "2026-12-01", 9, "Vieux", "Ancien", "", 6000, 20);
@@ -737,6 +740,14 @@ namespace Mixtape.Tests
             Check(Uninstaller.PathOf("\"C:\\Users\\a b\\Desktop\\Mixtape\\unins000.exe\" /x") == "C:\\Users\\a b\\Desktop\\Mixtape\\unins000.exe", "désinstalleur : chemin entre guillemets");
             Check(Uninstaller.PathOf("C:\\Mixtape\\unins001.exe") == "C:\\Mixtape\\unins001.exe", "désinstalleur : chemin sans guillemets");
             Check(Uninstaller.PathOf("C:\\Windows\\cmd.exe") == null && Uninstaller.PathOf("unins000.exe") == null && Uninstaller.PathOf(null) == null, "désinstalleur : rien d'autre n'est lancé");
+            {
+                const string roaming = @"C:\Users\a\AppData\Roaming", local = @"C:\Users\a\AppData\Local";
+                string Store(string path) => Distribution.Private(path, "Nom.Mixtape_1a2b", roaming, local);
+                Check(Store(roaming + @"\Mixtape\journal.txt") == local + @"\Packages\Nom.Mixtape_1a2b\LocalCache\Roaming\Mixtape\journal.txt", "Store : journal retrouvé dans le dossier privé");
+                Check(Store(local + @"\Mixtape\Clips") == local + @"\Packages\Nom.Mixtape_1a2b\LocalCache\Local\Mixtape\Clips", "Store : dossier local retrouvé");
+                Check(Store(@"C:\Users\a\Pictures\Mixtape\b.png") == @"C:\Users\a\Pictures\Mixtape\b.png" && Store(Store(local + @"\Mixtape")) == Store(local + @"\Mixtape"), "Store : les images ne bougent pas, un chemin déjà privé non plus");
+                Check(!Distribution.IsStore && Native.ScreensaverAvailable && Distribution.Visible(roaming) == roaming, "hors du Store : rien ne change");
+            }
             Check(Uninstaller.IsScoop(@"C:\Users\a\scoop\apps\mixtape\current\Mixtape.exe") && !Uninstaller.IsScoop(@"C:\Users\a\AppData\Local\Programs\Mixtape\Mixtape.exe"), "version Scoop reconnue");
             Check(LikedSongs.PageUrl("youtubemusic") != null && LikedSongs.PageUrl("applemusic") == null, "page des likes selon le service");
             Check(RateLimit.Seconds("0") == 1 && RateLimit.Seconds("999999") == 86400, "limite Spotify : attente bornée");

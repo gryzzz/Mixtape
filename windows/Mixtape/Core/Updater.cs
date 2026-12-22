@@ -25,6 +25,7 @@ namespace Mixtape.Core
         /// </summary>
         public static async Task<bool> InstallAsync(IProgress<double> progress = null)
         {
+            if (Distribution.IsStore) return false;
             try
             {
                 var path = Path.Combine(Path.GetTempPath(), "Mixtape-Windows-Setup.exe");
@@ -53,12 +54,13 @@ namespace Mixtape.Core
                 });
                 return true;
             }
-            catch { return false; }
+            catch (Exception e) { Log.Error("mise à jour", e); return false; }
         }
 
         /// <summary>Renvoie le numéro de la nouvelle version, ou null s'il n'y en a pas.</summary>
         public static async Task<string> CheckAsync()
         {
+            if (Distribution.IsStore) return null;   // le Store s'en charge
             try
             {
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };

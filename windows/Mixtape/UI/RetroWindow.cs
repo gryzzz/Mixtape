@@ -198,6 +198,10 @@ namespace Mixtape.UI
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Ui.Solid(Color.FromRgb(15, 15, 17));
 
+            // écran de portable agrandi (150 %) : la carte rapetisse, la fenêtre reste entière
+            _card.Height = Math.Min(614, Math.Max(380, ScreenPlace.MouseArea.Height - 110));
+            _card.Width = _card.Height * ShareMoment.Width / ShareMoment.Height;
+
             var side = new DockPanel { Width = 280, Margin = new Thickness(28, 0, 0, 0), LastChildFill = false };
             void Top(UIElement el) { DockPanel.SetDock(el, Dock.Top); side.Children.Add(el); }
             void Bottom(UIElement el) { DockPanel.SetDock(el, Dock.Bottom); side.Children.Add(el); }
@@ -227,6 +231,7 @@ namespace Mixtape.UI
             root.Children.Add(_card);
             root.Children.Add(side);
             Content = root;
+            Closed += (s, e) => _loading++;   // fermée pendant le chargement : rien à dessiner
             KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Escape) Close(); };
             Show(7);
         }

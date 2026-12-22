@@ -214,14 +214,19 @@ namespace Mixtape.UI
             retroLink.ToolTip = L.T("Ta rétro");
             footerLeft.Children.Add(retroLink);
             footer.Children.Add(footerLeft);
-            var quit = FooterLink(L.T("Quitter"), () => _host.Quit());
-            Grid.SetColumn(quit, 1);
-            footer.Children.Add(quit);
             root.Children.Add(footer);
 
             var version = Ui.Text("Mixtape " + Updater.CurrentText, 10, FontWeights.Normal, Ui.White(0.3));
-            version.Margin = new Thickness(4, 6, 0, 0);
-            root.Children.Add(version);
+            version.Margin = new Thickness(6, 0, 0, 0);
+            version.VerticalAlignment = VerticalAlignment.Center;
+            // « Quitter » sur cette ligne : avec les liens du dessus, il n'y avait pas la place dans toutes les langues
+            var last = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var quit = FooterLink(L.T("Quitter"), () => _host.Quit());
+            quit.Margin = new Thickness(0);
+            DockPanel.SetDock(quit, Dock.Right);
+            last.Children.Add(quit);
+            last.Children.Add(version);
+            root.Children.Add(last);
 
             Content = new Border
             {

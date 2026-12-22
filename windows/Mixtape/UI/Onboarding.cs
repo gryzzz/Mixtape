@@ -24,7 +24,7 @@ namespace Mixtape.UI
             _host = host;
             Title = "Mixtape";
             Width = 640;
-            Height = 600;
+            Height = Math.Min(600, ScreenPlace.MouseArea.Height - 16);
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Ui.Solid(Color.FromRgb(14, 14, 18));
@@ -33,7 +33,7 @@ namespace Mixtape.UI
             var grid = new Grid { Margin = new Thickness(36, 30, 36, 24) };
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.Children.Add(_page);
+            grid.Children.Add(new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
             Grid.SetRow(_dots, 1);
             grid.Children.Add(_dots);
             Content = grid;
@@ -115,7 +115,7 @@ namespace Mixtape.UI
                 var t = _host.Player.Media.Track;
                 if (t != null)
                 {
-                    status.Text = "✓  " + L.T("Trouvé : ") + t.Title + " — " + t.Artist;
+                    status.Text = "✓  " + L.T("Trouvé : ") + t.Title + (string.IsNullOrWhiteSpace(t.Artist) ? "" : " — " + t.Artist);
                     status.Foreground = Ui.Solid(Color.FromRgb(48, 209, 88));
                 }
                 else
@@ -184,7 +184,7 @@ namespace Mixtape.UI
             var buttons = Buttons(connect, Ui.Pill(L.T("Retour"), () => GoTo(1), false, "\uE72A"));
             if (api.IsConnected) buttons.Children.Insert(1, Ui.Pill(L.T("Déconnecter"), () => { api.Disconnect(); GoTo(2); }, false));
             p.Children.Add(buttons);
-            return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            return p;
         }
 
         private UIElement Done()
@@ -195,9 +195,14 @@ namespace Mixtape.UI
             var option = Ui.Text(L.T("En option"), 12, FontWeights.Bold, Ui.White(0.6));
             option.Margin = new Thickness(0, 18, 0, 0);
             p.Children.Add(option);
-            p.Children.Add(Buttons(
-                Ui.Pill(L.T("Économiseur d'écran"), () => Native.InstallScreensaver(), false, "\uE7F4"),
-                Ui.Pill(_host.Api.IsConnected ? L.T("Recherche activée ✓") : L.T("Activer la recherche"), () => GoTo(2), false, "\uE721")));
+            var extras = Buttons(Ui.Pill(_host.Api.IsConnected ? L.T("Recherche activée ✓") : L.T("Activer la recherche"), () => GoTo(2), false, "\uE721"));
+            if (Native.ScreensaverAvailable)
+            {
+                var saver = Ui.Pill(L.T("Économiseur d'écran"), Native.AskScreensaver, false, "\uE7F4");
+                saver.Margin = new Thickness(0, 0, 10, 0);
+                extras.Children.Insert(0, saver);
+            }
+            p.Children.Add(extras);
             p.Children.Add(Buttons(Ui.Pill(L.T("Terminer"), Close, true, "\uE73E")));
             return p;
         }

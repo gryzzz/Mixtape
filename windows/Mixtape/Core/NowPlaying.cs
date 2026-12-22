@@ -149,6 +149,8 @@ namespace Mixtape.Core
             if (track.Thumbnail != null)
             {
                 var quick = await Task.Run(() => ArtworkService.Process(track.Thumbnail));
+                // logo de l'app ou image illisible : surtout ne pas s'en servir pour reconnaître la vraie pochette
+                if (quick == null) track.Thumbnail = null;
                 if (_currentId == track.Id && quick != null)
                 {
                     quick.TrackId = track.Id;

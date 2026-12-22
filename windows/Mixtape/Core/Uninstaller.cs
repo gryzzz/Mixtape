@@ -57,6 +57,14 @@ namespace Mixtape.Core
         /// </summary>
         public static bool ConfirmAndRun()
         {
+            if (Distribution.IsStore)
+            {
+                MessageBox.Show(
+                    L.T("Mixtape vient du Microsoft Store. Les paramètres de Windows vont s'ouvrir : cherche Mixtape, puis clique sur « Désinstaller »."),
+                    "Mixtape", MessageBoxButton.OK, MessageBoxImage.Information);
+                Distribution.OpenSettings("ms-settings:appsfeatures");
+                return false;
+            }
             var exe = Environment.ProcessPath ?? "";
             if (IsScoop(exe))
             {

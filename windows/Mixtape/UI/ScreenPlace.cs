@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -18,6 +19,29 @@ namespace Mixtape.UI
         public static Forms.Screen Mouse
         {
             get { try { return Forms.Screen.FromPoint(Forms.Cursor.Position); } catch { return Forms.Screen.PrimaryScreen; } }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromPoint(System.Drawing.Point point, uint flags);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
+
+        /// <summary>Place libre (sans la barre des tâches) sur l'écran de la souris, là où les fenêtres centrées s'ouvrent, en unités WPF.</summary>
+        public static System.Windows.Size MouseArea
+        {
+            get
+            {
+                try
+                {
+                    var area = Mouse.WorkingArea;
+                    var monitor = MonitorFromPoint(new System.Drawing.Point(area.Left + area.Width / 2, area.Top + area.Height / 2), 2);
+                    if (GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 && dpi > 0)
+                        return new System.Windows.Size(area.Width * 96.0 / dpi, area.Height * 96.0 / dpi);
+                }
+                catch { }
+                return new System.Windows.Size(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
+            }
         }
 
         /// <summary>L'écran du fond d'écran Mixtape.</summary>

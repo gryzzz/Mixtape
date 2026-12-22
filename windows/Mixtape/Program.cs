@@ -79,6 +79,7 @@ namespace Mixtape
 
             var host = new AppHost();
             app.Startup += (s, e) => host.Start();
+            app.Exit += (s, e) => host.Listening.Save();   // Windows s'éteint : la dernière minute compte aussi
             app.Run();
             GC.KeepAlive(mutex);
             return 0;

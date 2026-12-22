@@ -83,7 +83,7 @@ namespace Mixtape.UI
             _scroll.PreviewMouseWheel += (o, e) =>
             {
                 // on fait défiler soi-même : la fenêtre arrête de suivre la chanson
-                BeginAnimation(OffsetProperty, null);
+                HoldScroll();
                 if (_rows.Count > 0) SetFollowing(false);
             };
             _back = Ui.Pill(L.T("Revenir à la chanson"), () => { SetFollowing(true); ScrollToCurrent(); }, true, "\uE72B");
@@ -225,7 +225,7 @@ namespace Mixtape.UI
             _rows = new List<LyricLine>();
             _current = -1;
             SetFollowing(true);
-            BeginAnimation(OffsetProperty, null);
+            HoldScroll();
             _scroll.ScrollToTop();
 
             var r = _np.Lyrics;
@@ -248,6 +248,7 @@ namespace Mixtape.UI
                 {
                     LyricsKind.Loading => L.T("Recherche des paroles…"),
                     LyricsKind.Instrumental => "♪ " + L.T("Instrumental"),
+                    LyricsKind.NotFound when !r.Sure => L.T("Pas de connexion : paroles indisponibles pour l'instant."),
                     _ => L.T("Pas de paroles pour ce titre"),
                 }, 15, FontWeights.SemiBold, Ui.White(0.6));
                 message.TextWrapping = TextWrapping.Wrap;
@@ -343,6 +344,14 @@ namespace Mixtape.UI
         private static readonly DependencyProperty OffsetProperty = DependencyProperty.Register(
             "LyricsOffset", typeof(double), typeof(LyricsWindow),
             new PropertyMetadata(0.0, (d, e) => ((LyricsWindow)d)._scroll?.ScrollToVerticalOffset((double)e.NewValue)));
+
+        /// <summary>Arrête l'animation sans bouger : sans ça, la propriété revient à 0 et la page saute tout en haut.</summary>
+        private void HoldScroll()
+        {
+            double at = _scroll.VerticalOffset;
+            BeginAnimation(OffsetProperty, null);
+            _scroll.ScrollToVerticalOffset(at);
+        }
 
         /// <summary>Position du défilement qui met la ligne chantée au tiers de la fenêtre.</summary>
         private double Target()

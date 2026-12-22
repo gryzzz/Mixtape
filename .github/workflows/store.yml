@@ -1,0 +1,68 @@
+name: Paquet Microsoft Store
+
+# Lancé seulement à la main (Actions > Paquet Microsoft Store > Run workflow).
+# Fabrique un .msix NON signé, à déposer soi-même dans Partner Center : le Store le signe après sa vérification.
+# Ne publie rien et ne touche pas aux versions de GitHub.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: Mixtape.msix (non signé)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Version
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          if ($v -notmatch '^[1-9]\d*\.\d+\.\d+$') { throw "VERSION doit ressembler à 4.3.0 (trouvé : $v)" }
+          "MIXTAPE_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Tests automatiques
+        run: dotnet run --project windows/Tests/Mixtape.Tests.csproj -c Release
+      - name: Compiler Mixtape
+        # pas de fichier unique : dans un paquet, Windows vérifie et met à jour chaque fichier
+        run: >
+          dotnet publish windows/Mixtape/Mixtape.csproj -c Release -r win-x64
+          --self-contained true
+          -p:Version=${{ env.MIXTAPE_VERSION }}
+          -p:DebugType=none
+          -o windows/store/paquet
+      - name: Manifeste et images
+        run: |
+          $id = Get-Content windows/store/identite.json -Raw | ConvertFrom-Json
+          if ($id.Name -like '*EXEMPLE*') { "::warning::Valeurs d'exemple : remplis windows/store/identite.json avant l'envoi au Store." }
+          $esc = { param($t) [System.Security.SecurityElement]::Escape($t) }
+          $xml = Get-Content windows/store/AppxManifest.xml -Raw
+          $xml = $xml.Replace('@NAME@', (& $esc $id.Name)).Replace('@PUBLISHER@', (& $esc $id.Publisher))
+          $xml = $xml.Replace('@PUBLISHER_NAME@', (& $esc $id.PublisherDisplayName)).Replace('@VERSION@', $env:MIXTAPE_VERSION)
+          [xml]$xml | Out-Null
+          [IO.File]::WriteAllText("$PWD/windows/store/paquet/AppxManifest.xml", $xml)
+          Copy-Item windows/store/images windows/store/paquet/images -Recurse
+      - name: Fabriquer le .msix
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $sdk) { throw 'Kit de développement Windows introuvable' }
+          $bin = $sdk.DirectoryName
+          $dir = "$PWD\windows\store\paquet"
+          New-Item windows/dist -ItemType Directory -Force | Out-Null
+          & "$bin\makepri.exe" createconfig /cf "$env:RUNNER_TEMP\priconfig.xml" /dq en-US /o
+          if ($LASTEXITCODE) { throw 'makepri createconfig' }
+          & "$bin\makepri.exe" new /pr $dir /cf "$env:RUNNER_TEMP\priconfig.xml" /mn "$dir\AppxManifest.xml" /of "$dir\resources.pri" /o
+          if ($LASTEXITCODE) { throw 'makepri new' }
+          # makeappx refuse le paquet si le manifeste ou une image ne va pas
+          & "$bin\makeappx.exe" pack /d $dir /p "windows\dist\Mixtape-$env:MIXTAPE_VERSION.msix" /o
+          if ($LASTEXITCODE) { throw 'makeappx pack' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mixtape-Microsoft-Store
+          path: windows/dist/*.msix

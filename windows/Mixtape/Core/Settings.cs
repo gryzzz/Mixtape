@@ -90,6 +90,11 @@ namespace Mixtape.Core
                     if (s != null) return s;
                 }
             }
+            catch (JsonException)
+            {
+                // fichier abîmé : gardé à côté au lieu d'être écrasé par des réglages neufs
+                try { File.Move(FilePath, FilePath + ".abime", true); } catch { }
+            }
             catch { }
             return new Settings();
         }
