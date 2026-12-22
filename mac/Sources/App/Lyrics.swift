@@ -20,12 +20,19 @@ final class LyricsStore {
 
     func load(for track: TrackInfo) {
         currentID = track.id
+        if track.id == DemoSong.id { state = .synced(DemoSong.lines); return }
         if let cached = cache[track.id] {
             state = cached
             return
         }
         state = .loading
         Task { await fetch(track, attempt: 0) }
+    }
+
+    /// Plus aucun titre : rien à afficher.
+    func clear() {
+        currentID = ""
+        state = .idle
     }
 
     /// Cherche les paroles. Si le réseau a flanché, on réessaie un peu plus tard

@@ -387,6 +387,10 @@ namespace Mixtape.UI
                 Note(L.T("« Automatique » suit l'app qui joue (Spotify d'abord si rien ne joue). Marche avec toutes les apps qui s'affichent dans les contrôles multimédia de Windows : Spotify, Apple Music, Deezer, TIDAL, Amazon Music, et les lecteurs web (YouTube Music, SoundCloud…) dans Chrome, Edge ou Firefox. Ouvre l'app pour la voir dans la liste.")),
                 Note(L.T("La recherche, la file d'attente et « J'aime » ne marchent qu'avec Spotify."))));
 
+            root.Children.Add(Card(
+                Ui.Switch(L.T("Mode démo"), () => _host.Player.Media.Demo, async v => await _host.Player.Media.SetDemoAsync(v)),
+                Note(L.T("Une chanson inventée tourne en boucle, sans le son : pour voir l'effet sans musique, ou filmer Mixtape sans pochette ni paroles d'un vrai artiste."))));
+
             var spotifyTitle = Ui.Text("Spotify", 17, FontWeights.Bold);
             spotifyTitle.Margin = new Thickness(0, 6, 0, 8);
             root.Children.Add(spotifyTitle);

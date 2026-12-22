@@ -140,6 +140,7 @@ final class AppModel {
         guard timer == nil else { return }
         player.onTrackChanged = { [weak self] track in self?.trackChanged(track) }
         player.startListening()
+        if CommandLine.arguments.contains("--demo") { setDemo(true) }
         sync.start()
         clips.economyEnabled = { [weak self] in self?.economyEnabled ?? true }
         clips.start()
@@ -202,13 +203,18 @@ final class AppModel {
         showIntro(track)
         loadArtwork(track)
         lyrics.load(for: track)
-        clips.load(track)
+        if track.id == DemoSong.id { clips.clear() } else { clips.load(track) }
         sync.setTrack(track.id)
         refreshLiked()
         // la file d'attente donne le titre suivant : ses paroles sont chargées d'avance
         refreshQueueSoon()
         bpm = 0
         beatOffset = 0
+        if track.id == DemoSong.id {
+            bpm = DemoSong.bpm
+            updateBeatOffset()
+            return
+        }
         let id = track.id
         Task {
             let found = await TempoService.bpm(artist: track.primaryArtist, title: track.name, duration: track.duration)
@@ -254,6 +260,27 @@ final class AppModel {
     func setEmojis(_ on: Bool) {
         emojisEnabled = on
         UserDefaults.standard.set(on, forKey: "emojisEnabled")
+    }
+
+    /// Mode démo : une chanson inventée joue en boucle, pour voir l'effet (ou filmer) sans musique.
+    func setDemo(_ on: Bool) {
+        if on {
+            if let cover = DemoSong.cover { LocalArtwork.shared.store(cover, key: DemoSong.id) }
+            player.startDemo()
+            showToast(T("Mode démo : chanson inventée, sans le son"))
+            return
+        }
+        player.stopDemo()
+        if player.track == nil {
+            lyrics.clear()
+            clips.clear()
+            artworkKey = ""
+            thumbnail = nil
+            withAnimation(.easeInOut(duration: 0.8)) { art = .empty }
+            artColors = Palette.defaultColors
+            bpm = 0
+            beatOffset = 0
+        }
     }
 
     func setEdgeGlow(_ on: Bool) {
@@ -502,8 +529,9 @@ final class AppModel {
                 var data = LocalArtwork.shared.data(for: url)
                 if data == nil { data = try? await URLSession.shared.data(from: url).0 }
                 if let data {
+                    let mask = track.id == DemoSong.id ? DemoSong.mask : nil
                     let quick = await Task.detached(priority: .utility) {
-                        ArtworkProcessing.process(data)
+                        ArtworkProcessing.process(data, mask: mask)
                     }.value
                     guard self.artworkKey == key else { return }
                     self.thumbnail = NSImage(data: data)

@@ -126,6 +126,7 @@ namespace Mixtape.UI
             };
             p.Children.Add(Buttons(
                 Ui.Pill(L.T("Ouvrir Spotify"), () => SpotifyApi.OpenUrl("spotify:"), false, "\uE768"),
+                Ui.Pill(L.T("Voir la démo"), async () => await _host.Player.Media.SetDemoAsync(true), false, "\uE734"),
                 Ui.Pill(L.T("Continuer"), () => GoTo(1), true, "\uE72A")));
             return p;
         }

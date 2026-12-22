@@ -4,7 +4,7 @@
 
 <p align="center">
 Ton bureau devient un écran d'ambiance pour Spotify : pochette floutée qui bouge, halo de couleur,<br>
-grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Windows</b>.
+grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Windows (bêta)</b>.
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 
 ## Ce que ça fait
 
-| | Mac | Windows |
+| | Mac | Windows (bêta) |
 |---|:-:|:-:|
 | Fond d'écran animé (pochette, halo, horloge, paroles mot par mot) | ✅ | ✅ |
 | Pochette 3D qui flotte | ✅ | ✅ |
@@ -74,6 +74,7 @@ grosse horloge et paroles qui s'allument mot par mot. Pour <b>Mac</b> et <b>Wind
 | Spotify, Apple Music, lecteurs web (YouTube Music, Deezer…) | ✅ | ✅ + presque toutes les apps de musique |
 | Partager ce moment : une image story 1080 × 1920 avec la ligne en cours | ✅ | ✅ |
 | Signaler un bug ou des paroles décalées : ouvre un ticket GitHub pré-rempli, que tu relis avant d'envoyer | ✅ | ✅ |
+| Mode démo : une chanson inventée en boucle, pour essayer sans musique | ✅ | ✅ |
 | Français, English, Nederlands | ✅ | ✅ |
 
 Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Ça marche avec Spotify, Apple Music et les lecteurs web ; sur Windows, avec presque toutes les apps de musique. Sur Mac, les lecteurs web demandent d'activer une fois « Autoriser JavaScript depuis les Apple Events » dans le navigateur.
@@ -102,7 +103,9 @@ brew install --cask mixtape
 4. Ouvre l'app. Si macOS dit qu'elle ne peut pas être vérifiée, va dans **Réglages Système › Confidentialité et sécurité**, puis clique sur **Ouvrir quand même**. À faire une seule fois : l'app n'est pas signée par Apple.
 5. Les écrans d'accueil te guident pour le reste.
 
-### Windows (10 ou 11)
+### Windows (10 ou 11, bêta)
+
+> **Bêta : testeurs bienvenus.** L'app Windows a été vérifiée sur des machines virtuelles, pas encore sur beaucoup de vrais PC. Un souci ? Clic droit sur l'icône près de l'horloge › **Signaler un bug**.
 **Avec [Scoop](https://scoop.sh) :**
 
 ```

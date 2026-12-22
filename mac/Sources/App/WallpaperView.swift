@@ -169,6 +169,8 @@ struct DesktopMenu: View {
             }
         }
 
+        Toggle(T("Mode démo"), isOn: Binding(get: { model.player.demo }, set: { model.setDemo($0) }))
+
         Divider()
 
         Menu(T("Style des paroles")) {

@@ -29,6 +29,8 @@ enum MixtapeTests {
         rapChunks()
         print("Paroles : recherche du bon titre")
         matching()
+        print("Mode démo")
+        demo()
         print("Emojis")
         emojis()
         print("Couleurs de la pochette")
@@ -168,6 +170,17 @@ enum MixtapeTests {
         check(!LyricsMatch.sameTitle("Halo", ["Hello"]), "titres différents refusés")
         check(LyricsMatch.sameArtist("Werenoi", ["Werenoi"]), "même artiste")
         check(!LyricsMatch.sameArtist("Drake", ["Ninho"]), "artiste différent refusé")
+    }
+
+    static func demo() {
+        let lines = DemoSong.lines
+        check(lines.count == 13 && lines.last!.time < DemoSong.duration, "chanson inventée : 12 lignes et une fin")
+        let shown = lines.flatMap { EmojiWords.picks($0.text).map(\.emoji) }
+        for e in ["🇧🇪", "🇲🇦", "💰", "🔥"] { check(shown.contains(e), "la démo montre \(e)") }
+        let art = DemoSong.cover.map { ArtworkProcessing.process($0, mask: DemoSong.mask) }
+        check(art?.sharp != nil && art?.colors.isEmpty == false, "pochette de la démo lisible")
+        check(art?.depth != nil, "la démo montre l'horloge derrière l'artiste")
+        if let d = art?.depth { check(d.headTop > 0.2 && d.headTop < 0.32, "haut de la casquette bien repéré", "\(d.headTop)") }
     }
 
     static func emojis() {

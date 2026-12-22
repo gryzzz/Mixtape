@@ -94,6 +94,12 @@ namespace Mixtape.Core
             if (art?.Sharp == null || art.MaskInput == null) return null;
             try
             {
+                // Mode démo : masque exact fourni avec le dessin
+                if (art.TrackId == DemoSong.Id && DemoSong.File("demo-mask.png") is byte[] png)
+                    using (var ms = new MemoryStream(png))
+                        if (DecodeMask(ms) is byte[] exact)
+                            return Analyze(art.Sharp, exact, new List<Rect> { new Rect(0.4, 0.39, 0.2, 0.26) }, new List<Rect>());
+
                 var mask = Mask(art.Key, art.MaskInput);
                 if (mask == null) return null;
                 var (faces, texts) = await DetectAsync(art.Key, art.Sharp);
@@ -142,7 +148,16 @@ namespace Mixtape.Core
             {
                 if (file == null || !File.Exists(file)) return null;
                 using var fs = File.OpenRead(file);
-                var dec = new PngBitmapDecoder(fs, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                return DecodeMask(fs);
+            }
+            catch { return null; }
+        }
+
+        private static byte[] DecodeMask(Stream stream)
+        {
+            try
+            {
+                var dec = new PngBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
                 BitmapSource f = dec.Frames[0];
                 if (f.PixelWidth != ModelSize || f.PixelHeight != ModelSize) return null;
                 if (f.Format != PixelFormats.Gray8) f = new FormatConvertedBitmap(f, PixelFormats.Gray8, null, 0);

@@ -5,7 +5,7 @@
 <p align="center">
 <b>Your desktop becomes a live lyrics wallpaper for Spotify.</b><br>
 Blurred artwork that drifts, a glow that pulses to the beat, a giant clock,<br>
-and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> and <b>Windows</b>.
+and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> and <b>Windows (beta)</b>.
 </p>
 
 <p align="center">
@@ -72,7 +72,7 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 
 ## Features
 
-| | Mac | Windows |
+| | Mac | Windows (beta) |
 |---|:-:|:-:|
 | Animated wallpaper (artwork, glow, clock, word-by-word lyrics) | ✅ | ✅ |
 | 6 lyric styles: giant words, karaoke, minimal, wave, typewriter, rap video | ✅ | ✅ |
@@ -94,11 +94,12 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Music video background: the official 30 s preview, muted, looping (when the song has one) | ✅ | ✅ |
 | Share this moment: a 1080 × 1920 story image with the current line | ✅ | ✅ |
 | Report a bug or out-of-sync lyrics: opens a pre-filled GitHub issue you review first | ✅ | ✅ |
+| Demo mode: a made-up song in a loop, to try it without music | ✅ | ✅ |
 | English, Français, Nederlands | ✅ | ✅ |
 
 ## Supported music services
 
-| Service | macOS | Windows |
+| Service | macOS | Windows (beta) |
 |---|:-:|:-:|
 | Spotify (desktop app) | ✅ | ✅ |
 | Apple Music | ✅ (Music app) | ✅ (Apple Music app) |
@@ -135,7 +136,9 @@ brew install --cask mixtape
 3. Double-click **Économiseur Mixtape.saver** to install the screen saver.
 4. Open the app. If macOS says it can't be verified, go to **System Settings › Privacy & Security** and click **Open Anyway**. Only once: the app isn't signed by Apple.
 
-### Windows (10 or 11)
+### Windows (10 or 11, beta)
+
+> **Beta: testers welcome.** The Windows app has been checked on virtual machines, not on many real PCs yet. Something wrong? Right-click the tray icon › **Report a bug**.
 **With [Scoop](https://scoop.sh):**
 
 ```

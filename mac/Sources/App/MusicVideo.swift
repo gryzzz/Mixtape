@@ -196,6 +196,15 @@ final class MusicVideoStore {
         load(artist: track.primaryArtist, title: track.name, immediately: false)
     }
 
+    /// Aucun clip à montrer (mode démo, plus de musique).
+    func clear() {
+        task?.cancel()
+        lastTrack = nil
+        key = ""
+        clip = nil
+        fileURL = nil
+    }
+
     private func load(artist: String, title: String, immediately: Bool) {
         lastTrack = (artist, title)
         let k = MusicVideoMatch.cacheKey(artist: artist, title: title)

@@ -93,6 +93,7 @@ struct SettingsView: View {
             HStack(spacing: 10) {
                 if model.player.status != .ok {
                     PillButton(title: T("Ouvrir Spotify"), icon: "play.fill") { SpotifySource.openSpotify() }
+                    PillButton(title: T("Voir la démo"), icon: "sparkles") { model.setDemo(true) }
                 }
                 PillButton(title: T("Continuer"), icon: "arrow.right", filled: true) { go(1) }
             }

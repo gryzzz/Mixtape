@@ -803,7 +803,12 @@ namespace Mixtape.UI
                     _cover.Background = new ImageBrush(Themes.Mono ? Gray(art.Sharp) : art.Sharp) { Stretch = Stretch.UniformToFill };
                 SetColors(Themes.Current(art.Colors));
             }
-            else SetColors(Themes.Current(null));
+            else
+            {
+                Ui.FadeTo(_bgA, 0, 1.0);
+                Ui.FadeTo(_bgB, 0, 1.0);
+                SetColors(Themes.Current(null));
+            }
             UpdateDepth();   // s'occupe aussi de la pochette 3D et de la mise en page
         }
 

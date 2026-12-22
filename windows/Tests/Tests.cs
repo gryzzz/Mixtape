@@ -35,6 +35,7 @@ namespace Mixtape.Tests
             Section("Style « Machine à écrire »", TypewriterStyle);
             Section("Style « Clip de rap »", RapChunks);
             Section("Paroles : recherche du bon titre", Matching);
+            Section("Mode démo", Demo);
             Section("Emojis", Emojis);
             Section("Couleurs de la pochette", Colors);
             Section("Cadrage « horloge derrière l'artiste »", Layout);
@@ -167,6 +168,21 @@ namespace Mixtape.Tests
             Check(LyricsMatch.SameTitle("Paris c'est magique", new List<string> { "Paris c’est magique" }), "apostrophes ignorées");
             Check(!LyricsMatch.SameTitle("Halo", new List<string> { "Hello" }), "titres différents refusés");
             Check(!LyricsMatch.SameArtist("Drake", new List<string> { "Ninho" }), "artiste différent refusé");
+        }
+
+        static void Demo()
+        {
+            var lines = DemoSong.Lyrics().Lines;
+            Check(lines.Count == 13 && lines[12].Time < DemoSong.Duration, "chanson inventée : 12 lignes et une fin");
+            var shown = lines.SelectMany(l => EmojiWords.Picks(l.Text)).Select(p => p.Emoji).ToList();
+            foreach (var e in new[] { "🇧🇪", "🇲🇦", "💰", "🔥" }) Check(shown.Contains(e), "la démo montre " + e);
+            var art = ArtworkService.Process(DemoSong.Track().Thumbnail);
+            Check(art?.Sharp != null && art.Colors.Length > 0, "pochette de la démo lisible");
+            if (art == null) return;
+            art.TrackId = DemoSong.Id;
+            var d = SubjectCutout.PrepareAsync(art).GetAwaiter().GetResult();
+            Check(d != null, "la démo montre l'horloge derrière l'artiste");
+            if (d != null) Check(d.HeadTop > 0.2 && d.HeadTop < 0.32, "haut de la casquette bien repéré", d.HeadTop.ToString());
         }
 
         static void Emojis()

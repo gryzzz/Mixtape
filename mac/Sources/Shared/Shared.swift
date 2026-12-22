@@ -435,7 +435,8 @@ struct DepthAnalysis: @unchecked Sendable {
 enum ArtworkProcessing {
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
-    static func process(_ data: Data) -> ProcessedArtwork {
+    /// `mask` : masque déjà connu de l'artiste (blanc = artiste), sinon Vision le cherche.
+    static func process(_ data: Data, mask: Data? = nil) -> ProcessedArtwork {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let cg = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return .empty }
@@ -446,7 +447,7 @@ enum ArtworkProcessing {
             kCGImageSourceThumbnailMaxPixelSize: 2000,
         ]
         let sharp = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? cg
-        return ProcessedArtwork(blurred: blur(sharp), sharp: sharp, depth: depth(sharp), colors: colors(sharp))
+        return ProcessedArtwork(blurred: blur(sharp), sharp: sharp, depth: mask.map { depth(sharp, mask: $0) } ?? depth(sharp), colors: colors(sharp))
     }
 
     /// Couleurs seules (pour la page artiste).
@@ -455,6 +456,21 @@ enum ArtworkProcessing {
               let cg = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return [] }
         return colors(cg)
+    }
+
+    /// Détourage à partir d'un masque fourni avec la pochette (mode démo).
+    private static func depth(_ cg: CGImage, mask: Data) -> DepthAnalysis? {
+        let w = cg.width, h = cg.height, rect = CGRect(x: 0, y: 0, width: w, height: h)
+        guard let source = CGImageSourceCreateWithData(mask as CFData, nil),
+              let gray = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.clip(to: rect, mask: gray)
+        ctx.draw(cg, in: rect)
+        guard let raw = ctx.makeImage() else { return nil }
+        return DepthAnalysis.make(raw: raw, sharp: cg, faces: [CGRect(x: 0.4, y: 0.39, width: 0.2, height: 0.26)], texts: [])
     }
 
     /// Détoure le sujet avec Vision (macOS 14), cherche visages et texte, puis analyse le tout.

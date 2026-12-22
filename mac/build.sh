@@ -35,6 +35,7 @@ swiftc -O -swift-version 5 -parse-as-library -target "$TARGET" -sdk "$SDK" \
   -o "build/$APP/Contents/MacOS/MixtapeMac"
 cp Info.plist "build/$APP/Contents/Info.plist"
 iconutil -c icns Icon/AppIcon.iconset -o "build/$APP/Contents/Resources/AppIcon.icns"
+cp Demo/demo.jpg Demo/demo-mask.png "build/$APP/Contents/Resources/"
 
 echo "  • Économiseur d'écran…"
 swiftc -O -swift-version 5 -parse-as-library -target "$TARGET" -sdk "$SDK" \

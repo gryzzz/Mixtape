@@ -233,6 +233,10 @@ struct PreferencesView: View {
             note(T("Pour un lecteur web, active une fois « Autoriser JavaScript depuis les Apple Events » : Safari › menu Développement › Réglages développeur ; Chrome, Edge, Brave › Afficher › Options pour les développeurs."))
             note(T("Les apps de bureau Deezer, Tidal et Amazon Music ne peuvent pas être lues sur Mac : utilise leur lecteur web."))
         }
+        card {
+            toggle(T("Mode démo"), "play.rectangle", { model.player.demo }, { model.setDemo($0) })
+            note(T("Une chanson inventée tourne en boucle, sans le son : pour voir l'effet sans musique, ou filmer Mixtape sans pochette ni paroles d'un vrai artiste."))
+        }
         Text("Spotify").font(.system(size: 17, weight: .bold))
         note(T("Pour chercher des sons, voir tes playlists et ajouter à la file d'attente, Mixtape doit se connecter à ton compte Spotify Premium. Spotify demande pour ça un « Client ID » gratuit, à créer une seule fois :"))
         card {

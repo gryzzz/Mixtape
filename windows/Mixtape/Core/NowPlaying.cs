@@ -80,7 +80,19 @@ namespace Mixtape.Core
         private async void OnTrackChanged()
         {
             var track = Media.Track;
-            if (track == null) return;
+            if (track == null)
+            {
+                // Plus aucun titre (fin de la démo) : on vide l'écran
+                _currentId = null;
+                Lyrics = new LyricsResult { Kind = LyricsKind.NotFound };
+                Art = null;
+                Bpm = BeatOffset = 0;
+                TrackChanged?.Invoke();
+                LyricsChanged?.Invoke();
+                ArtworkChanged?.Invoke();
+                return;
+            }
+            bool demo = track.Id == DemoSong.Id;
             _currentId = track.Id;
             LyricsSync.SetTrack(track.Id);
             TrackChanged?.Invoke();
@@ -94,7 +106,7 @@ namespace Mixtape.Core
             LyricsChanged?.Invoke();
             Bpm = 0;
             BeatOffset = 0;
-            var tempoTask = TempoService.BpmAsync(track.PrimaryArtist, track.Title, track.Duration);
+            var tempoTask = demo ? Task.FromResult((double)DemoSong.Bpm) : TempoService.BpmAsync(track.PrimaryArtist, track.Title, track.Duration);
 
             // 1. Pochette donnée par Windows : tout de suite
             if (track.Thumbnail != null)
@@ -110,7 +122,7 @@ namespace Mixtape.Core
             }
 
             // 2. Paroles
-            var lyrics = await LyricsService.FetchAsync(track);
+            var lyrics = demo ? DemoSong.Lyrics() : await LyricsService.FetchAsync(track);
             if (_currentId == track.Id)
             {
                 Lyrics = lyrics;
@@ -128,6 +140,7 @@ namespace Mixtape.Core
             }
 
             // 4. Même pochette en haute définition
+            if (demo) return;
             var hd = await ArtworkService.DownloadHdAsync(track.PrimaryArtist, track.Album, track.Title);
             if (hd != null)
             {

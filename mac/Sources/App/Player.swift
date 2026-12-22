@@ -217,9 +217,38 @@ final class Player {
 
     /// Recherche, file d'attente et « J'aime » passent par l'API Spotify :
     /// seulement quand la source est Spotify.
-    var isSpotify: Bool { activeKind == .spotify }
-    var capabilities: SourceCapabilities { source(activeKind).capabilities }
-    var sourceTitle: String { activeKind.title }
+    var isSpotify: Bool { !demo && activeKind == .spotify }
+    var capabilities: SourceCapabilities { demo ? [.seek] : source(activeKind).capabilities }
+    var sourceTitle: String { demo ? T("Démo") : activeKind.title }
+
+    /// Mode démo : la chanson inventée tourne en boucle, sans app de musique.
+    private(set) var demo = false
+
+    func startDemo() {
+        demo = true
+        status = .ok
+        track = DemoSong.track
+        isPlaying = true
+        restartDemo()
+        onTrackChanged?(DemoSong.track)
+    }
+
+    func stopDemo() {
+        guard demo else { return }
+        demo = false
+        track = nil
+        isPlaying = false
+        position = 0
+        status = .unknown
+        forceChange = true
+        lastScan = .distantPast
+        poll()
+    }
+
+    private func restartDemo() {
+        position = 0
+        positionDate = Date()
+    }
 
     @ObservationIgnored var onTrackChanged: ((TrackInfo) -> Void)?
     @ObservationIgnored private var positionDate = Date()
@@ -254,6 +283,7 @@ final class Player {
     // MARK: Choix de la source
 
     func setChoice(_ new: SourceChoice) {
+        stopDemo()
         choice = new
         UserDefaults.standard.set(new.key, forKey: "playbackSource")
         if case .fixed(let k) = new {
@@ -294,6 +324,10 @@ final class Player {
     }
 
     func poll() {
+        if demo {
+            if currentPosition(at: Date()) >= DemoSong.duration { restartDemo() }
+            return
+        }
         let (kind, snapshot) = pick()
         if kind != activeKind { switchTo(kind) }
         apply(snapshot)
@@ -386,18 +420,20 @@ final class Player {
         position = currentPosition(at: Date())
         positionDate = Date()
         isPlaying.toggle()
+        if demo { return }
         active.playPause()
         pollSoon()
     }
 
-    func next() { active.next(); pollSoon() }
-    func previous() { active.previous(); pollSoon() }
+    func next() { if demo { restartDemo(); return }; active.next(); pollSoon() }
+    func previous() { if demo { restartDemo(); return }; active.previous(); pollSoon() }
 
     func seek(to seconds: Double) {
         guard capabilities.contains(.seek) else { return }
         let s = max(0, seconds)
         position = s
         positionDate = Date()
+        if demo { return }
         active.seek(to: s)
         pollSoon()
     }
@@ -433,6 +469,7 @@ final class Player {
 
     /// Lancer un titre trouvé dans la recherche passe Mixtape sur Spotify (en automatique).
     private func useSpotify() {
+        stopDemo()
         if choice == .auto { switchTo(.spotify) }
     }
 

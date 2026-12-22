@@ -86,7 +86,7 @@ namespace Mixtape.UI
 
         private void OnTrack()
         {
-            if (Settings.Current.ClipEnabled) MusicVideoService.Load(_np.Media.Track);
+            if (Settings.Current.ClipEnabled && _np.Media.Track != null && !_np.Media.Demo) MusicVideoService.Load(_np.Media.Track);
             Refresh();
         }
 
@@ -127,7 +127,7 @@ namespace Mixtape.UI
             if (_detached) return;
             var t = _np.Media.Track;
             var file = MusicVideoService.ReadyFile;
-            bool want = Allowed && Settings.Current.ClipEnabled && !PowerSaving && !_blocked()
+            bool want = Allowed && !_np.Media.Demo && Settings.Current.ClipEnabled && !PowerSaving && !_blocked()
                         && t != null && file != null && MusicVideoService.ReadyKey == MusicVideoService.KeyFor(t);
             if (!want) { if (_shown) Hide(false); return; }
 

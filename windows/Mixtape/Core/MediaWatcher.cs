@@ -61,6 +61,7 @@ namespace Mixtape.Core
         {
             switch (key)
             {
+                case "demo": return L.T("Démo");
                 case "auto": return L.T("Automatique");
                 case "spotify": return "Spotify";
                 case "applemusic": return "Apple Music";
@@ -179,6 +180,7 @@ namespace Mixtape.Core
         /// <summary>Le réglage « Source » a changé : on relit tout de suite.</summary>
         public async Task ReselectAsync()
         {
+            if (Demo) { await SetDemoAsync(false); return; }
             _session = null;
             await PollAsync();
         }
@@ -190,6 +192,34 @@ namespace Mixtape.Core
             if (artist.EndsWith(" - Topic", StringComparison.Ordinal)) artist = artist.Substring(0, artist.Length - 8);
             if (artist.EndsWith("VEVO", StringComparison.Ordinal) && artist.Length > 4) artist = artist.Substring(0, artist.Length - 4);
             return artist;
+        }
+
+        /// <summary>Mode démo : la chanson inventée tourne en boucle, sans app de musique.</summary>
+        public bool Demo { get; private set; }
+
+        public async Task SetDemoAsync(bool on)
+        {
+            if (on == Demo) return;
+            Demo = on;
+            _session = null;
+            _position = 0;
+            _positionAt = DateTime.UtcNow;
+            _apiSyncedAt = DateTime.MinValue;
+            Track = on ? DemoSong.Track() : null;
+            IsPlaying = on;
+            SourceKey = on ? "demo" : "";
+            Shuffle = Repeat = false;
+            CanShuffle = CanRepeat = !on;
+            CanSeek = true;
+            TrackChanged?.Invoke();
+            StateChanged?.Invoke();
+            if (!on) await PollAsync();
+        }
+
+        private void DemoSeek(double seconds)
+        {
+            _position = Math.Max(0, seconds);
+            _positionAt = DateTime.UtcNow;
         }
 
         public event Action TrackChanged;
@@ -223,6 +253,11 @@ namespace Mixtape.Core
 
         public async Task PollAsync()
         {
+            if (Demo)
+            {
+                if (PositionAt(DateTime.UtcNow) >= DemoSong.Duration) DemoSeek(0);
+                return;
+            }
             if (_manager == null || _polling) return;
             _polling = true;
             try
@@ -260,7 +295,7 @@ namespace Mixtape.Core
                 }
 
                 var props = await session.TryGetMediaPropertiesAsync();
-                if (props == null) return;
+                if (props == null || Demo) return;
                 var artist = CleanArtist(props.Artist);
                 // le service fait partie de l'identifiant : changer de source recharge tout
                 string id = (session.SourceAppUserModelId ?? "") + "|" + artist + "|" + (props.Title ?? "");
@@ -325,27 +360,31 @@ namespace Mixtape.Core
 
         public async void PlayPause()
         {
-            if (_session == null) return;
+            if (_session == null && !Demo) return;
             _position = PositionAt(DateTime.UtcNow);
             _positionAt = DateTime.UtcNow;
             IsPlaying = !IsPlaying;
             _apiSyncedAt = DateTime.MinValue;
             StateChanged?.Invoke();
+            if (Demo) return;
             try { await _session.TryTogglePlayPauseAsync(); } catch { }
         }
 
         public async void Next()
         {
+            if (Demo) { DemoSeek(0); return; }
             try { if (_session != null) await _session.TrySkipNextAsync(); } catch { }
         }
 
         public async void Previous()
         {
+            if (Demo) { DemoSeek(0); return; }
             try { if (_session != null) await _session.TrySkipPreviousAsync(); } catch { }
         }
 
         public async void Seek(double seconds)
         {
+            if (Demo) { DemoSeek(seconds); return; }
             if (_session == null) return;
             _position = Math.Max(0, seconds);
             _positionAt = DateTime.UtcNow;

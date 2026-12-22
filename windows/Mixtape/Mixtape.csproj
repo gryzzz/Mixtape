@@ -14,7 +14,7 @@
     <StartupObject>Mixtape.Program</StartupObject>
     <ApplicationIcon>mixtape.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>3.13.1</Version>
+    <Version>3.14.0</Version>
     <Product>Mixtape</Product>
     <Company>Mixtape</Company>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -25,6 +25,8 @@
     <Resource Include="mixtape.ico" />
     <Resource Include="Emoji\*.png" />
     <!-- Modèle U²-Netp (Apache 2.0) pour détourer l'artiste : embarqué dans Mixtape.exe -->
+    <EmbeddedResource Include="Demo\demo.jpg" LogicalName="Mixtape.demo.jpg" />
+    <EmbeddedResource Include="Demo\demo-mask.png" LogicalName="Mixtape.demo-mask.png" />
     <EmbeddedResource Include="Models\u2netp.onnx" LogicalName="Mixtape.u2netp.onnx" />
   </ItemGroup>
 

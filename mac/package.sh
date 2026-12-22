@@ -37,6 +37,7 @@ cp SaverInfo.plist "build/$SAVER/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "build/$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "build/$SAVER/Contents/Info.plist"
 iconutil -c icns Icon/AppIcon.iconset -o "build/$APP/Contents/Resources/AppIcon.icns"
+cp Demo/demo.jpg Demo/demo-mask.png "build/$APP/Contents/Resources/"
 
 xattr -cr build
 codesign --force --deep --sign - "build/$APP"

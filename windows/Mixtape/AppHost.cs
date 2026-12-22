@@ -55,6 +55,7 @@ namespace Mixtape
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) =>
                 Application.Current?.Dispatcher.BeginInvoke(new Action(() => { if (_wallpaper != null) ApplyWallpaper(true); }));
 
+            if (Environment.GetCommandLineArgs().Contains("--demo")) await Player.Media.SetDemoAsync(true);
             if (!Settings.Current.OnboardingDone) ShowOnboarding(false);
 
             _economyTimer.Tick += (s, e) => CheckEconomy();
@@ -343,6 +344,7 @@ namespace Mixtape
                 }) { Checked = chosen == k });
             }
             menu.Items.Add(sources);
+            menu.Items.Add(new Forms.ToolStripMenuItem(L.T("Mode démo"), null, async (s, e) => await m.SetDemoAsync(!m.Demo)) { Checked = m.Demo });
 
             var styles = new Forms.ToolStripMenuItem(L.T("Style des paroles"));
             foreach (var key in Settings.LyricsStyles)
