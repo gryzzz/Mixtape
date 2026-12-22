@@ -322,6 +322,8 @@ struct PreferencesView: View {
             if model.availableUpdate == nil {
                 PillButton(title: T("Vérifier maintenant"), icon: "arrow.clockwise") { model.checkForUpdate() }
             }
+            toggle(T("Notification à chaque nouvelle version"), "bell",
+                   { model.updateNotifications }, { model.setUpdateNotifications($0) })
         }
 
         card {

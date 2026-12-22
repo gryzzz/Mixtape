@@ -108,6 +108,13 @@ final class AppModel {
     var wallpaperVisible = true
     var launchAtLogin = false
     var availableUpdate: String?
+    /// Notification macOS à chaque nouvelle version (activée par défaut)
+    private(set) var updateNotifications = UpdateNotifier.shared.enabled
+
+    func setUpdateNotifications(_ on: Bool) {
+        updateNotifications = on
+        UpdateNotifier.shared.setEnabled(on)
+    }
     private(set) var screenIndex: Int = UserDefaults.standard.integer(forKey: "screenIndex")
     var language: String = L10n.setting
 
@@ -428,7 +435,10 @@ final class AppModel {
     /// Cherche une nouvelle version sur GitHub (gryzzz/mixtape).
     func checkForUpdate() {
         Task {
-            if let v = await Updater.check() { availableUpdate = v }
+            if let v = await Updater.check() {
+                availableUpdate = v
+                UpdateNotifier.shared.updateFound(v)
+            }
         }
     }
 

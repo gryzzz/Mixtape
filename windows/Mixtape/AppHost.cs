@@ -30,7 +30,7 @@ namespace Mixtape
         private bool _installing;
         private HwndSource _hotkeyWindow;
         private string _availableUpdate;
-        private readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        private readonly DispatcherTimer _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
         private Action _balloonAction;
 
         public AppHost()
@@ -592,9 +592,9 @@ namespace Mixtape
             var version = await Updater.CheckAsync();
             if (version == null || version == _availableUpdate) return;
             _availableUpdate = version;
-            _balloonAction = null;
-            _tray.ShowBalloonTip(5000, "Mixtape " + version,
-                L.T("Une nouvelle version est disponible. Clique sur l'icône Mixtape pour la télécharger."),
+            _balloonAction = () => InstallUpdate(null);
+            _tray.ShowBalloonTip(8000, L.T("Nouvelle version disponible : ") + "Mixtape " + version,
+                L.T("Clique ici pour l'installer. Mixtape redémarre toute seule."),
                 Forms.ToolTipIcon.Info);
         }
 

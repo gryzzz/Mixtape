@@ -140,12 +140,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.showSettings(step: 0) }
         }
 
-        // Nouvelle version ? (au lancement, puis toutes les 6 heures)
+        // Nouvelle version ? (au lancement, puis toutes les heures et à la sortie de veille)
+        UpdateNotifier.shared.install = { [weak self] in
+            guard let self else { return }
+            // l'avancement (ou l'erreur) se voit dans les réglages
+            self.showPreferences(tab: 3)
+            self.model.installUpdate()
+        }
+        UpdateNotifier.shared.fallback = { [weak self] text in self?.model.showToast(text) }
+        UpdateNotifier.shared.start(ask: UserDefaults.standard.bool(forKey: "onboardingDone"))
         model.checkForUpdate()
-        let updateTimer = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wokeUp),
+                                                          name: NSWorkspace.didWakeNotification, object: nil)
+        let updateTimer = Timer(timeInterval: 3600, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.model.checkForUpdate() }
         }
         RunLoop.main.add(updateTimer, forMode: .common)
+    }
+
+    @objc private func wokeUp() {
+        // le Wi-Fi met quelques secondes à revenir
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.model.checkForUpdate() }
     }
 
     // MARK: Fond d'écran
