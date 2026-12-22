@@ -14,6 +14,9 @@ namespace Mixtape.UI
     {
         public static readonly bool Light = (RenderCapability.Tier >> 16) < 2;
 
+        /// <summary>Aucune carte graphique (machine virtuelle, pilote absent) : tout est dessiné par le processeur.</summary>
+        public static readonly bool Software = (RenderCapability.Tier >> 16) == 0;
+
         private static bool _done;
 
         /// <summary>À appeler une fois au démarrage.</summary>
@@ -23,7 +26,7 @@ namespace Mixtape.UI
             _done = true;
             // Les animations lentes (fond qui dérive, pochette qui flotte) n'ont pas besoin de 60 images/s
             Timeline.DesiredFrameRateProperty.OverrideMetadata(typeof(Timeline),
-                new FrameworkPropertyMetadata { DefaultValue = Light ? 30 : 60 });
+                new FrameworkPropertyMetadata { DefaultValue = Software ? 12 : Light ? 30 : 60 });
         }
 
         public static Effect Shadow(double blur, double depth, double opacity, double direction = 315)

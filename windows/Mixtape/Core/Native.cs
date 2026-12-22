@@ -116,6 +116,27 @@ namespace Mixtape.Core
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateWindowEx(int exStyle, string cls, string name, int style,
+            int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyWindow(IntPtr hWnd);
+
+        /// <summary>Fenêtre porteuse (Windows 11 24H2) : la seule chose que le bureau accepte d'afficher.</summary>
+        private static IntPtr _carrier;
+
+        /// <summary>Vrai quand le bureau de Windows est là (faux pendant un redémarrage d'Explorer).</summary>
+        public static bool DesktopReady =>
+            FindWindow("Progman", null) != IntPtr.Zero && FindWindow("Shell_TrayWnd", null) != IntPtr.Zero;
+
+        /// <summary>Supprime la fenêtre porteuse. À appeler quand plus rien n'est dedans.</summary>
+        public static void ReleaseCarrier()
+        {
+            if (_carrier != IntPtr.Zero && IsWindow(_carrier)) DestroyWindow(_carrier);
+            _carrier = IntPtr.Zero;
+        }
+
         private const int WS_EX_TOOLWINDOW = 0x00000080;
         private const int WS_EX_NOACTIVATE = 0x08000000;
         private const int WS_EX_APPWINDOW = 0x00040000;
@@ -172,19 +193,29 @@ namespace Mixtape.Core
                 if (ok) return true;
             }
 
-            // 24H2 : on se glisse dans Progman, juste sous les icônes
-            int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
-            SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
-            SetLayeredWindowAttributes(hwnd, 0, 255, 0x2);
-            SetParent(hwnd, progman);
+            // 24H2 : on se glisse dans Progman, juste sous les icônes. Ce bureau-là n'affiche que les
+            // fenêtres « layered », et WPF retire ce style de ses propres fenêtres : le fond d'écran y était
+            // rattaché mais invisible. On passe donc par une fenêtre porteuse Win32 qui garde ce style.
             var def = defInProgman != IntPtr.Zero ? defInProgman : FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
-            SetWindowPos(hwnd, def != IntPtr.Zero ? def : IntPtr.Zero, x, y, w, h,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW | (def != IntPtr.Zero ? 0 : SWP_NOZORDER));
+            var old = _carrier;
+            const int WS_VISIBLE = 0x10000000, WS_CLIPCHILDREN = 0x02000000;
+            _carrier = CreateWindowEx(WS_EX_LAYERED | WS_EX_NOACTIVATE, "Static", "Mixtape", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                x, y, w, h, progman, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            if (_carrier == IntPtr.Zero)
+            {
+                Log.Write($"Bureau : fenêtre porteuse refusée (erreur {Marshal.GetLastWin32Error()})");
+                return false;
+            }
+            SetLayeredWindowAttributes(_carrier, 0, 255, 0x2);
+            SetParent(hwnd, _carrier);
+            if (old != IntPtr.Zero && IsWindow(old)) DestroyWindow(old);
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            SetWindowPos(_carrier, def, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | (def != IntPtr.Zero ? 0 : SWP_NOZORDER));
             // la couche WorkerW de Progman passe sous nous
             var inner = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
             if (inner != IntPtr.Zero) SetWindowPos(inner, HWND_BOTTOM, 0, 0, 0, 0, 0x0001 | 0x0002 | SWP_NOACTIVATE);
-            DesktopHost = progman;
-            bool attached = GetParent(hwnd) == progman;
+            DesktopHost = _carrier;
+            bool attached = GetParent(hwnd) == _carrier && GetParent(_carrier) == progman;
             Log.Write($"Bureau : dans Progman (icônes {(def != IntPtr.Zero ? "trouvées" : "introuvables")}) → {(attached ? "ok" : "échec")}");
             return attached;
         }
@@ -193,6 +224,12 @@ namespace Mixtape.Core
         public static void Reposition(IntPtr hwnd, int x, int y, int w, int h)
         {
             if (DesktopHost == IntPtr.Zero) return;
+            if (DesktopHost == _carrier)
+            {
+                SetWindowPos(_carrier, IntPtr.Zero, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                SetWindowPos(hwnd, IntPtr.Zero, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                return;
+            }
             var def = FindWindowEx(DesktopHost, IntPtr.Zero, "SHELLDLL_DefView", null);
             SetWindowPos(hwnd, def != IntPtr.Zero ? def : IntPtr.Zero, x, y, w, h,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW | (def != IntPtr.Zero ? 0 : SWP_NOZORDER));
@@ -210,6 +247,7 @@ namespace Mixtape.Core
         public static void PlaceAtBottom(IntPtr hwnd, int x, int y, int w, int h)
         {
             SetParent(hwnd, IntPtr.Zero);
+            ReleaseCarrier();
             int style = GetWindowLong(hwnd, GWL_STYLE);
             SetWindowLong(hwnd, GWL_STYLE, (style & ~WS_CHILD) | WS_POPUP);
             int ex = GetWindowLong(hwnd, GWL_EXSTYLE);

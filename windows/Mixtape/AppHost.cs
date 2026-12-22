@@ -265,12 +265,15 @@ namespace Mixtape
             var s = Settings.Current;
             if (_wallpaper != null && (recreate || !s.WallpaperEnabled))
             {
-                _wallpaper.Close();
-                _wallpaper = null;
+                var closing = _wallpaper;
+                _wallpaper = null;   // fermeture voulue : pas de remise en place automatique
+                closing.Close();
             }
             if (s.WallpaperEnabled && _wallpaper == null)
             {
-                _wallpaper = new WallpaperWindow(Player, s.ScreenIndex, s.CoverEnabled);
+                var window = new WallpaperWindow(Player, s.ScreenIndex, s.CoverEnabled);
+                _wallpaper = window;
+                window.Closed += (o, e) => { if (_wallpaper == window) WallpaperLost(); };
                 _wallpaper.Show();
                 if (!_wallpaper.Attached)
                 {
@@ -280,6 +283,29 @@ namespace Mixtape
                         Forms.ToolTipIcon.Info);
                 }
             }
+        }
+
+        private System.Windows.Threading.DispatcherTimer _restore;
+
+        /// <summary>
+        /// Quand Explorer redémarre, Windows détruit le bureau et le fond d'écran posé dedans.
+        /// On attend que le bureau revienne, puis on remet le fond d'écran.
+        /// </summary>
+        private void WallpaperLost()
+        {
+            _wallpaper = null;
+            if (_restore != null || Application.Current == null || Application.Current.Dispatcher.HasShutdownStarted) return;
+            Log.Write("Fond d'écran perdu (Explorer redémarré ?) : remise en place dès que le bureau revient");
+            _restore = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _restore.Tick += (s, e) =>
+            {
+                if (!Native.DesktopReady) return;
+                _restore.Stop();
+                _restore = null;
+                try { ApplyWallpaper(); }
+                catch (Exception ex) { Log.Error("remise en place du fond d'écran", ex); }
+            };
+            _restore.Start();
         }
 
         /// <summary>Clic droit sur l'icône : tout ce qu'on change souvent, en un clic.</summary>

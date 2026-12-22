@@ -120,6 +120,7 @@ namespace Mixtape.UI
             _watch.Stop();
             Scene.Detach();
             base.OnClosed(e);
+            Native.ReleaseCarrier();
             Native.RefreshWallpaper();
         }
     }
