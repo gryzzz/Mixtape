@@ -1,76 +1,64 @@
-<p align="center"><img src="docs/icon.png" width="130" alt="Mixtape"></p>
+<p align="center"><img src="docs/icon.png" width="110" alt="Mixtape"></p>
 
 <h1 align="center">Mixtape</h1>
 
+<p align="center"><b>Turn your desktop into a live lyrics wallpaper.</b><br>
+Lyrics land word by word, emojis pop out, the glow pulses to the beat.<br>
+For Spotify, Apple Music and web players. Free and open source.</p>
+
 <p align="center">
-<b>Your desktop becomes a live lyrics wallpaper for Spotify.</b><br>
-Blurred artwork that drifts, a glow that pulses to the beat, a giant clock,<br>
-and lyrics that light up word by word, with emojis popping out. On <b>macOS</b> and <b>Windows (beta)</b>.
+<a href="https://github.com/gryzzz/mixtape/releases/latest"><img src="https://img.shields.io/github/v/release/gryzzz/mixtape?style=flat-square&color=7c5cff&label=download" alt="Latest release"></a>
+<img src="https://img.shields.io/badge/macOS-14%2B-222?style=flat-square&logo=apple" alt="macOS 14+">
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(beta)-222?style=flat-square" alt="Windows 10 and 11, beta">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-222?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/gryzzz/mixtape/releases/latest"><img src="https://img.shields.io/github/v/release/gryzzz/mixtape?style=for-the-badge&color=ff3c6e&label=download" alt="Download"></a>
-<a href="https://github.com/gryzzz/mixtape/releases"><img src="https://img.shields.io/github/downloads/gryzzz/mixtape/total?style=for-the-badge&color=222" alt="Downloads"></a>
-<a href="https://github.com/gryzzz/mixtape/stargazers"><img src="https://img.shields.io/github/stars/gryzzz/mixtape?style=for-the-badge&color=222" alt="Stars"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-222?style=for-the-badge" alt="MIT license"></a>
+<a href="#install">Install</a> ·
+<a href="#what-it-does">What it does</a> ·
+<a href="#supported-music-services">Music services</a> ·
+<a href="#faq">FAQ</a> ·
+<a href="https://gryzzz.github.io/Mixtape/">Website</a> ·
+<a href="README.fr.md">Français</a>
 </p>
 
-<p align="center">
-<a href="#install"><b>Install</b></a> ·
-<a href="#features"><b>Features</b></a> ·
-<a href="#faq"><b>FAQ</b></a> ·
-<a href="https://gryzzz.github.io/Mixtape/"><b>Website</b></a> ·
-<a href="README.fr.md"><b>Français</b></a>
-</p>
+<p align="center"><a href="docs/demo-real.mp4"><img src="docs/demo-real.gif" width="880" alt="Screen recording of Mixtape on a Mac: lyrics appear word by word with emojis, a song is searched and played, and the whole wallpaper changes with it"></a></p>
+<p align="center"><sub>Real screen recording on a Mac, not a mockup. <a href="docs/demo-real.mp4">Watch the video</a></sub></p>
 
-<p align="center"><a href="docs/demo-real.mp4"><img src="docs/demo-real.gif" width="800" alt="Real screenshots of Mixtape on a Mac: clock behind the artist, word-by-word lyrics, emojis and 3D artwork"></a></p>
+**On a Mac**, paste this in Terminal:
 
-<h3 align="center">Real screenshots</h3>
+```bash
+curl -fsSL https://raw.githubusercontent.com/gryzzz/mixtape/main/install.sh | bash
+```
 
-<p align="center"><img src="docs/vraies/horloge-drake.jpg" width="800" alt="Clock behind the artist on a real Mac"></p>
+**On Windows (beta)**, get [`Mixtape-Windows-Setup.exe`](https://github.com/gryzzz/mixtape/releases/latest/download/Mixtape-Windows-Setup.exe). Homebrew, Scoop and manual installs are under [Install](#install).
+
+Press play in your music app and the wallpaper follows. You don't need an account, an API key or Spotify Premium for the lyrics. No music at hand? Turn on **demo mode** in the settings.
+
+## What it does
+
+- 🎤 **Word-by-word lyrics** in 6 styles: giant words, karaoke, minimal, wave, typewriter, rap video.
+- 🔥 **Emojis that react to the words**: 4,000 words in English, French and Dutch, slang included. Say *Casablanca* or *212* and 🇲🇦 pops out.
+- 🕒 **A clock behind the artist**, cut out from the cover.
+- 💓 **A glow and a 3D cover on the beat**, without recording your screen or your audio.
+- 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows (needs Spotify Premium).
+- 📸 **Share this moment**: a story-size image with the current line.
+- 🌙 **Screen saver and mini player** with the same look.
+- 🔋 **Pauses by itself** when the desktop is hidden or an app is full screen.
 
 <table>
 <tr>
-<td align="center"><img src="docs/vraies/horloge-jackboys.jpg" width="400"><br><b>Clock behind the artist</b></td>
-<td align="center"><img src="docs/vraies/horloge-alicia-keys.jpg" width="400"><br><b>Menu bar mini player</b></td>
+<td align="center"><img src="docs/vraies/horloge-drake.jpg" width="400" alt="Clock behind the artist"><br><b>Clock behind the artist</b></td>
+<td align="center"><img src="docs/vraies/emoji-werenoi.jpg" width="400" alt="Emojis with the lyrics"><br><b>Emojis with the lyrics</b></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/vraies/emoji-werenoi.jpg" width="400"><br><b>Emojis with the lyrics</b></td>
-<td align="center"><img src="docs/vraies/file-mary-j-blige.jpg" width="400"><br><b>Up next queue</b></td>
+<td align="center"><img src="docs/vraies/horloge-alicia-keys.jpg" width="400" alt="Menu bar mini player"><br><b>Menu bar mini player</b></td>
+<td align="center"><img src="docs/vraies/file-mary-j-blige.jpg" width="400" alt="Up next queue"><br><b>Up next queue</b></td>
 </tr>
 </table>
 
-<p align="center"><img src="docs/apercu-mots-geants.png" width="800" alt="Mixtape wallpaper: clock, giant lyrics, 3D artwork and glass player bar"></p>
-
-<table>
-<tr>
-<td align="center"><img src="docs/apercu-karaoke.png" width="260"><br><b>Karaoke</b></td>
-<td align="center"><img src="docs/apercu-discret.png" width="260"><br><b>Minimal</b></td>
-<td align="center"><img src="docs/apercu-emojis.png" width="260"><br><b>Emojis 🔥</b></td>
-</tr>
-</table>
-
-<p align="center"><img src="docs/apercu-themes.png" width="800" alt="Four color themes: artwork, neon, black and white, your color"></p>
-
-<p align="center"><sub>Real screenshots taken on a Mac. The previews below use an invented album cover and invented lyrics.</sub></p>
-
----
-
-## Why Mixtape?
-
-Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on your wallpaper**, behind your windows, like a music video playing on your desk. Glance away from your work and you know exactly where you are in the song.
-
-- 🎤 **Lyrics as a show**: giant words that pop in one by one, a karaoke mode, or a minimal line at the bottom.
-- 🔥 **Emojis that react to the lyrics**: sing "fire", "love", "night" or "money" and a 🔥 ❤️ 🌙 💸 jumps out next to the word. 4,000 words in French (rap slang included: *moula*, *frérot*, *tieks*, *keufs*…), English and Dutch, plus the flag of every country, from its name, its cities or its dialing code (*Maroc*, *Casablanca*, *212* → 🇲🇦). Up to two emojis per line.
-- 💓 **Moves to the beat**: the glow and the floating 3D cover pulse to the tempo, without any screen recording permission.
-- 🎨 **Color themes**: colors from the artwork, neon, black & white, or your own color.
-- 🔎 **Search over everything**: <kbd>⌥ Space</kbd> on Mac, <kbd>Alt Space</kbd> on Windows. Play songs, albums, artists, playlists or add to the queue.
-- ❤️ **Like button**: add the current song to your Liked Songs in one click.
-- 🌙 **Screen saver** with the same look, **mini player** in the menu bar / system tray.
-- 🎯 **Tight sync**: positions are timestamped and corrected only when the drift is visible, with network latency compensated, so words light up on the beat.
-- 🔋 **Battery friendly**: animations pause when the desktop is hidden, an app is full screen, or Spotify has been paused for 5 minutes.
-
-## Features
+<details>
+<summary><b>Every feature, Mac and Windows</b></summary>
 
 | | Mac | Windows (beta) |
 |---|:-:|:-:|
@@ -97,23 +85,9 @@ Spotify's lyrics live in a small panel you never look at. Mixtape puts them **on
 | Demo mode: a made-up song in a loop, to try it without music | ✅ | ✅ |
 | English, Français, Nederlands | ✅ | ✅ |
 
-## Supported music services
-
-| Service | macOS | Windows (beta) |
-|---|:-:|:-:|
-| Spotify (desktop app) | ✅ | ✅ |
-| Apple Music | ✅ (Music app) | ✅ (Apple Music app) |
-| Deezer, TIDAL, Amazon Music (desktop apps) | — | ✅ |
-| Web players: YouTube Music, Deezer, SoundCloud, TIDAL, Amazon Music… | ✅ Safari, Chrome, Edge, Brave ¹ | ✅ any browser |
-| Other players shown in the Windows media controls (VLC, Media Player…) | — | ✅ |
-
-Pick the source in Settings › Music, by right-clicking the desktop (Mac) or from the tray icon (Windows). **Automatic** follows whatever is playing, Spotify first. Artwork, lyrics and the beat glow work with every service. Search, queue and ❤️ use the Spotify Web API, so they only show up when the source is Spotify.
-
-¹ On Mac, web players need **Allow JavaScript from Apple Events** turned on once in the browser (Safari: Develop › Developer Settings; Chrome/Edge/Brave: View › Developer), and next/previous rely on each site's buttons, so they can break if a site changes. macOS gives no public way to read other desktop apps (Apple restricted the private MediaRemote framework in macOS 15.4), so on Mac use the web player of Deezer, TIDAL or Amazon Music.
+</details>
 
 ## Install
-
-You need a music app: Spotify, Apple Music or a web player (see [Supported music services](#supported-music-services)).
 
 ### macOS (14 Sonoma or later)
 
@@ -139,6 +113,7 @@ brew install --cask mixtape
 ### Windows (10 or 11, beta)
 
 > **Beta: testers welcome.** The Windows app has been checked on virtual machines, not on many real PCs yet. Something wrong? Right-click the tray icon › **Report a bug**.
+
 **With [Scoop](https://scoop.sh):**
 
 ```
@@ -154,6 +129,20 @@ winget (`winget install gryzzz.Mixtape`) is coming soon.
 3. Run it. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The app isn't signed.
 
 The welcome screens guide you through the rest.
+
+## Supported music services
+
+| Service | macOS | Windows (beta) |
+|---|:-:|:-:|
+| Spotify (desktop app) | ✅ | ✅ |
+| Apple Music | ✅ (Music app) | ✅ (Apple Music app) |
+| Deezer, TIDAL, Amazon Music (desktop apps) | — | ✅ |
+| Web players: YouTube Music, Deezer, SoundCloud, TIDAL, Amazon Music… | ✅ Safari, Chrome, Edge, Brave ¹ | ✅ any browser |
+| Other players shown in the Windows media controls (VLC, Media Player…) | — | ✅ |
+
+Pick the source in Settings › Music, by right-clicking the desktop (Mac) or from the tray icon (Windows). **Automatic** follows whatever is playing, Spotify first. Artwork, lyrics and the beat glow work with every service. Search, queue and ❤️ use the Spotify Web API, so they only show up when the source is Spotify.
+
+¹ On Mac, web players need **Allow JavaScript from Apple Events** turned on once in the browser (Safari: Develop › Developer Settings; Chrome/Edge/Brave: View › Developer), and next/previous rely on each site's buttons, so they can break if a site changes. macOS gives no public way to read other desktop apps (Apple restricted the private MediaRemote framework in macOS 15.4), so on Mac use the web player of Deezer, TIDAL or Amazon Music.
 
 ## FAQ
 
@@ -203,6 +192,6 @@ Every push to `main` runs the automated tests (`mac/test.sh`, `windows/Tests`) a
 - Emoji images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Mixtape is not affiliated with Spotify. Spotify is a trademark of Spotify AB.
 
-<p align="center"><b>If you like Mixtape, give it a ⭐</b>: it helps other people find it.</p>
+<p align="center">Like it? A ⭐ helps other people find it.</p>
 
 <p align="center"><a href="LICENSE">MIT License</a></p>
