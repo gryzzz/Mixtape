@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: gryzzz.Mixtape
+PackageVersion: 4.0.1
+MinimumOSVersion: 10.0.17763.0
+InstallerType: inno
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ProductCode: '{8F2C7A31-5B6E-4D0A-9C1E-6D3B2F7A9E41}_is1'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/gryzzz/mixtape/releases/download/v4.0.1/Mixtape-Windows-Setup.exe
+  InstallerSha256: 973CD7B778A005C330C8A65F4ED4784006C384723B90E71722E1B7B013F30A86
+ManifestType: installer
+ManifestVersion: 1.10.0
