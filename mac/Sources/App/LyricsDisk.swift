@@ -32,7 +32,7 @@ enum LyricsDisk {
     }
 
     /// Paroles gardées, et « fresh » = inutile de redemander à lrclib.net.
-    static func load(_ id: String, in folder: URL = folder, now: Date = Date()) -> (state: LyricsState, fresh: Bool)? {
+    static func load(_ id: String, in folder: URL = LyricsDisk.folder, now: Date = Date()) -> (state: LyricsState, fresh: Bool)? {
         let url = folder.appendingPathComponent(fileName(id))
         guard let data = try? Data(contentsOf: url),
               let entry = try? JSONDecoder().decode(Entry.self, from: data), entry.version == version else { return nil }
@@ -52,7 +52,7 @@ enum LyricsDisk {
         return (state, now.timeIntervalSince(entry.saved) < maxAge(synced: state.isSynced))
     }
 
-    static func save(_ state: LyricsState, id: String, in folder: URL = folder, now: Date = Date()) {
+    static func save(_ state: LyricsState, id: String, in folder: URL = LyricsDisk.folder, now: Date = Date()) {
         var entry = Entry(version: version, saved: now, kind: "")
         switch state {
         case .synced(let lines) where !lines.isEmpty: entry.kind = "synced"; entry.lines = lines
@@ -66,7 +66,7 @@ enum LyricsDisk {
     }
 
     /// Enlève les chansons écoutées il y a le plus longtemps. Ne touche qu'aux fichiers de ce dossier de cache.
-    static func clean(in folder: URL = folder, keeping limit: Int = limit) {
+    static func clean(in folder: URL = LyricsDisk.folder, keeping limit: Int = LyricsDisk.limit) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]))?
             .filter { $0.pathExtension == "json" } ?? []
         guard files.count > limit else { return }

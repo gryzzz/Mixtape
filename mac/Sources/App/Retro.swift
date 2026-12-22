@@ -222,7 +222,7 @@ final class ListeningLog {
         let artist = ListenRules.mainArtist(track.artist)
         let play = meter.add(track.id + "\n" + track.name, position: position, duration: track.duration, seconds: step)
         let today = Self.day(now)
-        open(String(today.prefix(7)))
+        openMonth(String(today.prefix(7)))
         ListenRules.add(&rows, day: today, hour: Calendar.current.component(.hour, from: now), artist: artist,
                         title: track.name, album: track.album, seconds: step, plays: play ? 1 : 0)
         dirty = true
@@ -231,7 +231,7 @@ final class ListeningLog {
         return true
     }
 
-    private func open(_ wanted: String) {
+    private func openMonth(_ wanted: String) {
         guard month != wanted else { return }
         save()
         month = wanted
