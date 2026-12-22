@@ -111,7 +111,7 @@ namespace Mixtape.UI
         // Paroles vérifiées toutes les 40 ms, juste avant l'affichage : le mot s'allume pile à temps
         private readonly DispatcherTimer _lyricsTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
         private readonly DispatcherTimer _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        private readonly DispatcherTimer _beatTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Perf.Light ? 50 : 33) };
+        private readonly DispatcherTimer _beatTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(Perf.Software ? 120 : Perf.Light ? 50 : 33) };
         // Le halo grandit avec le rythme par une échelle (pas de nouveau calcul de mise en page)
         private readonly ScaleTransform _sTop = new ScaleTransform(1, 1), _sBottom = new ScaleTransform(1, 1),
                                         _sLeft = new ScaleTransform(1, 1), _sRight = new ScaleTransform(1, 1);
@@ -417,7 +417,8 @@ namespace Mixtape.UI
                              double seconds, bool forever, bool autoReverse)
         {
             _ambient.Add((target, prop, from, to, seconds));
-            Ui.Animate(target, prop, from, to, seconds, true, true);
+            // Sans carte graphique, redessiner tout l'écran en continu occupe le processeur : décor fixe
+            if (!Perf.Software) Ui.Animate(target, prop, from, to, seconds, true, true);
         }
 
         /// <summary>
@@ -442,7 +443,7 @@ namespace Mixtape.UI
             }
             else
             {
-                foreach (var a in _ambient) Ui.Animate(a.target, a.prop, a.from, a.to, a.seconds, true, true);
+                if (!Perf.Software) foreach (var a in _ambient) Ui.Animate(a.target, a.prop, a.from, a.to, a.seconds, true, true);
                 foreach (var w in _waveMotion) w.Move.BeginAnimation(TranslateTransform.YProperty, w.Anim);
                 _beating = false;
                 _lyricsTimer.Start();

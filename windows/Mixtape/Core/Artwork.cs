@@ -43,15 +43,46 @@ namespace Mixtape.Core
         private static readonly Dictionary<string, string> HdCache = new Dictionary<string, string>();
 
         /// <summary>Spotify donne des pochettes en 300 px : on cherche la même en 3000 px chez Apple.</summary>
-        public static async Task<byte[]> DownloadHdAsync(string artist, string album)
+        public static async Task<byte[]> DownloadHdAsync(string artist, string album, string title = null)
         {
             try
             {
-                var url = await FindHdUrlAsync(artist, album);
+                // Les lecteurs web ne donnent souvent pas l'album : on cherche alors par le titre
+                var url = await FindHdUrlAsync(artist, album) ?? await FindHdByTitleAsync(artist, title);
                 if (url == null) return null;
                 return await Http.GetByteArrayAsync(url);
             }
             catch { return null; }
+        }
+
+        private static async Task<string> FindHdByTitleAsync(string artist, string title)
+        {
+            if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(title)) return null;
+            var key = (artist + "|titre|" + title).ToLowerInvariant();
+            if (HdCache.TryGetValue(key, out var cached)) return cached;
+            var titles = LyricsMatch.TitleVariants(title);
+            var artists = LyricsMatch.Artists(artist);
+            foreach (var country in new[] { "BE", "US" })
+            {
+                try
+                {
+                    var term = Uri.EscapeDataString(artist + " " + titles[titles.Count - 1]);
+                    var json = await Http.GetStringAsync(
+                        $"https://itunes.apple.com/search?term={term}&entity=song&limit=15&country={country}");
+                    using var doc = JsonDocument.Parse(json);
+                    foreach (var item in doc.RootElement.GetProperty("results").EnumerateArray())
+                    {
+                        var small = Str(item, "artworkUrl100");
+                        if (small.Length == 0 || !LyricsMatch.SameTitle(Str(item, "trackName"), titles)
+                            || !LyricsMatch.SameArtist(Str(item, "artistName"), artists)) continue;
+                        var hd = small.Replace("100x100bb", "3000x3000bb");
+                        HdCache[key] = hd;
+                        return hd;
+                    }
+                }
+                catch { }
+            }
+            return null;
         }
 
         private static async Task<string> FindHdUrlAsync(string artist, string album)

@@ -273,7 +273,7 @@ namespace Mixtape
             {
                 var window = new WallpaperWindow(Player, s.ScreenIndex, s.CoverEnabled);
                 _wallpaper = window;
-                window.Closed += (o, e) => { if (_wallpaper == window) WallpaperLost(); };
+                window.Lost += () => { if (_wallpaper == window) WallpaperLost(); };
                 _wallpaper.Show();
                 if (!_wallpaper.Attached)
                 {
@@ -293,7 +293,9 @@ namespace Mixtape
         /// </summary>
         private void WallpaperLost()
         {
+            var dead = _wallpaper;
             _wallpaper = null;
+            try { dead?.Close(); } catch { }
             if (_restore != null || Application.Current == null || Application.Current.Dispatcher.HasShutdownStarted) return;
             Log.Write("Fond d'écran perdu (Explorer redémarré ?) : remise en place dès que le bureau revient");
             _restore = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };

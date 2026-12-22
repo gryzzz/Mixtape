@@ -14,6 +14,8 @@ namespace Mixtape.UI
         public Scene Scene { get; }
         private readonly int _screenIndex;
         public bool Attached { get; private set; }
+        /// <summary>La fenêtre a été détruite par Windows (Explorer redémarré) : il faut en refaire une.</summary>
+        public event Action Lost;
 
         public WallpaperWindow(NowPlaying np, int screenIndex, bool coverEnabled)
         {
@@ -104,7 +106,13 @@ namespace Mixtape.UI
 
         private void Watch()
         {
-            if (Handle == IntPtr.Zero) return;
+            if (Handle == IntPtr.Zero || !Native.IsWindow(Handle))
+            {
+                // Explorer a redémarré : Windows a détruit le bureau, et cette fenêtre avec
+                _watch.Stop();
+                Lost?.Invoke();
+                return;
+            }
             if (_fallback) { Native.SendToBottom(Handle); return; }
             if (Attached && !Native.StillAttached(Handle))
             {

@@ -128,7 +128,7 @@ namespace Mixtape.Core
             }
 
             // 4. Même pochette en haute définition
-            var hd = await ArtworkService.DownloadHdAsync(track.PrimaryArtist, track.Album);
+            var hd = await ArtworkService.DownloadHdAsync(track.PrimaryArtist, track.Album, track.Title);
             if (hd != null)
             {
                 var sharp = await Task.Run(() => ArtworkService.Process(hd));

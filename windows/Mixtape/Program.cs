@@ -67,7 +67,7 @@ namespace Mixtape
                 catch { }
                 return 0;
             }
-            Log.Write($"Démarrage Mixtape {typeof(Program).Assembly.GetName().Version} sur Windows {Environment.OSVersion.Version}");
+            Log.Write($"Démarrage Mixtape {typeof(Program).Assembly.GetName().Version} sur Windows {Environment.OSVersion.Version}, niveau graphique {System.Windows.Media.RenderCapability.Tier >> 16}");
 
             var host = new AppHost();
             app.Startup += (s, e) => host.Start();
