@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: gryzzz.Mixtape
+PackageVersion: 4.4.0
+PackageLocale: fr-FR
+Publisher: gryzzz
+PublisherUrl: https://github.com/gryzzz
+PublisherSupportUrl: https://github.com/gryzzz/mixtape/issues
+PackageName: Mixtape
+PackageUrl: https://github.com/gryzzz/mixtape
+License: MIT
+LicenseUrl: https://github.com/gryzzz/mixtape/blob/main/LICENSE
+ShortDescription: Fond d'écran animé avec les paroles de la musique en cours (Spotify, Apple Music et la plupart des apps de musique).
+Description: Mixtape transforme le bureau en fond d'écran animé qui affiche la pochette et les paroles synchronisées de la musique en cours, avec un mini-lecteur et un économiseur d'écran.
+Moniker: mixtape
+Tags:
+- lyrics
+- music
+- paroles
+- spotify
+- wallpaper
+- screensaver
+ReleaseNotesUrl: https://github.com/gryzzz/mixtape/releases/tag/v4.4.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
