@@ -131,7 +131,7 @@ enum L10n {
         "Garder par-dessus les autres fenêtres": ("Keep on top of other windows", "Boven andere vensters houden"),
         "Glisse l'icône Mixtape Mac dans le dossier Applications, puis ouvre-la de là. Sinon elle ne pourra ni se mettre à jour, ni s'ouvrir au démarrage du Mac.": ("Drag the Mixtape Mac icon into the Applications folder, then open it from there. Otherwise it can't update itself or open when your Mac starts.", "Sleep het Mixtape Mac-icoon naar de map Programma's en open het daar. Anders kan het zichzelf niet bijwerken en niet openen wanneer je Mac opstart."),
         "Général": ("General", "Algemeen"),
-        "Halo au rythme du son": ("Glow to the beat", "Gloed op het ritme"),
+        "Halo au rythme des paroles": ("Glow in time with the lyrics", "Gloed op het ritme van de songtekst"),
         "Halo sur les bords": ("Glow on the edges", "Gloed aan de randen"),
         "Horloge derrière l'artiste": ("Clock behind the artist", "Klok achter de artiest"),
         "Identifiant du titre": ("Song ID", "Nummer-ID"),

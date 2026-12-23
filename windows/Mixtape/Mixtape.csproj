@@ -14,7 +14,7 @@
     <StartupObject>Mixtape.Program</StartupObject>
     <ApplicationIcon>mixtape.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>4.3.0</Version>
+    <Version>4.4.0</Version>
     <Product>Mixtape</Product>
     <Company>Mixtape (gryzzz)</Company>
     <!-- « Description du fichier » dans Windows (Propriétés, Gestionnaire des tâches) -->

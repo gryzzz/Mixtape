@@ -403,12 +403,12 @@ namespace Mixtape.UI
             _beatTimer.Start();
         }
 
-        /// <summary>Halo et pochette 3D au rythme (tempo Deezer). En pause : tout se calme.</summary>
+        /// <summary>Halo et pochette 3D au rythme des paroles. En pause : tout se calme.</summary>
         private void BeatTick()
         {
             var glowShown = Settings.Current.EdgeGlow ? Visibility.Visible : Visibility.Collapsed;
             if (_glow.Visibility != glowShown) _glow.Visibility = glowShown;
-            bool active = Settings.Current.BeatEnabled && _np.Bpm > 0 && _np.Media.IsPlaying;
+            bool active = Settings.Current.BeatEnabled && _np.Media.IsPlaying && _np.BeatHits.Count > 0;
             if (active)
             {
                 if (!_beating)
@@ -416,7 +416,7 @@ namespace Mixtape.UI
                     _beating = true;
                     _glow.BeginAnimation(OpacityProperty, null);   // arrête la « respiration »
                 }
-                double v = TempoService.Level(_np.Position, _np.Bpm, _np.BeatOffset);
+                double v = Beat.Level(_np.LyricsPosition, _np.BeatHits);
                 _glow.Opacity = 0.45 + 0.55 * v;
                 double k = 0.85 + 0.4 * v;
                 _sTop.ScaleY = _sBottom.ScaleY = k;

@@ -216,7 +216,7 @@ namespace Mixtape.UI
                 depthSwitch,
                 depthHint ?? (UIElement)new Border(),
                 Ui.Switch(L.T("Pochette 3D"), () => s.CoverEnabled, v => { s.CoverEnabled = v; s.Save(); _host.ApplyCover(); if (_preview != null) _preview.CoverEnabled = v; }),
-                Ui.Switch(L.T("Halo au rythme du son"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
+                Ui.Switch(L.T("Halo au rythme des paroles"), () => s.BeatEnabled, v => { s.BeatEnabled = v; s.Save(); }),
                 Ui.Switch(L.T("Halo sur les bords"), () => s.EdgeGlow, v => { s.EdgeGlow = v; s.Save(); }),
                 Ui.Switch(L.T("Clip en fond"), () => s.ClipEnabled, v => { s.ClipEnabled = v; s.Save(); _host.ApplyClip(); }),
                 clipFolder,

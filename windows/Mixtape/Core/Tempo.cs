@@ -1,68 +1,64 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Net.Http;
-using System.Text.Json;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 
 namespace Mixtape.Core
 {
     /// <summary>
-    /// Tempo (BPM) d'un morceau, pris dans le catalogue public de Deezer (gratuit, sans compte).
-    /// Sert à faire battre le halo et la pochette 3D en rythme, sans écouter le son du PC.
+    /// Fait battre le halo et la pochette 3D sur les paroles : un coup à chaque phrase, un plus léger à chaque mot.
+    /// Rien n'est demandé à Internet et le son du PC n'est pas écouté.
+    /// Même logique que Tempo.swift côté Mac : garder les deux identiques.
     /// </summary>
-    public static class TempoService
+    public static class Beat
     {
-        private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        private static readonly Dictionary<string, double> Cache = new Dictionary<string, double>();
-
-        public static async Task<double> BpmAsync(string artist, string title, double duration)
+        public readonly struct Hit
         {
-            var key = (artist + "|" + title).ToLowerInvariant();
-            if (Cache.TryGetValue(key, out var cached)) return cached;
-
-            var clean = Regex.Replace(title ?? "", @"\s*[\(\[](feat|ft|with|prod)[^\)\]]*[\)\]]", "", RegexOptions.IgnoreCase);
-            clean = Regex.Replace(clean, @"\s+-\s+.*$", "").Trim();
-            bool failed = false;
-            foreach (var q in new[] { $"artist:\"{artist}\" track:\"{clean}\"", $"{artist} {clean}" })
-            {
-                try
-                {
-                    var json = await Http.GetStringAsync("https://api.deezer.com/search?limit=10&q=" + Uri.EscapeDataString(q));
-                    using var doc = JsonDocument.Parse(json);
-                    if (!doc.RootElement.TryGetProperty("data", out var data) || data.GetArrayLength() == 0) continue;
-                    var items = data.EnumerateArray().ToList();
-                    var best = items.OrderBy(i => Math.Abs((i.TryGetProperty("duration", out var d) ? d.GetDouble() : 0) - duration)).First();
-                    var bestDur = best.TryGetProperty("duration", out var bd) ? bd.GetDouble() : 0;
-                    if (duration > 0 && Math.Abs(bestDur - duration) > 8) continue;
-
-                    var trackJson = await Http.GetStringAsync("https://api.deezer.com/track/" + best.GetProperty("id").GetInt64());
-                    using var t = JsonDocument.Parse(trackJson);
-                    if (t.RootElement.TryGetProperty("bpm", out var b) && b.ValueKind == JsonValueKind.Number)
-                    {
-                        var bpm = b.GetDouble();
-                        if (bpm > 40 && bpm < 260) { Cache[key] = bpm; return bpm; }
-                    }
-                }
-                catch { failed = true; }
-            }
-            // réseau coupé : on ne retient pas « pas de tempo », on réessaiera
-            if (!failed) Cache[key] = 0;
-            return 0;
+            public Hit(double time, double strength) { Time = time; Strength = strength; }
+            public double Time { get; }
+            public double Strength { get; }
         }
 
-        /// <summary>Intensité du battement (0 → 1) : montée rapide, retombée douce, temps forts toutes les 4.</summary>
-        public static double Level(double position, double bpm, double offset)
+        /// <summary>Deux coups plus rapprochés que ça (secondes) feraient clignoter l'écran sur un rap rapide.</summary>
+        public const double MinGap = 0.28;
+
+        public static List<Hit> Hits(IReadOnlyList<LyricLine> lines)
         {
-            if (bpm <= 0) return 0;
-            double period = 60.0 / bpm;
-            double beats = (position - offset + 0.03) / period;
-            if (beats < 0) beats += (Math.Floor(-beats) + 1) * 4;
-            double phase = beats - Math.Floor(beats);
-            int index = (int)Math.Floor(beats);
-            double strong = index % 4 == 0 ? 1.0 : 0.72;
-            return Math.Exp(-phase * 5.5) * strong;
+            var hits = new List<Hit>();
+            for (int i = 0; i < (lines?.Count ?? 0); i++)
+            {
+                double? next = i + 1 < lines.Count ? lines[i + 1].Time : (double?)null;
+                var starts = Typewriter.WordStarts(lines[i], next).Starts;
+                for (int k = 0; k < starts.Length; k++)
+                {
+                    double strength = k == 0 ? 1.0 : 0.55;
+                    if (hits.Count > 0 && starts[k] - hits[hits.Count - 1].Time < MinGap)
+                    {
+                        // le début d'une phrase passe avant le dernier mot de la précédente
+                        var last = hits[hits.Count - 1];
+                        if (strength > last.Strength && starts[k] >= last.Time) hits[hits.Count - 1] = new Hit(starts[k], strength);
+                        continue;
+                    }
+                    hits.Add(new Hit(starts[k], strength));
+                }
+            }
+            return hits;
+        }
+
+        /// <summary>Intensité (0 → 1) : montée franche sur le mot, retombée douce. Entre deux passages chantés, une lente respiration.</summary>
+        public static double Level(double position, IReadOnlyList<Hit> hits)
+        {
+            int low = 0, high = hits.Count;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if (hits[mid].Time <= position) low = mid + 1; else high = mid;
+            }
+            double level = 0;
+            // les derniers coups : un petit mot ne coupe pas la retombée d'un coup fort
+            for (int i = Math.Max(0, low - 3); i < low; i++)
+                level = Math.Max(level, hits[i].Strength * Math.Exp(-(position - hits[i].Time) * 3.2));
+            double quiet = low == 0 ? 1 : Math.Min(1, Math.Max(0, (position - hits[low - 1].Time - 1) / 2));
+            double breath = 0.35 * quiet * (0.5 - 0.5 * Math.Cos(2 * Math.PI * position / 5.6));
+            return Math.Max(level, breath);
         }
     }
 }

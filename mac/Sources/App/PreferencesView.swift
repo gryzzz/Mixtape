@@ -120,7 +120,7 @@ struct PreferencesView: View {
             }
             toggle(T("Pochette 3D"), "cube.transparent",
                    { model.coverEnabled }, { model.setCover($0) })
-            toggle(T("Halo au rythme du son"), "waveform",
+            toggle(T("Halo au rythme des paroles"), "waveform",
                    { model.beatEnabled }, { model.setBeat($0) })
             toggle(T("Emojis avec les paroles"), "face.smiling",
                    { model.emojisEnabled }, { model.setEmojis($0) })

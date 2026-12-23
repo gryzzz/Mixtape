@@ -68,7 +68,7 @@ T = {
 "Connecte ton compte Spotify pour voir ta file d'attente.": ("Connect your Spotify account to see your queue.", "Verbind je Spotify-account om je wachtrij te zien."),
 "EN COURS": ("NOW PLAYING", "NU BEZIG"),
 "Effacer": ("Clear", "Wissen"),
-"Halo au rythme du son": ("Glow to the beat", "Gloed op het ritme"),
+"Halo au rythme des paroles": ("Glow in time with the lyrics", "Gloed op het ritme van de songtekst"),
 "Horloge derrière l'artiste": ("Clock behind the artist", "Klok achter de artiest"),
 "Impossible de lire Spotify": ("Can't read Spotify", "Kan Spotify niet lezen"),
 "La file d'attente est vide.": ("The queue is empty.", "De wachtrij is leeg."),

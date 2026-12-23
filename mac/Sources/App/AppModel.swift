@@ -90,7 +90,7 @@ final class AppModel {
     // Réglages (enregistrés)
     private(set) var depthEnabled: Bool = UserDefaults.standard.object(forKey: "depthEnabled") as? Bool ?? true
     private(set) var coverEnabled: Bool = UserDefaults.standard.object(forKey: "coverEnabled") as? Bool ?? true
-    /// Halo et pochette 3D au rythme du son (tempo Deezer, sans autorisation)
+    /// Halo et pochette 3D au rythme des paroles
     private(set) var beatEnabled: Bool = UserDefaults.standard.object(forKey: "beatEnabled") as? Bool ?? true
 
     // Style des paroles + titre affiché en grand au changement de morceau
@@ -137,8 +137,8 @@ final class AppModel {
     @ObservationIgnored private var hiResURL: URL?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     private let server = StateServer()
-    @ObservationIgnored private var bpm: Double = 0
-    @ObservationIgnored private var beatOffset: Double = 0
+    @ObservationIgnored private var beatHits: [Beat.Hit] = []
+    @ObservationIgnored private var beatKey: Int?
     @ObservationIgnored private var beatTimer: Timer?
     @ObservationIgnored private var beating = false
     /// La fenêtre « Toutes les paroles » est ouverte : la position doit rester précise
@@ -189,7 +189,7 @@ final class AppModel {
         server.start(port: 8899)
     }
 
-    private var beatActive: Bool { beatEnabled && bpm > 0 && player.isPlaying && !economy }
+    private var beatActive: Bool { beatEnabled && !beatHits.isEmpty && player.isPlaying && !economy }
 
     /// 30 fois par seconde, seulement quand ça bat : halo et pochette au rythme.
     /// Le reste du temps le minuteur n'existe pas (sinon le Mac se réveillerait pour rien, toute la journée).
@@ -205,26 +205,30 @@ final class AppModel {
     private func beatTick() {
         if beatActive {
             beating = true
-            let level = Beat.level(position: player.currentPosition(at: Date()), bpm: bpm, offset: beatOffset)
+            let level = Beat.level(position: lyricsPosition(at: Date()) + LyricsClock.lead, hits: beatHits)
             glowDriver.apply(level: CGFloat(level))
             return
         }
         beatTimer?.invalidate()
         beatTimer = nil
         if beating {
-            // En pause (ou tempo inconnu) : tout se calme, le halo respire doucement
+            // En pause (ou sans paroles) : tout se calme, le halo respire doucement
             beating = false
             glowDriver.reset()
         }
     }
 
-    /// Aligne les temps sur le début des paroles (la voix tombe presque toujours sur un temps).
-    func updateBeatOffset() {
-        if case .synced(let lines) = lyrics.state, let first = lines.first(where: { !$0.text.isEmpty }) {
-            beatOffset = first.time
-        } else {
-            beatOffset = 0
+    /// Les coups du halo suivent les paroles affichées (recalculés seulement quand elles changent).
+    private func refreshBeat() {
+        guard case .synced(let lines) = lyrics.state else {
+            beatHits = []
+            beatKey = nil
+            return
         }
+        let key = LyricsClock.key(lines)
+        guard key != beatKey else { return }
+        beatKey = key
+        beatHits = Beat.hits(lines)
     }
 
     private func tick() {
@@ -232,6 +236,7 @@ final class AppModel {
         tickRetro()
         if player.isPlaying { pausedSince = nil } else if pausedSince == nil { pausedSince = Date() }
         updateEconomy()
+        refreshBeat()
         startBeatIfNeeded()
         ticks += 1
         // peu de demandes à Spotify : au-delà d'une limite il refuse tout, même les « J'aime »
@@ -253,26 +258,7 @@ final class AppModel {
         refreshLiked()
         // la file d'attente donne le titre suivant : ses paroles sont chargées d'avance
         refreshQueueSoon()
-        bpm = 0
-        beatOffset = 0
-        if track.id == DemoSong.id {
-            bpm = DemoSong.bpm
-            updateBeatOffset()
-            return
-        }
-        guard !track.isSpoken else { return }
-        let id = track.id
-        Task {
-            let found = await TempoService.bpm(artist: track.primaryArtist, title: track.name, duration: track.duration)
-            guard player.track?.id == id else { return }
-            bpm = found ?? 0
-            // les paroles arrivent souvent juste après : on recale les temps dessus
-            for _ in 0..<10 {
-                updateBeatOffset()
-                if beatOffset > 0 { break }
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-        }
+        refreshBeat()
     }
 
     // MARK: Thèmes de couleur
@@ -329,8 +315,7 @@ final class AppModel {
         thumbnail = nil
         withAnimation(.easeInOut(duration: 0.8)) { art = .empty }
         artColors = Palette.defaultColors
-        bpm = 0
-        beatOffset = 0
+        refreshBeat()
         liked = nil
     }
 
@@ -738,8 +723,7 @@ final class AppModel {
             cover: coverEnabled,
             artworkHiResURL: hiResURL?.absoluteString,
             lang: L10n.lang,
-            bpm: beatEnabled ? bpm : 0,
-            beatOffset: beatOffset,
+            beat: beatEnabled,
             lyricsStyle: lyricsStyle.rawValue,
             mono: colorTheme == .mono,
             emojis: emojisEnabled,

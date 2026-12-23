@@ -21,6 +21,7 @@ For Spotify, Apple Music and web players. Free and open source.</p>
 <a href="https://gryzzz.github.io/Mixtape/">Website</a> ·
 <a href="https://gryzzz.github.io/Mixtape/aide.html">Help</a> ·
 <a href="https://gryzzz.github.io/Mixtape/confidentialite.html">Privacy</a> ·
+<a href="https://ko-fi.com/gryzzz">Support</a> ·
 <a href="README.fr.md">Français</a>
 </p>
 
@@ -162,7 +163,7 @@ No for the wallpaper, lyrics, glow, controls and screen saver. Search, playlists
 From [LRCLIB](https://lrclib.net), a free and open lyrics database. If a song has no synced lyrics, Mixtape shows the title in big letters instead.
 
 **Does it record my screen or my audio?**
-No. There is also no account, no ads and no tracking: the [privacy page](https://gryzzz.github.io/Mixtape/confidentialite.html) lists every service the app contacts. The beat comes from the song's tempo (public [Deezer](https://developers.deezer.com) API), not from listening to your audio.
+No. There is also no account, no ads and no tracking: the [privacy page](https://gryzzz.github.io/Mixtape/confidentialite.html) lists every service the app contacts. The glow follows the timing of the lyrics, not your audio.
 
 **The wallpaper doesn't show up on Windows?**
 Open Mixtape again (desktop or Start menu): the mini-player opens and the wallpaper is put back in place. If that's not enough, open an issue with the file `%APPDATA%\Mixtape\journal.txt` (nothing personal in it).
@@ -196,7 +197,7 @@ Every push to `main` runs the automated tests (`mac/test.sh`, `windows/Tests`) a
 
 ## Credits
 
-- Lyrics: [LRCLIB](https://lrclib.net) · Tempo: [Deezer](https://developers.deezer.com) · HD artwork: iTunes Search
+- Lyrics: [LRCLIB](https://lrclib.net) · HD artwork: iTunes Search
 - Artist cut-out on Windows: [U²-Net](https://github.com/xuebinqin/U-2-Net) (U²-Netp model, Apache 2.0) run with [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT)
 - Emoji images on Windows: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft Corporation, [MIT](https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE)
 - Flag images on Windows: [Twemoji](https://github.com/jdecked/twemoji), © Twitter and contributors, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)

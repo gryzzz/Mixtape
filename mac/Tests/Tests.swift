@@ -22,6 +22,7 @@ enum MixtapeTests {
         print("Paroles : mots datés")
         wordTags()
         print("Paroles : ligne affichée et mots allumés")
+        beat()
         frames()
         print("Style « Machine à écrire »")
         typewriter()
@@ -191,6 +192,15 @@ enum MixtapeTests {
         // a écoutée au jour 90, b au jour 4 : c'est b qui part
         LyricsDisk.clean(in: folder, keeping: 1)
         check(LyricsDisk.load("a", in: folder) != nil && LyricsDisk.load("b", in: folder) == nil, "ménage : la moins écoutée récemment part")
+    }
+
+    static func beat() {
+        let lines = [LyricLine(id: 0, time: 10, text: "un deux trois", wordTimes: [10, 10.1, 11]), LyricLine(id: 1, time: 11.2, text: "quatre")]
+        let hits = Beat.hits(lines)
+        check(hits.map(\.time) == [10, 11.2], "halo : mots trop serrés sautés, début de phrase gardé")
+        check(Beat.level(position: 10, hits: hits) > 0.99 && Beat.level(position: 10.6, hits: hits) < 0.3, "halo : coup sur la phrase, puis retombée")
+        check(Beat.level(position: 40, hits: hits) <= 0.36 && Beat.level(position: 3, hits: []) >= 0, "halo : calme quand personne ne chante")
+        check(Beat.hits([LyricLine(id: 0, time: 1, text: "")]).isEmpty, "halo : pas de coup sur une ligne vide")
     }
 
     static func frames() {

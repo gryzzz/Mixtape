@@ -44,9 +44,21 @@ namespace Mixtape.Core
             _clipColors = colors;
         }
 
-        /// <summary>Tempo du morceau (0 = inconnu) et décalage des temps (aligné sur le début des paroles).</summary>
-        public double Bpm { get; private set; }
-        public double BeatOffset { get; private set; }
+        /// <summary>Coups du halo, calés sur les paroles affichées (vide : pas de paroles synchronisées).</summary>
+        public IReadOnlyList<Beat.Hit> BeatHits
+        {
+            get
+            {
+                if (!ReferenceEquals(_beatLyrics, Lyrics))
+                {
+                    _beatLyrics = Lyrics;
+                    _beatHits = Lyrics?.Kind == LyricsKind.Synced ? Beat.Hits(Lyrics.Lines) : new List<Beat.Hit>();
+                }
+                return _beatHits;
+            }
+        }
+        private LyricsResult _beatLyrics;
+        private List<Beat.Hit> _beatHits = new List<Beat.Hit>();
 
         public event Action TrackChanged;
         public event Action ArtworkChanged;
@@ -123,7 +135,6 @@ namespace Mixtape.Core
                 _currentId = null;
                 Lyrics = new LyricsResult { Kind = LyricsKind.NotFound };
                 Art = null;
-                Bpm = BeatOffset = 0;
                 TrackChanged?.Invoke();
                 LyricsChanged?.Invoke();
                 ArtworkChanged?.Invoke();
@@ -141,9 +152,6 @@ namespace Mixtape.Core
 
             Lyrics = new LyricsResult { Kind = LyricsKind.Loading };
             LyricsChanged?.Invoke();
-            Bpm = 0;
-            BeatOffset = 0;
-            var tempoTask = demo ? Task.FromResult((double)DemoSong.Bpm) : TempoService.BpmAsync(track.PrimaryArtist, track.Title, track.Duration);
 
             // 1. Pochette donnée par Windows : tout de suite
             if (track.Thumbnail != null)
@@ -169,15 +177,6 @@ namespace Mixtape.Core
                 Lyrics = lyrics;
                 LyricsChanged?.Invoke();
                 if (!lyrics.Sure && lyrics.Kind != LyricsKind.Synced) _ = RetryLyrics(track);
-            }
-
-            // 3. Tempo, calé sur la première ligne chantée
-            var bpm = await tempoTask;
-            if (_currentId == track.Id)
-            {
-                Bpm = bpm;
-                var first = lyrics?.Lines?.FirstOrDefault(l => !string.IsNullOrWhiteSpace(l.Text));
-                BeatOffset = lyrics?.Kind == LyricsKind.Synced && first != null ? first.Time : 0;
             }
         }
 

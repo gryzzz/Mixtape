@@ -69,8 +69,8 @@ struct SharedState: Codable, Equatable {
     var cover: Bool?
     var artworkHiResURL: String?
     var lang: String?
-    var bpm: Double?
-    var beatOffset: Double?
+    /// Halo au rythme des paroles
+    var beat: Bool?
     var lyricsStyle: String?
     /// Thème noir et blanc : fond et pochette en niveaux de gris
     var mono: Bool?

@@ -212,6 +212,11 @@ namespace Mixtape.Tests
             Check(monotone, "les lettres ne reculent jamais");
             Check(synced, "synchronisé avec les mots allumés");
 
+            var hits = Beat.Hits(new List<LyricLine> { new LyricLine { Time = 10, Text = "un deux trois", WordTimes = new double[] { 10, 10.1, 11 } }, new LyricLine { Time = 11.2, Text = "quatre" }, new LyricLine { Time = 14, Text = "" } });
+            Check(hits.Count == 2 && hits[0].Time == 10 && hits[1].Time == 11.2, "halo : mots trop serrés sautés, début de phrase gardé");
+            Check(Beat.Level(10, hits) > 0.99 && Beat.Level(10.6, hits) < 0.3, "halo : coup sur la phrase, puis retombée");
+            Check(Beat.Level(40, hits) <= 0.36 && Beat.Level(3, new List<Beat.Hit>()) >= 0, "halo : calme quand personne ne chante");
+
             var timed = new LyricLine { Time = 20, Text = "Hello big world", WordTimes = new double[] { 20, 21, 22 } };
             Check(Typewriter.Characters(timed, 30, 20.95) == 5, "mots datés : 1er mot fini avant le 2e", Typewriter.Characters(timed, 30, 20.95).ToString());
             Check(Typewriter.Characters(timed, 30, 21.0) == 7, "mots datés : le 2e commence à son heure", Typewriter.Characters(timed, 30, 21.0).ToString());

@@ -19,6 +19,7 @@ Pour Spotify, Apple Music et les lecteurs web. Gratuit et open source.</p>
 <a href="https://gryzzz.github.io/Mixtape/">Site web</a> ·
 <a href="https://gryzzz.github.io/Mixtape/aide.html">Aide</a> ·
 <a href="https://gryzzz.github.io/Mixtape/confidentialite.html">Confidentialité</a> ·
+<a href="https://ko-fi.com/gryzzz">Soutenir</a> ·
 <a href="README.md">English</a>
 </p>
 
@@ -96,7 +97,7 @@ Lance ta musique et le fond d'écran suit. Pas besoin de compte, de clé d'API n
 
 </details>
 
-Les paroles viennent de [LRCLIB](https://lrclib.net) et le tempo de chaque morceau de l'API publique de [Deezer](https://developers.deezer.com) (gratuits, sans compte). Ça marche avec Spotify, Apple Music et les lecteurs web ; sur Windows, avec presque toutes les apps de musique. Sur Mac, les lecteurs web demandent d'activer une fois « Autoriser JavaScript depuis les Apple Events » dans le navigateur.
+Les paroles viennent de [LRCLIB](https://lrclib.net) (gratuit, sans compte). Ça marche avec Spotify, Apple Music et les lecteurs web ; sur Windows, avec presque toutes les apps de musique. Sur Mac, les lecteurs web demandent d'activer une fois « Autoriser JavaScript depuis les Apple Events » dans le navigateur.
 
 ## Installer
 
@@ -177,7 +178,7 @@ docs/       aperçus, icône et site web (GitHub Pages)
 
 ## Merci
 
-- Paroles : [LRCLIB](https://lrclib.net) · Tempo : [Deezer](https://developers.deezer.com) · Pochettes HD : iTunes Search
+- Paroles : [LRCLIB](https://lrclib.net) · Pochettes HD : iTunes Search
 - Emojis sur Windows : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft Corporation, licence [MIT](https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE)
 - Drapeaux sur Windows : [Twemoji](https://github.com/jdecked/twemoji), © Twitter et les contributeurs, licence [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Mixtape n'est pas affilié à Spotify. Spotify est une marque de Spotify AB.

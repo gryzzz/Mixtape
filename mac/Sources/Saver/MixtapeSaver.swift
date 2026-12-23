@@ -81,8 +81,8 @@ final class SaverModel {
     let glowDriver = GlowDriver()
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var beatTimer: Timer?
-    @ObservationIgnored private var bpm: Double = 0
-    @ObservationIgnored private var beatOffset: Double = 0
+    @ObservationIgnored private var beatHits: [Beat.Hit] = []
+    @ObservationIgnored private var beatKey: Int?
     @ObservationIgnored private var beating = false
     @ObservationIgnored private var basePosition: Double = 0
     @ObservationIgnored private var baseDate = Date()
@@ -116,9 +116,9 @@ final class SaverModel {
     }
 
     private func beatTick() {
-        if playing && bpm > 0 {
+        if playing && !beatHits.isEmpty {
             beating = true
-            glowDriver.apply(level: CGFloat(Beat.level(position: position(at: Date()), bpm: bpm, offset: beatOffset)))
+            glowDriver.apply(level: CGFloat(Beat.level(position: position(at: Date()) + lyricsShift + LyricsClock.lead, hits: beatHits)))
         } else if beating {
             beating = false
             glowDriver.reset()
@@ -168,9 +168,13 @@ final class SaverModel {
         }
         playing = s.playing
         duration = s.duration
-        bpm = s.bpm ?? 0
+        let beatLines = s.beat == true ? s.lyrics ?? [] : []
+        let newBeatKey = LyricsClock.key(beatLines)
+        if newBeatKey != beatKey {
+            beatKey = newBeatKey
+            beatHits = Beat.hits(beatLines)
+        }
         lyricsShift = s.lyricsShift ?? 0
-        beatOffset = s.beatOffset ?? 0
 
         // On ne met à jour l'affichage que si quelque chose de visible change
         let old = state
